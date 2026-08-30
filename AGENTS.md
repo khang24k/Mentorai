@@ -6,7 +6,7 @@
 ### Architecture Stack:
 - **Client (Frontend)**: React SPA (`apps/web`) - Vite + TailwindCSS + Zustand/Redux.
 - **API Gateway**: Node.js / Express (`services/api-gateway` - Port **8000**).
-- **Services (Backend Node.js & TypeScript - Standalone Services)**:
+- **Standalone Services (Backend Node.js & TypeScript - Chạy riêng biệt từng service)**:
   - `services/auth-user-service` (Port **8001**): Identity, User Profile, Quota. Relational DB: **SQL Server** (`PLMS_AuthDB`) with Prisma ORM.
   - `services/academic-task-service` (Port **8002**): Semesters, Courses, Grades, Timetable, Tasks, Pomodoro. Relational DB: **SQL Server** (`PLMS_AcademicDB`) with Prisma ORM.
   - `services/ai-assistant-service` (Port **8003**): Socratic Tutor, Smart Time-Blocking, Task Breakdown, LLM Streaming. Document DB: **MongoDB** (`plms_ai_db`) with Mongoose.
@@ -19,12 +19,14 @@
 
 | Database | Service | Entity / Collection Scope | Rationale |
 | :--- | :--- | :--- | :--- |
-| **SQL Server** (Prisma ORM) | `auth-user-service` | `Users`, `Roles`, `UserProfiles`, `AIQuotas` | Strong consistency, ACID transactions, relational integrity. |
+| **SQL Server** (Prisma ORM) | `auth-user-service` | `Users`, `UserProfiles`, `AIQuotas`, `RefreshTokens` | Strong consistency, ACID transactions, relational integrity. |
 | **SQL Server** (Prisma ORM) | `academic-task-service` | `Semesters`, `Courses`, `GradeComponents`, `Timetables`, `Tasks`, `Subtasks`, `StudySessions` | Complex entity relationships (1-N, N-N), accurate grade weighting and schedule integrity. |
 | **MongoDB** (Mongoose) | `ai-assistant-service` | `ai_chat_sessions`, `ai_chat_messages`, `subject_notes` | Flexible nested document schemas, high write throughput for LLM chat history. |
 | **MongoDB** (Mongoose) | `notification-analytics-service` | `notifications`, `system_logs`, `study_analytics_snapshots` | Semi-structured notification payloads, time-series logs, flexible aggregation. |
 
-> **RULE**: Never mix database boundaries across services. Each service owns its database exclusively. Cross-service data requests MUST go through HTTP/REST or RabbitMQ asynchronous events.
+> **RULES FOR PERSISTENCE**:
+> 1. Never mix database boundaries across services. Each service owns its database exclusively. Cross-service data requests MUST go through HTTP/REST or RabbitMQ asynchronous events.
+> 2. SQL Server with Prisma: Do not use native `enum` declarations in `schema.prisma` (use `String` with default values and TypeScript union types). Configure `output = "../src/generated/client"` inside each service's Prisma generator.
 
 ---
 
@@ -50,11 +52,11 @@
 
 1. **Base URL Structure**:
    - `http://localhost:8000/api/v1/auth/*` -> `http://localhost:8001/api/v1/auth/*`
-   - `http://localhost:8000/api/v1/academic/*` -> `http://localhost:8002/api/v1/academic/*`
-   - `http://localhost:8000/api/v1/tasks/*` -> `http://localhost:8002/api/v1/tasks/*`
-   - `http://localhost:8000/api/v1/ai/*` -> `http://localhost:8003/api/v1/ai/*`
-   - `http://localhost:8000/api/v1/notifications/*` -> `http://localhost:8004/api/v1/notifications/*`
-   - `http://localhost:8000/api/v1/analytics/*` -> `http://localhost:8004/api/v1/analytics/*`
+   - `http://localhost:8002/api/v1/academic/*` (hoặc qua Gateway `/api/v1/academic/*`)
+   - `http://localhost:8002/api/v1/tasks/*` (hoặc qua Gateway `/api/v1/tasks/*`)
+   - `http://localhost:8003/api/v1/ai/*` (hoặc qua Gateway `/api/v1/ai/*`)
+   - `http://localhost:8004/api/v1/notifications/*` (hoặc qua Gateway `/api/v1/notifications/*`)
+   - `http://localhost:8004/api/v1/analytics/*` (hoặc qua Gateway `/api/v1/analytics/*`)
 2. **Standard API Response**:
    ```typescript
    export interface ApiResponse<T = any> {
@@ -63,6 +65,7 @@
      data?: T;
      error?: {
        code: string;
+       message: string;
        details?: any;
      };
    }
@@ -73,12 +76,17 @@
 
 ---
 
-## 5. Development & Coding Rules
+## 5. Development & Standalone Coding Rules
 
 - **Language**: TypeScript 5+ across all services and frontend.
-- **Standalone Services**: Mỗi service chứa đầy đủ cấu hình `tsconfig.json`, `package.json`, error handler và models độc lập, không phụ thuộc thư viện monorepo trung gian.
+- **Standalone Services**: Mỗi service chứa đầy đủ cấu hình `tsconfig.json`, `package.json`, error handling và models độc lập, không phụ thuộc thư viện monorepo trung gian.
+- **Khởi chạy độc lập (Không dùng Docker)**: Mỗi service có thể `npm run dev` trực tiếp từ thư mục riêng (`services/<service-name>`).
 - **Clean Architecture**: In each service, maintain clear separation:
   - `controllers/`: HTTP request validation & routing response.
   - `services/`: Core business logic & database transactions.
   - `models/` or `prisma/`: Data access layer.
+  - `routes/`: Express router definitions.
+  - `middlewares/`: Error handler, JWT authentication, validation.
   - `events/` / `subscribers/`: RabbitMQ event publishing and consumption.
+  - `utils/`: Reusable helpers, logger, connection clients.
+

@@ -14,25 +14,33 @@ Hướng dẫn quản lý và thực thi migration trên cả 2 hệ quản tr�
 Áp dụng cho: `services/auth-user-service` và `services/academic-task-service`.
 
 ### Các bước thực hiện:
-1. **Chỉnh sửa schema**: Mở `prisma/schema.prisma` trong thư mục của service cần sửa.
-2. **Kiểm tra cú pháp schema**:
+1. **Di chuyển vào service**:
    ```bash
-   pnpm --filter @mentorai/<service-name> prisma format
+   cd services/<service-name>
    ```
-3. **Tạo Migration File**:
+2. **Chỉnh sửa schema**: Mở `prisma/schema.prisma` trong service.
+   - Luôn đặt `output = "../src/generated/client"` trong block `generator client`.
+   - Không sử dụng native `enum`, sử dụng `String` kèm default value.
+   - Chú ý `onDelete: NoAction, onUpdate: NoAction` cho các quan hệ nhiều nhánh để tránh lỗi multiple cascade path của SQL Server.
+3. **Format & Validate Schema**:
    ```bash
-   pnpm --filter @mentorai/<service-name> prisma migrate dev --name <ten_migration_ngan_gon>
+   npx prisma format
    ```
-4. **Generate Prisma Client**:
+4. **Tạo Migration File & Áp Dụng**:
    ```bash
-   pnpm --filter @mentorai/<service-name> prisma generate
+   npx prisma migrate dev --name <ten_migration_ngan_gon>
    ```
-5. **Kiểm tra trạng thái DB**:
+5. **Generate Prisma Client độc lập**:
    ```bash
-   pnpm --filter @mentorai/<service-name> prisma migrate status
+   npx prisma generate
+   ```
+6. **Kiểm tra trạng thái DB**:
+   ```bash
+   npx prisma migrate status
    ```
 
 > **Lưu ý**: Đối với SQL Server, kiểm tra kỹ kiểu dữ liệu nvarchar, datetime2, float/decimal và các ràng buộc foreign key để tránh lỗi lock table hoặc data truncation.
+
 
 ---
 

@@ -35,7 +35,7 @@ export interface DomainEvent<T = any> {
 ## 3. Quy Trình Publisher & Subscriber
 
 ### A. Publisher (Bên phát sự kiện)
-1. Sử dụng helper `RabbitMQClient.publish(routingKey, eventData)` từ `@mentorai/common`.
+1. Sử dụng helper `RabbitMQClient.getInstance().publish(routingKey, payload, sourceService, eventType)` được định nghĩa độc lập trong `src/utils/rabbitmq.ts` của từng service.
 2. Đảm bảo message được gửi với flag `persistent: true` để tránh mất dữ liệu khi broker restart.
 3. Nếu thao tác phát sinh sự kiện nằm trong DB Transaction, chỉ publish event sau khi DB transaction đã commit thành công.
 
@@ -46,3 +46,4 @@ export interface DomainEvent<T = any> {
    - Khi lỗi không thể phục hồi (invalid format): `channel.nack(msg, false, false)` để đưa vào Dead Letter Queue.
    - Khi lỗi tạm thời (network, DB lock): thực hiện retry với exponential backoff hoặc re-queue có kiểm soát.
 3. **Idempotency (Tính bất biến)**: Consumer phải kiểm tra `eventId` trước khi thực hiện hành động ghi để tránh xử lý trùng lặp khi message được giao nhiều lần (At-least-once delivery).
+
