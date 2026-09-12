@@ -1,0 +1,168 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+model User {
+  id            BigInt    @id @default(autoincrement())
+  username      String    @unique @db.VarChar(50)
+  email         String    @unique @db.VarChar(255)
+  password_hash String    @db.VarChar(255)
+  full_name     String    @db.VarChar(255)
+  avatar_url    String?   @db.VarChar(1000)
+  created_at    DateTime  @default(now())
+  updated_at    DateTime  @updatedAt
+  deleted_at    DateTime?
+
+  RefreshTokens   RefreshToken[]
+  subjects        Subject[]
+  study_plans     StudyPlan[]
+  tasks           Task[]
+  study_sessions  StudySession[]
+  notifications   Notification[]
+  user_statistics UserStatistic[]
+
+  @@map("users")
+}
+
+model RefreshToken {
+  id         BigInt   @id @default(autoincrement())
+  user_id    BigInt
+  token      String   @unique @db.VarChar(1000)
+  expires_at DateTime
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@map("refresh_tokens")
+}
+
+model Subject {
+  id           BigInt    @id @default(autoincrement())
+  user_id      BigInt
+  name         String    @db.VarChar(100)
+  description  String?   @db.Text
+  credit_hours Int       @default(0)
+  target_grade String?   @db.VarChar(10)
+  color_code   String?   @default("#FFFFFF") @db.VarChar(20)
+  created_at   DateTime  @default(now())
+  updated_at   DateTime  @updatedAt
+  deleted_at   DateTime?
+
+  user           User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  plan_subjects  PlanSubject[]
+  tasks          Task[]
+  study_sessions StudySession[]
+
+  @@map("subjects")
+}
+
+model StudyPlan {
+  id          BigInt    @id @default(autoincrement())
+  user_id     BigInt
+  title       String    @db.VarChar(200)
+  description String?   @db.Text
+  start_date  DateTime  @db.Date
+  end_date    DateTime  @db.Date
+  status      String    @default("active") @db.VarChar(20)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  deleted_at  DateTime?
+
+  user          User          @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  plan_subjects PlanSubject[]
+  tasks         Task[]
+
+  @@map("study_plans")
+}
+
+model PlanSubject {
+  plan_id    BigInt
+  subject_id BigInt
+  created_at DateTime @default(now())
+
+  plan    StudyPlan @relation(fields: [plan_id], references: [id], onDelete: Cascade)
+  subject Subject   @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+
+  @@id([plan_id, subject_id])
+  @@map("plan_subjects")
+}
+
+model Task {
+  id          BigInt    @id @default(autoincrement())
+  user_id     BigInt
+  subject_id  BigInt?
+  plan_id     BigInt?
+  title       String    @db.VarChar(200)
+  description String?   @db.Text
+  due_date    DateTime
+  priority    String    @default("medium") @db.VarChar(10)
+  status      String    @default("todo") @db.VarChar(15)
+  created_at  DateTime  @default(now())
+  updated_at  DateTime  @updatedAt
+  deleted_at  DateTime?
+
+  user           User           @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  subject        Subject?       @relation(fields: [subject_id], references: [id], onDelete: SetNull)
+  plan           StudyPlan?     @relation(fields: [plan_id], references: [id], onDelete: SetNull)
+  study_sessions StudySession[]
+
+  @@index([user_id, status, due_date], name: "idx_tasks_user_status_due")
+  @@map("tasks")
+}
+
+model StudySession {
+  id               BigInt    @id @default(autoincrement())
+  user_id          BigInt
+  subject_id       BigInt?
+  task_id          BigInt?
+  start_time       DateTime
+  end_time         DateTime?
+  duration_minutes Int       @default(0)
+  notes            String?   @db.Text
+  created_at       DateTime  @default(now())
+  updated_at       DateTime  @updatedAt
+
+  user    User     @relation(fields: [user_id], references: [id], onDelete: Cascade)
+  subject Subject? @relation(fields: [subject_id], references: [id], onDelete: SetNull)
+  task    Task?    @relation(fields: [task_id], references: [id], onDelete: SetNull)
+
+  @@index([user_id, start_time], name: "idx_sessions_user_time")
+  @@map("study_sessions")
+}
+
+model Notification {
+  id         BigInt   @id @default(autoincrement())
+  user_id    BigInt
+  title      String   @db.VarChar(200)
+  content    String   @db.Text
+  type       String   @db.VarChar(50)
+  is_read    Boolean  @default(false)
+  created_at DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@index([user_id, is_read], name: "idx_notifications_unread")
+  @@map("notifications")
+}
+
+model UserStatistic {
+  id                  BigInt   @id @default(autoincrement())
+  user_id             BigInt
+  report_date         DateTime @db.Date
+  total_study_minutes Int      @default(0)
+  tasks_completed     Int      @default(0)
+  avg_focus_score     Decimal? @default(0.00) @db.Decimal(5, 2)
+  created_at          DateTime @default(now())
+
+  user User @relation(fields: [user_id], references: [id], onDelete: Cascade)
+
+  @@unique([user_id, report_date], name: "uk_user_date")
+  @@map("user_statistics")
+}

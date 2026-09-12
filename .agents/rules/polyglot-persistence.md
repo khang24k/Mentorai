@@ -1,9 +1,9 @@
-# Quy Tắc Polyglot Persistence (SQL Server & MongoDB)
+# Quy Tắc Polyglot Persistence (PostgreSQL & MongoDB)
 
 ## 1. Nguyên Tắc Phân Chia Cơ Sở Dữ Liệu
 Hệ thống **PLMS-AI (MentorAI)** áp dụng mô hình **Database-per-Service** với chiến lược Polyglot Persistence:
 
-### A. SQL Server (Relational Database)
+### A. PostgreSQL (Relational Database)
 - **Dịch vụ sử dụng**: `auth-user-service` (`PLMS_AuthDB`) và `academic-task-service` (`PLMS_AcademicDB`).
 - **ORM / Client**: Prisma ORM with `@prisma/client`.
 - **Nguyên tắc**:
@@ -14,7 +14,7 @@ Hệ thống **PLMS-AI (MentorAI)** áp dụng mô hình **Database-per-Service*
      });
      ```
   2. **Ràng buộc khóa ngoại**: Sử dụng Foreign Keys (`ON DELETE CASCADE` hoặc `ON DELETE RESTRICT` được định nghĩa tường minh trong `schema.prisma`).
-  3. **Đặt tên bảng & cột**: PascalCase cho Model Prisma và camelCase hoặc snake_case cho trường trong CSDL theo quy chuẩn SQL Server.
+  3. **Đặt tên bảng & cột**: PascalCase cho Model Prisma và snake_case cho bảng/cột trong CSDL theo quy chuẩn PostgreSQL (`@@map("table_name")`).
   4. **Migrations**: Luôn tạo migration file thông qua `npx prisma migrate dev --name <migration_name>`, không chỉnh sửa trực tiếp cơ sở dữ liệu trên production.
 
 ### B. MongoDB (Document Database)

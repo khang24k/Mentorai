@@ -1,15 +1,15 @@
 ---
 name: polyglot-migration
 description: >-
-  Use this skill when modifying database schemas, creating migrations for SQL Server (Prisma),
+  Use this skill when modifying database schemas, creating migrations for PostgreSQL (Prisma),
   or updating Mongoose models/indexes for MongoDB in the PLMS-AI project.
 ---
 
 # Polyglot Database Migration Workflow
 
-Hướng dẫn quản lý và thực thi migration trên cả 2 hệ quản trị cơ sở dữ liệu: SQL Server (Prisma) và MongoDB (Mongoose).
+Hướng dẫn quản lý và thực thi migration trên cả 2 hệ quản trị cơ sở dữ liệu: PostgreSQL (Prisma) và MongoDB (Mongoose).
 
-## 1. Migration Cho SQL Server (Prisma ORM)
+## 1. Migration Cho PostgreSQL (Prisma ORM)
 
 Áp dụng cho: `services/auth-user-service` và `services/academic-task-service`.
 
@@ -19,9 +19,10 @@ Hướng dẫn quản lý và thực thi migration trên cả 2 hệ quản tr�
    cd services/<service-name>
    ```
 2. **Chỉnh sửa schema**: Mở `prisma/schema.prisma` trong service.
+   - Luôn đặt `provider = "postgresql"` trong datasource block.
    - Luôn đặt `output = "../src/generated/client"` trong block `generator client`.
-   - Không sử dụng native `enum`, sử dụng `String` kèm default value.
-   - Chú ý `onDelete: NoAction, onUpdate: NoAction` cho các quan hệ nhiều nhánh để tránh lỗi multiple cascade path của SQL Server.
+   - Sử dụng `@db.VarChar()` cho chuỗi có giới hạn độ dài.
+   - Định nghĩa quan hệ cascade tường minh.
 3. **Format & Validate Schema**:
    ```bash
    npx prisma format
@@ -39,7 +40,7 @@ Hướng dẫn quản lý và thực thi migration trên cả 2 hệ quản tr�
    npx prisma migrate status
    ```
 
-> **Lưu ý**: Đối với SQL Server, kiểm tra kỹ kiểu dữ liệu nvarchar, datetime2, float/decimal và các ràng buộc foreign key để tránh lỗi lock table hoặc data truncation.
+> **Lưu ý**: Đối với PostgreSQL, kiểm tra kỹ kiểu dữ liệu varchar, text, timestamp/timestamptz và các chỉ mục (indexes) để tối ưu hóa hiệu năng truy vấn.
 
 
 ---

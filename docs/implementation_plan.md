@@ -11,13 +11,13 @@ Hệ thống **PLMS-AI (MentorAI)** áp dụng kiến trúc Microservices phân 
 - **Client Layer**: `apps/web` (React.js SPA).
 - **API Gateway Layer**: `services/api-gateway` (Port 8000) - Điểm tiếp nhận request, JWT Auth tập trung, Rate Limiting, Reverse Proxy, SSE Relay.
 - **Microservices Layer (Standalone Services)**:
-  - `services/auth-user-service` (Port 8001) - Quản lý Identity, Profiles, AI Quota (SQL Server).
-  - `services/academic-task-service` (Port 8002) - Quản lý Học kỳ, Môn học, Điểm số, TKB, Tasks & Pomodoro (SQL Server).
+  - `services/auth-user-service` (Port 8001) - Quản lý Identity, Profiles, AI Quota (PostgreSQL).
+  - `services/academic-task-service` (Port 8002) - Quản lý Học kỳ, Môn học, Điểm số, TKB, Tasks & Pomodoro (PostgreSQL).
   - `services/ai-assistant-service` (Port 8003) - AI Socratic Tutor, Smart Time-Blocking Planner, LLM Pipeline (MongoDB).
   - `services/notification-analytics-service` (Port 8004) - Xử lý thông báo (Email/Push/In-app), Cron Jobs quét deadline, Thống kê học tập (MongoDB).
 - **Event Bus / Message Broker**: RabbitMQ cho giao tiếp bất đồng bộ giữa các service (`TASK_CREATED`, `POMODORO_COMPLETED`, `SCHEDULE_APPLIED`, v.v.).
 - **Polyglot Persistence Layer**:
-  - **SQL Server (`PLMS_AuthDB`, `PLMS_AcademicDB`)**: Dữ liệu có cấu trúc cao, đảm bảo tính toàn vẹn ACID (Users, Grades, Semesters, Tasks, Timetables).
+  - **PostgreSQL (`PLMS_AuthDB`, `PLMS_AcademicDB`)**: Dữ liệu có cấu trúc cao, đảm bảo tính toàn vẹn ACID (Users, Grades, Semesters, Tasks, Timetables).
   - **MongoDB (`plms_ai_db`, `plms_notification_db`)**: Dữ liệu phi cấu trúc, log hội thoại AI chat, notes markdown, notifications & system event logs.
 
 ---
@@ -28,14 +28,14 @@ Hệ thống **PLMS-AI (MentorAI)** áp dụng kiến trúc Microservices phân 
 Mentorai/
 ├── .agents/                                # Antigravity Customizations (Rules & Skills)
 │   ├── rules/
-│   │   ├── polyglot-persistence.md         # Quy tắc chuẩn SQL Server (ACID) & MongoDB (Document)
+│   │   ├── polyglot-persistence.md         # Quy tắc chuẩn PostgreSQL (ACID) & MongoDB (Document)
 │   │   ├── event-bus-rabbitmq.md           # Quy tắc RabbitMQ messaging, Exchange & Queue naming
 │   │   └── ai-service-guidelines.md        # Quy tắc AI Prompting, JSON Schema & SSE Streaming
 │   └── skills/
 │       ├── service-scaffolding/
 │       │   └── SKILL.md                    # Workflow tạo & chuẩn hóa Microservice
 │       ├── polyglot-migration/
-│       │   └── SKILL.md                    # Workflow migrate SQL Server (Prisma) & MongoDB
+│       │   └── SKILL.md                    # Workflow migrate PostgreSQL (Prisma) & MongoDB
 │       └── ai-planner-pipeline/
 │           └── SKILL.md                    # Workflow AI Socratic Tutor & Time-Blocking Planner
 ├── AGENTS.md                               # Root Agent Context & Development Guidelines
@@ -52,7 +52,7 @@ Mentorai/
 │   │   ├── Dockerfile
 │   │   ├── tsconfig.json
 │   │   └── package.json
-│   ├── auth-user-service/                  # Port 8001 (SQL Server - PLMS_AuthDB)
+│   ├── auth-user-service/                  # Port 8001 (PostgreSQL - PLMS_AuthDB)
 │   │   ├── prisma/                         # Schema: Users, Roles, UserProfiles, AIQuotas
 │   │   ├── src/
 │   │   │   ├── controllers/
@@ -65,7 +65,7 @@ Mentorai/
 │   │   ├── Dockerfile
 │   │   ├── tsconfig.json
 │   │   └── package.json
-│   ├── academic-task-service/              # Port 8002 (SQL Server - PLMS_AcademicDB)
+│   ├── academic-task-service/              # Port 8002 (PostgreSQL - PLMS_AcademicDB)
 │   │   ├── prisma/                         # Schema: Semesters, Courses, Grades, Tasks, Timetables, StudySessions
 │   │   ├── src/
 │   │   │   ├── controllers/
@@ -107,8 +107,8 @@ Mentorai/
 │       ├── tsconfig.json
 │       └── package.json
 ├── docker/
-│   ├── docker-compose.yml                  # Toàn bộ SQL Server, MongoDB, RabbitMQ & Services
-│   ├── sqlserver/
+│   ├── docker-compose.yml                  # Toàn bộ PostgreSQL, MongoDB, RabbitMQ & Services
+│   ├── postgres/
 │   │   └── init.sql
 │   └── mongo/
 │       └── init-mongo.js

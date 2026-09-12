@@ -27,7 +27,7 @@ graph TB
     end
 
     subgraph Database_Layer ["Polyglot Persistence Layer"]
-        SQLServer[("SQL Server (Relational DB)\n- Users, Roles, UserProfiles\n- Semesters, Courses, Grades\n- Tasks, Timetables, Sessions")]
+        PostgreSQL[("PostgreSQL (Relational DB)\n- Users, Roles, UserProfiles\n- Semesters, Courses, Grades\n- Tasks, Timetables, Sessions")]
         MongoDB[("MongoDB (Document DB)\n- AI Chat Sessions & Messages\n- Subject Notes (Rich Text/MD)\n- Notification Logs & Event Store")]
     end
 
@@ -41,8 +41,8 @@ graph TB
     APIGateway -->|Internal REST / WebSocket| NotiService
 
     %% Services to Databases
-    AuthService -->|Prisma / TypeORM / mssql| SQLServer
-    AcademicService -->|Prisma / TypeORM / mssql| SQLServer
+    AuthService -->|Prisma ORM| PostgreSQL
+    AcademicService -->|Prisma ORM| PostgreSQL
     AIService -->|Mongoose| MongoDB
     NotiService -->|Mongoose| MongoDB
 
@@ -58,11 +58,11 @@ graph TB
 
 ---
 
-## 2. CHIẾN LƯỢC POLYGLOT PERSISTENCE (SQL SERVER & MONGODB)
+## 2. CHIẾN LƯỢC POLYGLOT PERSISTENCE (POSTGRESQL & MONGODB)
 
 | Cơ sở dữ liệu | Dịch vụ sở hữu | Bản chất dữ liệu | Các bảng / Collections cụ thể | Lý do lựa chọn |
 | :--- | :--- | :--- | :--- | :--- |
-| **SQL Server** *(Relational Database)* | • `Auth Service`<br>• `Academic & Task Service` | • Dữ liệu có cấu trúc cao (Structured).<br>• Quan hệ thực thể phức tạp (1-N, N-N).<br>• Cần đảm bảo tính toàn vẹn **ACID**, tính toán điểm số và ràng buộc thời gian chính xác. | • `Users`, `Roles`, `UserProfiles`<br>• `Semesters`, `Courses`, `GradeComponents`<br>• `Timetables`, `Tasks`, `Subtasks`<br>• `StudySessions` (Pomodoro Logs) | Khóa ngoại (Foreign Keys) đảm bảo dữ liệu không bị mâu thuẫn. Hỗ trợ transaction tin cậy cao cho việc tính toán tiến độ và điểm số. |
+| **PostgreSQL** *(Relational Database)* | • `Auth Service`<br>• `Academic & Task Service` | • Dữ liệu có cấu trúc cao (Structured).<br>• Quan hệ thực thể phức tạp (1-N, N-N).<br>• Cần đảm bảo tính toàn vẹn **ACID**, tính toán điểm số và ràng buộc thời gian chính xác. | • `Users`, `Roles`, `UserProfiles`<br>• `Semesters`, `Courses`, `GradeComponents`<br>• `Timetables`, `Tasks`, `Subtasks`<br>• `StudySessions` (Pomodoro Logs) | Khóa ngoại (Foreign Keys) đảm bảo dữ liệu không bị mâu thuẫn. Hỗ trợ transaction tin cậy cao cho việc tính toán tiến độ và điểm số. Khả năng mở rộng tốt, hệ sinh thái open-source phong phú và hỗ trợ cloud đa dạng (Neon, Supabase, Railway). |
 | **MongoDB** *(Document Database)* | • `AI Assistant Service`<br>• `Notification Service` | • Dữ liệu phi cấu trúc/bán cấu trúc (Semi-structured).<br>• Dạng Document lồng nhau (Nested JSON).<br>• Tần suất ghi nhật ký chat và log thông báo lớn. | • `ai_chat_sessions`<br>• `ai_chat_messages` (lưu ngữ cảnh hội thoại, metadata token)<br>• `subject_notes` (nội dung Rich-text / Markdown dài)<br>• `notifications` & `system_logs` | Lưu trữ cấu trúc hội thoại chat đa dạng, không cố định trường. Tốc độ đọc/ghi cao (high throughput), dễ dàng lưu schema linh hoạt cho các loại thông báo khác nhau. |
 
 ---
@@ -74,11 +74,11 @@ graph TB
 * **Trách nhiệm**: Điểm tiếp nhận request duy nhất từ React Frontend, xác thực JWT tập trung, giới hạn tần suất (Rate Limiting) và chuyển tiếp SSE Stream từ AI Service.
 
 ### 3.1. Service 1: `auth-user-service` (Port: 8001)
-* **Công nghệ**: Node.js + Prisma ORM + **SQL Server** (`PLMS_AuthDB`).
+* **Công nghệ**: Node.js + Prisma ORM + **PostgreSQL** (`PLMS_AuthDB`).
 * **Trách nhiệm**: Đăng ký, đăng nhập (Local/Google OAuth2), cấp phát Access/Refresh Token, quản lý Profile học tập cá nhân và Quota gọi AI của sinh viên.
 
 ### 3.2. Service 2: `academic-task-service` (Port: 8002)
-* **Công nghệ**: Node.js + Prisma ORM + **SQL Server** (`PLMS_AcademicDB`).
+* **Công nghệ**: Node.js + Prisma ORM + **PostgreSQL** (`PLMS_AcademicDB`).
 * **Trách nhiệm**: Quản lý Học kỳ, Môn học, Trọng số điểm, Thời khóa biểu cố định, Danh sách Công việc (Task & Subtask, Deadline), Phiên học tập trung Pomodoro.
 * **Event Publisher**: Phát các sự kiện `TASK_CREATED`, `POMODORO_COMPLETED` lên RabbitMQ.
 

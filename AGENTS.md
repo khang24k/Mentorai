@@ -7,8 +7,8 @@
 - **Client (Frontend)**: React SPA (`apps/web`) - Vite + TailwindCSS + Zustand/Redux.
 - **API Gateway**: Node.js / Express (`services/api-gateway` - Port **8000**).
 - **Standalone Services (Backend Node.js & TypeScript - Chạy riêng biệt từng service)**:
-  - `services/auth-user-service` (Port **8001**): Identity, User Profile, Quota. Relational DB: **SQL Server** (`PLMS_AuthDB`) with Prisma ORM.
-  - `services/academic-task-service` (Port **8002**): Semesters, Courses, Grades, Timetable, Tasks, Pomodoro. Relational DB: **SQL Server** (`PLMS_AcademicDB`) with Prisma ORM.
+  - `services/auth-user-service` (Port **8001**): Identity, User Profile, Quota. Relational DB: **PostgreSQL** (`PLMS_AuthDB`) with Prisma ORM.
+  - `services/academic-task-service` (Port **8002**): Semesters, Courses, Grades, Timetable, Tasks, Pomodoro. Relational DB: **PostgreSQL** (`PLMS_AcademicDB`) with Prisma ORM.
   - `services/ai-assistant-service` (Port **8003**): Socratic Tutor, Smart Time-Blocking, Task Breakdown, LLM Streaming. Document DB: **MongoDB** (`plms_ai_db`) with Mongoose.
   - `services/notification-analytics-service` (Port **8004**): Event Consumers, Deadline Scanner Cron, Email/Push, Analytics. Document DB: **MongoDB** (`plms_notification_db`) with Mongoose.
 - **Message Broker**: RabbitMQ (`amqp://localhost:5672`) for asynchronous event-driven communications.
@@ -19,14 +19,14 @@
 
 | Database | Service | Entity / Collection Scope | Rationale |
 | :--- | :--- | :--- | :--- |
-| **SQL Server** (Prisma ORM) | `auth-user-service` | `Users`, `UserProfiles`, `AIQuotas`, `RefreshTokens` | Strong consistency, ACID transactions, relational integrity. |
-| **SQL Server** (Prisma ORM) | `academic-task-service` | `Semesters`, `Courses`, `GradeComponents`, `Timetables`, `Tasks`, `Subtasks`, `StudySessions` | Complex entity relationships (1-N, N-N), accurate grade weighting and schedule integrity. |
+| **PostgreSQL** (Prisma ORM) | `auth-user-service` | `Users`, `UserProfiles`, `AIQuotas`, `RefreshTokens` | Strong consistency, ACID transactions, relational integrity. |
+| **PostgreSQL** (Prisma ORM) | `academic-task-service` | `Semesters`, `Courses`, `GradeComponents`, `Timetables`, `Tasks`, `Subtasks`, `StudySessions` | Complex entity relationships (1-N, N-N), accurate grade weighting and schedule integrity. |
 | **MongoDB** (Mongoose) | `ai-assistant-service` | `ai_chat_sessions`, `ai_chat_messages`, `subject_notes` | Flexible nested document schemas, high write throughput for LLM chat history. |
 | **MongoDB** (Mongoose) | `notification-analytics-service` | `notifications`, `system_logs`, `study_analytics_snapshots` | Semi-structured notification payloads, time-series logs, flexible aggregation. |
 
 > **RULES FOR PERSISTENCE**:
 > 1. Never mix database boundaries across services. Each service owns its database exclusively. Cross-service data requests MUST go through HTTP/REST or RabbitMQ asynchronous events.
-> 2. SQL Server with Prisma: Do not use native `enum` declarations in `schema.prisma` (use `String` with default values and TypeScript union types). Configure `output = "../src/generated/client"` inside each service's Prisma generator.
+> 2. PostgreSQL with Prisma: Configure `provider = "postgresql"` and `output = "../src/generated/client"` inside each service's Prisma generator. Use `@db.VarChar()` for constrained string lengths and proper index/foreign key definitions.
 
 ---
 

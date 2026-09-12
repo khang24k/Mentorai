@@ -1,6 +1,6 @@
 # PLMS-AI (MentorAI) - Personal Learning Management System with AI Assistant
 
-Hệ thống quản lý học tập cá nhân tích hợp trợ lý AI dành cho sinh viên và quản trị viên, được thiết kế theo kiến trúc Microservices phân tán với chiến lược Polyglot Persistence (SQL Server & MongoDB) và RabbitMQ Message Broker.
+Hệ thống quản lý học tập cá nhân tích hợp trợ lý AI dành cho sinh viên và quản trị viên, được thiết kế theo kiến trúc Microservices phân tán với chiến lược Polyglot Persistence (PostgreSQL & MongoDB) và RabbitMQ Message Broker.
 
 ---
 
@@ -9,8 +9,8 @@ Hệ thống quản lý học tập cá nhân tích hợp trợ lý AI dành cho
 | Dịch Vụ | Port | Database / Broker | Chức Năng Chính |
 | :--- | :--- | :--- | :--- |
 | **API Gateway** | `8000` | - | Reverse Proxy, Centralized JWT Auth, Rate Limiting, SSE Relay |
-| **Auth & User Service** | `8001` | SQL Server (`PLMS_AuthDB`) | Identity, Profiles, Roles, AI Quota Management |
-| **Academic & Task Service** | `8002` | SQL Server (`PLMS_AcademicDB`) | Semesters, Courses, Grades, Timetables, Tasks, Pomodoro |
+| **Auth & User Service** | `8001` | PostgreSQL (`PLMS_AuthDB`) | Identity, Profiles, Roles, AI Quota Management |
+| **Academic & Task Service** | `8002` | PostgreSQL (`PLMS_AcademicDB`) | Semesters, Courses, Grades, Timetables, Tasks, Pomodoro |
 | **AI Assistant Service** | `8003` | MongoDB (`plms_ai_db`) | Socratic Tutor Chat, Smart Time-Blocking Planner, SSE Stream |
 | **Notification & Analytics Service** | `8004` | MongoDB (`plms_notification_db`) | RabbitMQ Event Consumers, Deadline Scanner Cron, Stats |
 
@@ -41,10 +41,10 @@ Mentorai/
 ├── services/                               # Các Microservices độc lập (Standalone Services)
 │   ├── api-gateway/                        # Gateway tiếp nhận & định tuyến request (Port 8000)
 │   │   └── src/ (config, middlewares, routes, types, utils)
-│   ├── auth-user-service/                  # Quản lý xác thực & người dùng (Port 8001 - SQL Server)
+│   ├── auth-user-service/                  # Quản lý xác thực & người dùng (Port 8001 - PostgreSQL)
 │   │   ├── prisma/
 │   │   └── src/ (config, controllers, events, middlewares, routes, services, types, utils)
-│   ├── academic-task-service/              # Quản lý học tập & công việc (Port 8002 - SQL Server)
+│   ├── academic-task-service/              # Quản lý học tập & công việc (Port 8002 - PostgreSQL)
 │   │   ├── prisma/
 │   │   └── src/ (config, controllers, events, middlewares, routes, services, types, utils)
 │   ├── ai-assistant-service/               # Trợ lý học tập AI & Smart Planner (Port 8003 - MongoDB)
@@ -59,21 +59,67 @@ Mentorai/
 └── README.md                               # Hướng dẫn tổng quan dự án
 ```
 
+```
+
 ---
 
-## 🚀 Hướng Dẫn Phát Triển Từng Service (Standalone Development)
+## ⚡ Khởi Động Nhanh Toàn Bộ Hệ Thống (1-Command Launcher)
 
-Mỗi service hoạt động hoàn toàn độc lập, bạn chỉ cần di chuyển vào thư mục của service đó để cài đặt và khởi chạy:
+Dự án đã tích hợp công cụ điều phối đa tiến trình. Bạn có thể khởi chạy **đồng thời tất cả các Services & Web App** chỉ với duy nhất một câu lệnh từ thư mục gốc `Mentorai`:
 
 ```bash
-# 1. Di chuyển vào service muốn phát triển (Ví dụ: auth-user-service)
+# 1. Cài đặt toàn bộ dependencies (chỉ cần chạy lần đầu)
+npm run install:all
+
+# 2. Khởi chạy tất cả Services (API Gateway + Auth Service + Web App)
+npm run dev
+```
+
+> 💡 **Tính năng nổi bật khi chạy `npm run dev`:**
+> - Toàn bộ log của các service được gom về một cửa sổ terminal duy nhất với **màu sắc & nhãn định danh riêng biệt**:
+>   - `[GATEWAY]` (Xanh Cyan) - API Gateway (Port 8000)
+>   - `[AUTH]` (Xanh Lá) - Auth & User Service (Port 8001)
+>   - `[WEB]` (Tím) - Frontend Web React/Vite (Port 3000)
+> - **Tự động reload** khi bạn sửa code ở bất kỳ service nào.
+> - **Tắt an toàn:** Nhấn `Ctrl + C` một lần duy nhất để tắt sạch tất cả các tiến trình cùng lúc, không lo bị kẹt cổng ngầm (port conflict).
+
+### 📋 Danh Sách Lệnh Quản Lý Dự Án Tại Thư Mục Gốc
+
+| Lệnh (Script) | Chức năng |
+| :--- | :--- |
+| `npm run dev` | **Khởi chạy đồng thời toàn bộ hệ thống** (API Gateway, Auth Service, Web App) |
+| `npm run dev:backend` | Chỉ khởi động các Backend Services (API Gateway + Auth Service) |
+| `npm run dev:web` | Chỉ khởi động Frontend Web React |
+| `npm run dev:gateway` | Khởi động riêng API Gateway |
+| `npm run dev:auth` | Khởi động riêng Auth & User Service |
+| `npm run build` | Build production cho tất cả các packages / services |
+| `npm run install:all` | Cài đặt dependencies sạch sẽ cho Root và tất cả các service con |
+| `npm run db:studio` | Mở giao diện trực quan Prisma Studio (`http://localhost:5555`) để xem & quản lý Database |
+| `npm run db:migrate` | Chạy Prisma migration cập nhật cấu trúc database lên Cloud |
+| `npm run db:generate` | Sinh lại Prisma Client tương thích với schema mới nhất |
+
+---
+
+## 🌐 Danh Sách Địa Chỉ Truy Cập (Endpoints)
+
+Khi chạy `npm run dev`, bạn có thể truy cập các địa chỉ sau:
+
+- 🖥️ **Frontend Web Application:** [http://localhost:3000](http://localhost:3000)
+- 🚪 **API Gateway:** [http://localhost:8000](http://localhost:8000) *(Health check: `http://localhost:8000/health`)*
+- 🔐 **Auth & User Service:** [http://localhost:8001](http://localhost:8001) *(Health check: `http://localhost:8001/health`)*
+- 📊 **Prisma Studio (Khi chạy `npm run db:studio`):** [http://localhost:5555](http://localhost:5555)
+
+---
+
+## 🚀 Hướng Dẫn Phát Triển Độc Lập Từng Service (Standalone Development)
+
+Nếu bạn chỉ muốn tập trung phát triển hoặc debug sâu vào một service duy nhất mà không cần chạy cả hệ thống:
+
+```bash
+# 1. Di chuyển vào thư mục service muốn phát triển (Ví dụ: auth-user-service)
 cd services/auth-user-service
 
-# 2. Khởi tạo & cài đặt dependencies
-npm init -y
-npm install
-
-# 3. Chạy service ở chế độ development
+# 2. Khởi chạy ở chế độ dev riêng biệt
 npm run dev
 ```
 
@@ -81,5 +127,7 @@ npm run dev
 
 ## 📂 Tài Liệu Tham Khảo
 - [Kiến trúc Microservices](file:///docs/architecture_microservices.md)
-- [Kế hoạch triển khai](file:///docs/implementation_plan.md)
-- [Quy tắc Agent & Guidelines](file:///AGENTS.md)
+- [Thiết lập Cloud Database PostgreSQL](file:///docs/CLOUD_DATABASE_SETUP.md)
+- [Kế hoạch triển khai tổng thể](file:///docs/implementation_plan.md)
+- [Quy chuẩn kiến trúc Agent (AGENTS.md)](file:///AGENTS.md)
+
