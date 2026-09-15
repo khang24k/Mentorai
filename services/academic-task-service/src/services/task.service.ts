@@ -14,8 +14,14 @@ export const getTasks = async (userId: bigint, query: any) => {
     where.title = { contains: query.search, mode: 'insensitive' };
   }
 
+  const page = query.page ? Math.max(1, parseInt(query.page, 10)) : undefined;
+  const limit = query.limit ? Math.min(100, Math.max(1, parseInt(query.limit, 10))) : undefined;
+  const skip = page && limit ? (page - 1) * limit : undefined;
+
   return prisma.task.findMany({
     where,
+    skip,
+    take: limit,
     include: {
       subject: {
         select: {
@@ -39,7 +45,19 @@ export const createTask = async (userId: bigint, data: any) => {
     user_id: userId
   };
   
-  if (data.subject_id) taskData.subject_id = BigInt(data.subject_id);
+  if (data.subject_id) {
+    const subject = await prisma.subject.findFirst({
+      where: {
+        id: BigInt(data.subject_id),
+        user_id: userId,
+        deleted_at: null,
+      },
+    });
+    if (!subject) {
+      throw new AppError(404, 'NOT_FOUND', 'Subject not found or access denied');
+    }
+    taskData.subject_id = BigInt(data.subject_id);
+  }
 
   return prisma.task.create({
     data: taskData,
@@ -88,7 +106,23 @@ export const updateTask = async (userId: bigint, taskId: bigint, data: any) => {
   }
 
   const updateData = { ...data };
-  if (updateData.subject_id) updateData.subject_id = BigInt(updateData.subject_id);
+  if (updateData.subject_id !== undefined) {
+    if (updateData.subject_id) {
+      const subject = await prisma.subject.findFirst({
+        where: {
+          id: BigInt(updateData.subject_id),
+          user_id: userId,
+          deleted_at: null,
+        },
+      });
+      if (!subject) {
+        throw new AppError(404, 'NOT_FOUND', 'Subject not found or access denied');
+      }
+      updateData.subject_id = BigInt(updateData.subject_id);
+    } else {
+      updateData.subject_id = null;
+    }
+  }
 
   return prisma.task.update({
     where: { id: taskId },
@@ -102,6 +136,30 @@ export const updateTask = async (userId: bigint, taskId: bigint, data: any) => {
         }
       }
     }
+  });
+};
+
+export const bulkUpdateStatus = async (userId: bigint, taskIds: (string | bigint)[], status: string) => {
+  const ids = taskIds.map((id) => BigInt(id));
+  return prisma.task.updateMany({
+    where: {
+      id: { in: ids },
+      user_id: userId,
+      deleted_at: null,
+    },
+    data: { status },
+  });
+};
+
+export const bulkDeleteTasks = async (userId: bigint, taskIds: (string | bigint)[]) => {
+  const ids = taskIds.map((id) => BigInt(id));
+  return prisma.task.updateMany({
+    where: {
+      id: { in: ids },
+      user_id: userId,
+      deleted_at: null,
+    },
+    data: { deleted_at: new Date() },
   });
 };
 
@@ -187,6 +245,8 @@ export default {
   createTask,
   getTask,
   updateTask,
+  bulkUpdateStatus,
+  bulkDeleteTasks,
   updateTaskStatus,
   deleteTask,
   getDashboardStats

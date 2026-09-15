@@ -96,7 +96,7 @@ export const useTaskStore = create<TaskState>((set) => ({
   bulkCompleteTasks: async (ids: string[]) => {
     set({ isLoading: true });
     try {
-      await Promise.all(ids.map((id) => taskApi.updateStatus(id, 'Completed')));
+      await taskApi.bulkUpdateStatus(ids, 'Completed');
       set((state) => ({
         tasks: state.tasks.map((t) => (ids.includes(t.id) ? { ...t, status: 'Completed' } : t)),
         error: null,
@@ -111,7 +111,7 @@ export const useTaskStore = create<TaskState>((set) => ({
   bulkDeleteTasks: async (ids: string[]) => {
     set({ isLoading: true });
     try {
-      await Promise.all(ids.map((id) => taskApi.delete(id)));
+      await taskApi.bulkDelete(ids);
       set((state) => ({
         tasks: state.tasks.filter((t) => !ids.includes(t.id)),
         error: null,

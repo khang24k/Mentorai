@@ -32,8 +32,19 @@ const updateStatusSchema = Joi.object({
   status: Joi.string().valid('todo', 'in_progress', 'completed').required()
 });
 
+const bulkStatusSchema = Joi.object({
+  ids: Joi.array().items(Joi.string(), Joi.number()).required().min(1),
+  status: Joi.string().valid('todo', 'in_progress', 'completed').required()
+});
+
+const bulkDeleteSchema = Joi.object({
+  ids: Joi.array().items(Joi.string(), Joi.number()).required().min(1)
+});
+
 router.get('/', validateQuery(getTasksQuerySchema), taskController.getTasks);
 router.post('/', validate(createTaskSchema), taskController.createTask);
+router.patch('/bulk/status', validate(bulkStatusSchema), taskController.bulkUpdateStatus);
+router.delete('/bulk', validate(bulkDeleteSchema), taskController.bulkDeleteTasks);
 router.get('/:id', taskController.getTask);
 router.put('/:id', validate(updateTaskSchema), taskController.updateTask);
 router.patch('/:id/status', validate(updateStatusSchema), taskController.updateTaskStatus);

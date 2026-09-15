@@ -82,13 +82,23 @@ export const createPlan = async (userId: bigint, data: any) => {
     throw new AppError(400, 'VALIDATION_ERROR', 'End date cannot be before start date');
   }
 
-  const planSubjectsData = Array.isArray(subject_ids) && subject_ids.length > 0
-    ? {
-        create: subject_ids.map((id: string | number) => ({
-          subject: { connect: { id: BigInt(id) } },
-        })),
-      }
-    : undefined;
+  let planSubjectsData;
+  if (Array.isArray(subject_ids) && subject_ids.length > 0) {
+    const validSubjects = await prisma.subject.findMany({
+      where: {
+        id: { in: subject_ids.map((id: string | number) => BigInt(id)) },
+        user_id: userId,
+        deleted_at: null,
+      },
+      select: { id: true },
+    });
+
+    planSubjectsData = {
+      create: validSubjects.map((sub) => ({
+        subject: { connect: { id: sub.id } },
+      })),
+    };
+  }
 
   const plan = await prisma.studyPlan.create({
     data: {
@@ -144,15 +154,24 @@ export const updatePlan = async (userId: bigint, planId: bigint, data: any) => {
   if (status !== undefined) updateData.status = status;
 
   if (Array.isArray(subject_ids)) {
-    // Delete existing links and re-create
+    // Delete existing links and re-create with validated user subjects
     await prisma.planSubject.deleteMany({
       where: { plan_id: planId },
     });
 
     if (subject_ids.length > 0) {
+      const validSubjects = await prisma.subject.findMany({
+        where: {
+          id: { in: subject_ids.map((id: string | number) => BigInt(id)) },
+          user_id: userId,
+          deleted_at: null,
+        },
+        select: { id: true },
+      });
+
       updateData.plan_subjects = {
-        create: subject_ids.map((id: string | number) => ({
-          subject: { connect: { id: BigInt(id) } },
+        create: validSubjects.map((sub) => ({
+          subject: { connect: { id: sub.id } },
         })),
       };
     }

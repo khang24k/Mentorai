@@ -24,6 +24,10 @@ export const taskApi = {
     const res = await axiosClient.patch<any, ApiResponse>(`/academic/tasks/${id}/status`, toBackend({ status }));
     return { ...res, data: toFrontend(res.data) };
   },
+  bulkUpdateStatus: (ids: string[], status: string) =>
+    axiosClient.patch<any, ApiResponse>('/academic/tasks/bulk/status', toBackend({ ids, status })),
+  bulkDelete: (ids: string[]) =>
+    axiosClient.delete<any, ApiResponse>('/academic/tasks/bulk', { data: { ids } }),
   delete: (id: string) => axiosClient.delete<any, ApiResponse<void>>(`/academic/tasks/${id}`),
   getDashboardStats: async (): Promise<ApiResponse<any>> => {
     const res = await axiosClient.get<any, ApiResponse>('/academic/dashboard/stats');

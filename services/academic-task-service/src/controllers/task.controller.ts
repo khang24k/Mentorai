@@ -65,6 +65,26 @@ export const getStats = async (req: AuthRequest, res: Response, next: NextFuncti
   }
 };
 
+export const bulkUpdateStatus = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const { ids, status } = req.body;
+    await taskService.bulkUpdateStatus(req.user!.userId, ids, status);
+    res.json({ success: true, message: 'Tasks updated successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
+export const bulkDeleteTasks = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    const { ids } = req.body;
+    await taskService.bulkDeleteTasks(req.user!.userId, ids);
+    res.json({ success: true, message: 'Tasks deleted successfully' });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export default {
   getTasks,
   createTask,
@@ -72,5 +92,7 @@ export default {
   updateTask,
   updateTaskStatus,
   deleteTask,
-  getStats
+  getStats,
+  bulkUpdateStatus,
+  bulkDeleteTasks,
 };
