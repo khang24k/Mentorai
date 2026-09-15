@@ -140,8 +140,8 @@ export const RegisterPage: React.FC = () => {
         </Button>
 
         <div className="mt-4 text-center text-sm">
-          <span className="text-gray-600">Đã có tài khoản? </span>
-          <Link to="/login" className="font-medium text-indigo-600 hover:text-indigo-500">
+          <span className="text-slate-600">Đã có tài khoản? </span>
+          <Link to="/login" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
             Đăng nhập
           </Link>
         </div>

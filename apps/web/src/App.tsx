@@ -4,6 +4,11 @@ import { Toaster } from 'react-hot-toast';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { SubjectsPage } from './pages/SubjectsPage';
+import { SubjectDetailPage } from './pages/SubjectDetailPage';
+import { TasksPage } from './pages/TasksPage';
+import { StudyPlansPage } from './pages/StudyPlansPage';
+import { CalendarPage } from './pages/CalendarPage';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { useAuthStore } from './stores/authStore';
 
@@ -21,18 +26,19 @@ const App: React.FC = () => {
         toastOptions={{
           duration: 3000,
           style: {
-            background: '#363636',
+            background: '#334155', // slate-700
             color: '#fff',
+            borderRadius: '8px',
           },
           success: {
             style: {
-              background: '#4ade80',
-              color: '#000',
+              background: '#10B981', // emerald-500
+              color: '#fff',
             },
           },
           error: {
             style: {
-              background: '#ef4444',
+              background: '#EF4444', // red-500
               color: '#fff',
             },
           },
@@ -51,6 +57,11 @@ const App: React.FC = () => {
         
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
+          <Route path="/subjects" element={<SubjectsPage />} />
+          <Route path="/subjects/:id" element={<SubjectDetailPage />} />
+          <Route path="/plans" element={<StudyPlansPage />} />
+          <Route path="/tasks" element={<TasksPage />} />
+          <Route path="/calendar" element={<CalendarPage />} />
           {/* Add more protected routes here */}
         </Route>
         

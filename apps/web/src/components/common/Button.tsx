@@ -2,6 +2,7 @@ import React, { ButtonHTMLAttributes } from 'react';
 
 interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
   variant?: 'primary' | 'secondary' | 'outline' | 'danger';
+  size?: 'sm' | 'md' | 'lg';
   isLoading?: boolean;
   fullWidth?: boolean;
 }
@@ -9,19 +10,26 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 export const Button: React.FC<ButtonProps> = ({
   children,
   variant = 'primary',
+  size = 'md',
   isLoading = false,
   fullWidth = false,
   className = '',
   disabled,
   ...props
 }) => {
-  const baseStyles = 'flex justify-center items-center py-2 px-4 border rounded-lg shadow-sm text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-offset-2 transition-colors';
+  const baseStyles = 'flex justify-center items-center border rounded-lg shadow-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 transition-all duration-200';
   
+  const sizes = {
+    sm: 'py-1.5 px-3 text-xs',
+    md: 'py-2 px-4 text-sm',
+    lg: 'py-2.5 px-5 text-base',
+  };
+
   const variants = {
-    primary: 'border-transparent text-white bg-indigo-600 hover:bg-indigo-700 focus:ring-indigo-500',
-    secondary: 'border-transparent text-indigo-700 bg-indigo-100 hover:bg-indigo-200 focus:ring-indigo-500',
-    outline: 'border-gray-300 text-gray-700 bg-white hover:bg-gray-50 focus:ring-indigo-500',
-    danger: 'border-transparent text-white bg-red-600 hover:bg-red-700 focus:ring-red-500',
+    primary: 'border-transparent text-white bg-blue-500 hover:bg-blue-600 focus:ring-blue-500',
+    secondary: 'border-transparent text-blue-700 bg-blue-50 hover:bg-blue-100 focus:ring-blue-500',
+    outline: 'border-slate-200 text-slate-700 bg-white hover:bg-slate-50 focus:ring-blue-500',
+    danger: 'border-transparent text-white bg-red-500 hover:bg-red-600 focus:ring-red-500',
   };
 
   const widthStyle = fullWidth ? 'w-full' : '';
@@ -29,7 +37,7 @@ export const Button: React.FC<ButtonProps> = ({
 
   return (
     <button
-      className={`${baseStyles} ${variants[variant]} ${widthStyle} ${disabledStyle} ${className}`}
+      className={`${baseStyles} ${sizes[size]} ${variants[variant]} ${widthStyle} ${disabledStyle} ${className}`}
       disabled={disabled || isLoading}
       {...props}
     >
