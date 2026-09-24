@@ -4,6 +4,7 @@ import { Toaster } from 'react-hot-toast';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
 import { DashboardPage } from './pages/DashboardPage';
+import { DesignSystemShowcasePage } from './pages/DesignSystemShowcasePage';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { useAuthStore } from './stores/authStore';
 
@@ -21,19 +22,24 @@ const App: React.FC = () => {
         toastOptions={{
           duration: 3000,
           style: {
-            background: '#363636',
+            background: '#1e293b',
             color: '#fff',
+            fontSize: '13px',
+            borderRadius: '10px',
+            border: '1px solid #334155',
           },
           success: {
             style: {
-              background: '#4ade80',
-              color: '#000',
+              background: '#064e3b',
+              color: '#a7f3d0',
+              border: '1px solid #059669',
             },
           },
           error: {
             style: {
-              background: '#ef4444',
-              color: '#fff',
+              background: '#4c0519',
+              color: '#fecdd3',
+              border: '1px solid #e11d48',
             },
           },
         }} 
@@ -48,6 +54,9 @@ const App: React.FC = () => {
           path="/register" 
           element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <RegisterPage />} 
         />
+
+        {/* Design System Showcase Route */}
+        <Route path="/design-system" element={<DesignSystemShowcasePage />} />
         
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />

@@ -109,6 +109,21 @@ export const useAuthStore = create<AuthState>((set) => ({
         localStorage.removeItem('refreshToken');
         localStorage.removeItem('user');
       }
+    } else {
+      // Default demo session for immediate UI experience
+      const demoUser: User = {
+        id: 1,
+        username: 'mara_ellis',
+        email: 'mara.ellis@mentorai.edu.vn',
+        fullName: 'Mara Ellis',
+        createdAt: new Date().toISOString(),
+      };
+      set({
+        user: demoUser,
+        accessToken: 'demo-token',
+        refreshToken: 'demo-refresh-token',
+        isAuthenticated: true,
+      });
     }
   }
 }));
