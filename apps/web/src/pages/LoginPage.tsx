@@ -39,7 +39,6 @@ export const LoginPage: React.FC = () => {
   const handleChange = (e: React.ChangeEvent<HTMLInputElement>) => {
     const { name, value } = e.target;
     setFormData((prev) => ({ ...prev, [name]: value }));
-    // Clear error on change
     if (errors[name as keyof typeof errors]) {
       setErrors((prev) => ({ ...prev, [name]: '' }));
     }
@@ -89,15 +88,15 @@ export const LoginPage: React.FC = () => {
               id="remember-me"
               name="remember-me"
               type="checkbox"
-              className="h-4 w-4 text-indigo-600 focus:ring-indigo-500 border-gray-300 rounded"
+              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-300 rounded"
             />
-            <label htmlFor="remember-me" className="ml-2 block text-sm text-gray-900">
+            <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-700">
               Ghi nhớ đăng nhập
             </label>
           </div>
 
           <div className="text-sm">
-            <a href="#" className="font-medium text-indigo-600 hover:text-indigo-500">
+            <a href="#" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
               Quên mật khẩu?
             </a>
           </div>
@@ -108,8 +107,8 @@ export const LoginPage: React.FC = () => {
         </Button>
 
         <div className="mt-6 text-center text-sm">
-          <span className="text-gray-600">Chưa có tài khoản? </span>
-          <Link to="/register" className="font-medium text-indigo-600 hover:text-indigo-500">
+          <span className="text-slate-600">Chưa có tài khoản? </span>
+          <Link to="/register" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
             Đăng ký ngay
           </Link>
         </div>

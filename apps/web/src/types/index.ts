@@ -35,3 +35,69 @@ export interface RegisterInput {
   fullName: string;
   username: string;
 }
+
+export interface Subject {
+  id: string;
+  name: string;
+  description?: string;
+  creditHours: number;
+  targetGrade: 'A' | 'B+' | 'B' | 'C+' | 'C' | 'D';
+  colorCode: string;
+  taskCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface Task {
+  id: string;
+  title: string;
+  description?: string;
+  subjectId: string;
+  subjectName?: string;
+  planId?: string;
+  dueDate: string;
+  priority: 'Low' | 'Medium' | 'High';
+  status: 'Todo' | 'In Progress' | 'Completed';
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface DashboardStats {
+  totalSubjects: number;
+  totalTasks: number;
+  completedTasks: number;
+  completionPercentage: number;
+  upcomingDeadlines: Task[];
+}
+
+export type CreateSubjectInput = Omit<Subject, 'id' | 'taskCount' | 'createdAt' | 'updatedAt'>;
+export type UpdateSubjectInput = Partial<CreateSubjectInput>;
+export type CreateTaskInput = Omit<Task, 'id' | 'subjectName' | 'createdAt' | 'updatedAt'>;
+export type UpdateTaskInput = Partial<CreateTaskInput>;
+
+export interface StudyPlan {
+  id: string;
+  title: string;
+  description?: string;
+  startDate: string;
+  endDate: string;
+  status: 'active' | 'completed' | 'cancelled';
+  subjects?: Subject[];
+  tasks?: Task[];
+  taskCount?: number;
+  subjectCount?: number;
+  createdAt?: string;
+  updatedAt?: string;
+}
+
+export interface CreateStudyPlanInput {
+  title: string;
+  description?: string;
+  startDate: string;
+  endDate: string;
+  status?: 'active' | 'completed' | 'cancelled';
+  subjectIds?: string[];
+}
+
+export type UpdateStudyPlanInput = Partial<CreateStudyPlanInput>;
+

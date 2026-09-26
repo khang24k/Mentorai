@@ -11,7 +11,7 @@ const generateRateLimitResponse = (): ApiResponse => ({
 
 export const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 100, // Limit each IP to 100 requests per window
+  limit: 1000, // 1000 requests per 15 minutes for SPA client
   standardHeaders: true,
   legacyHeaders: false,
   message: generateRateLimitResponse(),
@@ -19,7 +19,7 @@ export const generalLimiter = rateLimit({
 
 export const authLimiter = rateLimit({
   windowMs: 15 * 60 * 1000,
-  limit: 20, // 20 requests per 15 minutes for auth
+  limit: 50, // 50 requests per 15 minutes for auth attempts
   standardHeaders: true,
   legacyHeaders: false,
   message: generateRateLimitResponse(),

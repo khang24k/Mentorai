@@ -138,10 +138,26 @@ export class AuthService {
       throw new AppError(401, 'ERR_AUTH_001', 'User account is no longer active');
     }
 
+    // Generate new access and refresh tokens (Rotation)
     const newAccessToken = generateAccessToken(userId, tokenRecord.user.email);
+    const newRefreshToken = generateRefreshToken(userId);
+
+    // Invalidate used refresh token and persist new one
+    await prisma.refreshToken.delete({
+      where: { id: tokenRecord.id },
+    });
+
+    await prisma.refreshToken.create({
+      data: {
+        user_id: userId,
+        token: newRefreshToken,
+        expires_at: getRefreshExpiryDate(),
+      },
+    });
 
     return {
       accessToken: newAccessToken,
+      refreshToken: newRefreshToken,
     };
   }
 
