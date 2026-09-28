@@ -101,3 +101,28 @@ export interface CreateStudyPlanInput {
 
 export type UpdateStudyPlanInput = Partial<CreateStudyPlanInput>;
 
+// === AI Chat Types ===
+export interface ChatMessage {
+  sender: 'user' | 'ai';
+  content: string;
+  tokensUsed?: number;
+  modelVersion?: string;
+  createdAt?: string;
+}
+
+export interface ChatConversation {
+  _id: string;
+  userId: number;
+  sessionTitle: string;
+  contextType: 'general' | 'subject' | 'task';
+  contextId?: number;
+  totalTokensUsed: number;
+  isDeleted: boolean;
+  createdAt: string;
+  updatedAt: string;
+  lastMessage?: string;
+}
+
+export interface ChatConversationDetail extends ChatConversation {
+  messages: ChatMessage[];
+}
