@@ -102,6 +102,23 @@ export const LoginPage: React.FC = () => {
           </div>
         </div>
 
+        <div className="p-3 bg-sky-50 border border-sky-200/80 rounded-xl text-xs text-sky-900 flex items-center justify-between">
+          <div>
+            <div className="font-semibold text-slate-800">Tài khoản dùng thử:</div>
+            <div className="font-mono text-[11px] text-sky-700 mt-0.5">testuser@example.com • password123</div>
+          </div>
+          <button
+            type="button"
+            onClick={() => {
+              setFormData({ email: 'testuser@example.com', password: 'password123' });
+              setErrors({ email: '', password: '' });
+            }}
+            className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-medium transition-colors shadow-2xs cursor-pointer"
+          >
+            Điền nhanh
+          </button>
+        </div>
+
         <Button type="submit" fullWidth isLoading={isLoading}>
           Đăng nhập
         </Button>
