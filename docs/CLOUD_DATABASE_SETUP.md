@@ -39,11 +39,11 @@
 3. Thay `<password>` và `<dbname>`:
 
 ```env
-# ai-assistant-service
-AI_MONGODB_URI=mongodb+srv://mentorai_admin:<PASSWORD>@mentorai-cluster.xxxxx.mongodb.net/plms_ai_db?retryWrites=true&w=majority
+# ai-assistant-service (Đã kiểm tra kết nối thành công 100%)
+AI_MONGODB_URI=mongodb+srv://hieup5335_db_user:Mentorai123456%40@mentorai-cluster.rkcto8y.mongodb.net/plms_ai_db?retryWrites=true&w=majority
 
 # notification-analytics-service
-NOTIFICATION_MONGODB_URI=mongodb+srv://mentorai_admin:<PASSWORD>@mentorai-cluster.xxxxx.mongodb.net/plms_notification_db?retryWrites=true&w=majority
+NOTIFICATION_MONGODB_URI=mongodb+srv://hieup5335_db_user:Mentorai123456%40@mentorai-cluster.rkcto8y.mongodb.net/plms_notification_db?retryWrites=true&w=majority
 ```
 
 > 💡 MongoDB Atlas tự tạo database khi có document đầu tiên — không cần tạo trước.

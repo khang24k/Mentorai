@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect, useMemo } from 'react';
 import {
   Sunrise,
   Sun,
@@ -17,6 +17,14 @@ import {
   Info,
 } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { useTaskStore } from '../../stores/taskStore';
+import { useSubjectStore } from '../../stores/subjectStore';
+import dayjs from 'dayjs';
+import isoWeek from 'dayjs/plugin/isoWeek';
+import 'dayjs/locale/vi';
+
+dayjs.extend(isoWeek);
+dayjs.locale('vi');
 
 // Định nghĩa 3 buổi trong ngày theo yêu cầu:
 // Sáng: 06:00 - 12:00
@@ -86,15 +94,32 @@ export interface DayConfig {
   isToday?: boolean;
 }
 
-export const DAYS_OF_WEEK: DayConfig[] = [
-  { index: 0, dayName: 'Thứ 2', shortName: 'T2', date: '21/09' },
-  { index: 1, dayName: 'Thứ 3', shortName: 'T3', date: '22/09' },
-  { index: 2, dayName: 'Thứ 4', shortName: 'T4', date: '23/09' },
-  { index: 3, dayName: 'Thứ 5', shortName: 'T5', date: '24/09', isToday: true },
-  { index: 4, dayName: 'Thứ 6', shortName: 'T6', date: '25/09' },
-  { index: 5, dayName: 'Thứ 7', shortName: 'T7', date: '26/09' },
-  { index: 6, dayName: 'Chủ nhật', shortName: 'CN', date: '27/09' },
-];
+export const getDaysOfWeek = (): DayConfig[] => {
+  const startOfWeek = dayjs().startOf('isoWeek');
+  const dayLabels = [
+    { dayName: 'Thứ 2', shortName: 'T2' },
+    { dayName: 'Thứ 3', shortName: 'T3' },
+    { dayName: 'Thứ 4', shortName: 'T4' },
+    { dayName: 'Thứ 5', shortName: 'T5' },
+    { dayName: 'Thứ 6', shortName: 'T6' },
+    { dayName: 'Thứ 7', shortName: 'T7' },
+    { dayName: 'Chủ nhật', shortName: 'CN' },
+  ];
+  const todayFormatted = dayjs().format('YYYY-MM-DD');
+
+  return dayLabels.map((lbl, idx) => {
+    const d = startOfWeek.add(idx, 'day');
+    return {
+      index: idx,
+      dayName: lbl.dayName,
+      shortName: lbl.shortName,
+      date: d.format('DD/MM'),
+      isToday: d.format('YYYY-MM-DD') === todayFormatted,
+    };
+  });
+};
+
+export const DAYS_OF_WEEK: DayConfig[] = getDaysOfWeek();
 
 export interface TimetableItem {
   id: string;
@@ -126,293 +151,87 @@ export const TimetableView: React.FC = () => {
   } | null>(null);
   const [selectedDetailItem, setSelectedDetailItem] = useState<TimetableItem | null>(null);
 
-  const timetableData: TimetableItem[] = [
-    // Thứ 2
-    {
-      id: 'sch-1',
-      dayIndex: 0,
-      session: 'morning',
-      code: 'INT3306',
-      title: 'Hệ thống Phân tán',
-      startTime: '08:00',
-      endTime: '11:15',
-      duration: '3h 15m',
-      room: 'B201',
-      instructor: 'TS. Trần Thị B',
-      type: 'theory',
-      typeName: 'Lý thuyết',
-      dotColor: 'bg-sky-500',
-      badgeBg: 'bg-sky-50 border-sky-200/80',
-      badgeText: 'text-sky-700',
-      credits: 3,
-      notes: 'Chương 2: Mô hình giao tiếp liên tiến trình (IPC) và RPC/gRPC. Mang laptop đã clone repo bài tập.',
-      aiTip: 'Đã tạo bản tóm tắt 5 trang về IPC trong mục ghi chú học phần.',
-    },
-    {
-      id: 'sch-2',
-      dayIndex: 0,
-      session: 'afternoon',
-      code: 'SE301',
-      title: 'Tự học AI: Ôn tập Microservices',
-      startTime: '14:30',
-      endTime: '16:30',
-      duration: '2h 00m',
-      room: 'Thư viện số',
-      instructor: 'Mentorai Study Bot',
-      type: 'ai_study',
-      typeName: 'Tự học AI',
-      dotColor: 'bg-emerald-500',
-      badgeBg: 'bg-emerald-50 border-emerald-200/80',
-      badgeText: 'text-emerald-700',
-      notes: 'Thực hành phân rã cơ sở dữ liệu Monolith sang Database per Service.',
-      aiTip: 'Khuyên dùng phương pháp Pomodoro 4 hiệp 25 phút để đạt hiệu quả cao nhất.',
-    },
+  const { tasks, fetchTasks } = useTaskStore();
+  const { subjects, fetchSubjects } = useSubjectStore();
 
-    // Thứ 3
-    {
-      id: 'sch-3',
-      dayIndex: 1,
-      session: 'morning',
-      code: 'INT3110',
-      title: 'An toàn Thông tin & Mật mã',
-      startTime: '09:00',
-      endTime: '11:30',
-      duration: '2h 30m',
-      room: 'A104',
-      instructor: 'PGS. Hoàng Minh C',
-      type: 'theory',
-      typeName: 'Lý thuyết',
-      dotColor: 'bg-sky-500',
-      badgeBg: 'bg-sky-50 border-sky-200/80',
-      badgeText: 'text-sky-700',
-      credits: 3,
-      notes: 'Mã hóa đối xứng AES, DES và Chế độ hoạt động CBC/GCM. Đọc trước slide bài 4.',
-      aiTip: 'Đã sẵn sàng bộ 15 flashcards công thức mật mã đối xứng.',
-    },
-    {
-      id: 'sch-4',
-      dayIndex: 1,
-      session: 'evening',
-      code: 'INT3110-S',
-      title: 'Tự học AI: Luyện đề trắc nghiệm ATTT',
-      startTime: '18:30',
-      endTime: '20:30',
-      duration: '2h 00m',
-      room: 'Online PLMS',
-      instructor: 'Mentorai AI',
-      type: 'ai_study',
-      typeName: 'Tự học AI',
-      dotColor: 'bg-emerald-500',
-      badgeBg: 'bg-emerald-50 border-emerald-200/80',
-      badgeText: 'text-emerald-700',
-      notes: 'Luyện tập đề thi thử 30 câu trắc nghiệm an ninh mạng có giải thích chi tiết.',
-      aiTip: 'Tập trung vào phần chữ ký số RSA và chứng chỉ X.509.',
-    },
+  useEffect(() => {
+    fetchTasks();
+    fetchSubjects();
+  }, [fetchTasks, fetchSubjects]);
 
-    // Thứ 4
-    {
-      id: 'sch-5',
-      dayIndex: 2,
-      session: 'afternoon',
-      code: 'PRJ401',
-      title: 'Đồ án Chuyên ngành (Họp Mentor)',
-      startTime: '13:00',
-      endTime: '15:30',
-      duration: '2h 30m',
-      room: 'Lab 02',
-      instructor: 'ThS. Đỗ Văn D',
-      type: 'practice',
-      typeName: 'Đồ án',
-      dotColor: 'bg-purple-500',
-      badgeBg: 'bg-purple-50 border-purple-200/80',
-      badgeText: 'text-purple-700',
-      credits: 4,
-      notes: 'Báo cáo tiến độ Sprint 2: Thiết kế Database & luồng phân quyền JWT/OAuth2.',
-      aiTip: 'Slide báo cáo 7 trang đã được tổng hợp từ Jira sprint report.',
-    },
-    {
-      id: 'sch-6',
-      dayIndex: 2,
-      session: 'evening',
-      code: 'ENG201',
-      title: 'Tiếng Anh Chuyên ngành CNTT',
-      startTime: '19:00',
-      endTime: '21:00',
-      duration: '2h 00m',
-      room: 'Zoom Online',
-      instructor: 'Ms. Sarah Jenkins',
-      type: 'theory',
-      typeName: 'Lý thuyết',
-      dotColor: 'bg-sky-500',
-      badgeBg: 'bg-sky-50 border-sky-200/80',
-      badgeText: 'text-sky-700',
-      credits: 2,
-      notes: 'Thuyết trình nhóm: Topic Cloud Architecture & High Availability.',
-      aiTip: 'Kiểm tra phát âm 12 từ vựng chuyên ngành trong bài nói.',
-    },
+  // Động hóa ngày trong tuần qua useMemo để đảm bảo re-evaluate chính xác
+  const daysOfWeek = useMemo(() => getDaysOfWeek(), []);
 
-    // Thứ 5 (Hôm nay)
-    {
-      id: 'sch-7',
-      dayIndex: 3,
-      session: 'morning',
-      code: 'INT3304',
-      title: 'Cơ sở Dữ liệu Nâng cao',
-      startTime: '07:30',
-      endTime: '10:00',
-      duration: '2h 30m',
-      room: 'B302',
-      instructor: 'TS. Nguyễn Văn A',
-      type: 'theory',
-      typeName: 'Lý thuyết',
-      dotColor: 'bg-sky-500',
-      badgeBg: 'bg-sky-50 border-sky-200/80',
-      badgeText: 'text-sky-700',
-      credits: 3,
-      notes: 'Chương 4: Tối ưu hóa câu truy vấn Query Optimization và Chỉ mục B-Tree / Hash.',
-      aiTip: 'Xem trước sơ đồ thực thi Query Execution Plan trong PostgreSQL.',
-    },
-    {
-      id: 'sch-8',
-      dayIndex: 3,
-      session: 'afternoon',
-      code: 'INT3304-L',
-      title: 'Tự học AI: Giải bài tập Lab 3 SQL',
-      startTime: '14:00',
-      endTime: '15:30',
-      duration: '1h 30m',
-      room: 'Bàn học cá nhân',
-      instructor: 'Mentorai Assistant',
-      type: 'ai_study',
-      typeName: 'Tự học AI',
-      dotColor: 'bg-emerald-500',
-      badgeBg: 'bg-emerald-50 border-emerald-200/80',
-      badgeText: 'text-emerald-700',
-      notes: 'Hạn chót nộp bài tập Lab 3 trên hệ thống LMS trước 23:59 đêm nay.',
-      aiTip: 'Đã kiểm tra cú pháp lệnh EXPLAIN ANALYZE cho 4 truy vấn mẫu.',
-    },
-    {
-      id: 'sch-9',
-      dayIndex: 3,
-      session: 'afternoon',
-      code: 'INT3306-P',
-      title: 'Hệ thống Phân tán (Thực hành)',
-      startTime: '15:45',
-      endTime: '17:15',
-      duration: '1h 30m',
-      room: 'Lab Máy 04',
-      instructor: 'ThS. Trần Thị B',
-      type: 'practice',
-      typeName: 'Thực hành',
-      dotColor: 'bg-indigo-500',
-      badgeBg: 'bg-indigo-50 border-indigo-200/80',
-      badgeText: 'text-indigo-700',
-      credits: 1,
-      notes: 'Cấu hình cụm Kafka broker nội bộ và thử nghiệm Pub/Sub Message Producer.',
-      aiTip: 'File docker-compose.yml mẫu đã được lưu trong thư mục tài liệu.',
-    },
+  // Tối ưu hóa tra cứu môn học O(1) bằng Map thay vì Array.find O(N)
+  const subjectMap = useMemo(() => new Map(subjects.map((s) => [s.id, s])), [subjects]);
 
-    // Thứ 6
-    {
-      id: 'sch-10',
-      dayIndex: 4,
-      session: 'morning',
-      code: 'SE302',
-      title: 'Tự học AI: Chapter 4 Consensus',
-      startTime: '08:00',
-      endTime: '10:30',
-      duration: '2h 30m',
-      room: 'Thư viện Tầng 3',
-      instructor: 'Mentorai Assistant',
-      type: 'ai_study',
-      typeName: 'Tự học AI',
-      dotColor: 'bg-emerald-500',
-      badgeBg: 'bg-emerald-50 border-emerald-200/80',
-      badgeText: 'text-emerald-700',
-      notes: 'Tìm hiểu thuật toán đồng thuận Raft (Leader Election & Log Replication).',
-      aiTip: 'Có bài mô phỏng tương tác trực quan (Visualizer) đính kèm.',
-    },
-    {
-      id: 'sch-11',
-      dayIndex: 4,
-      session: 'afternoon',
-      code: 'EXAM-01',
-      title: 'Thi Giữa kỳ: CSDL Nâng cao',
-      startTime: '14:00',
-      endTime: '16:00',
-      duration: '2h 00m',
-      room: 'Hội trường C',
-      instructor: 'Hội đồng Giám thị',
-      type: 'exam',
-      typeName: 'Thi cử',
-      dotColor: 'bg-rose-500',
-      badgeBg: 'bg-rose-50 border-rose-200/80',
-      badgeText: 'text-rose-700',
-      notes: 'Thời gian làm bài 90 phút. Mang theo thẻ sinh viên và máy tính bỏ túi.',
-      aiTip: 'Tránh thức khuya đêm trước, nhớ chuẩn bị bút và giấy nháp.',
-    },
+  const timetableData: TimetableItem[] = useMemo(() => {
+    const items: TimetableItem[] = [];
 
-    // Thứ 7
-    {
-      id: 'sch-12',
-      dayIndex: 5,
-      session: 'morning',
-      code: 'SEM-10',
-      title: 'Seminar: GenAI trong Phần mềm',
-      startTime: '08:30',
-      endTime: '11:00',
-      duration: '2h 30m',
-      room: 'Hội trường A',
-      instructor: 'Diễn giả Doanh nghiệp',
-      type: 'seminar',
-      typeName: 'Hội thảo',
-      dotColor: 'bg-amber-500',
-      badgeBg: 'bg-amber-50 border-amber-200/80',
-      badgeText: 'text-amber-700',
-      notes: 'Xu hướng ứng dụng LLM trong CI/CD pipeline và kiểm thử tự động.',
-      aiTip: 'Chuẩn bị 2 câu hỏi về AI Code Review để giao lưu diễn giả.',
-    },
-    {
-      id: 'sch-13',
-      dayIndex: 5,
-      session: 'evening',
-      code: 'REV-01',
-      title: 'Tự học AI: Review & Kế hoạch tuần',
-      startTime: '18:30',
-      endTime: '20:30',
-      duration: '2h 00m',
-      room: 'Góc học tập',
-      instructor: 'Mentorai Assistant',
-      type: 'ai_study',
-      typeName: 'Tự học AI',
-      dotColor: 'bg-emerald-500',
-      badgeBg: 'bg-emerald-50 border-emerald-200/80',
-      badgeText: 'text-emerald-700',
-      notes: 'Tổng kết tỷ lệ hoàn thành mục tiêu học tập và lên lịch tuần tới.',
-      aiTip: 'Tuần này bạn đã hoàn thành 86% kế hoạch Pomodoro đề ra.',
-    },
+    // 1. Phân bổ nhiệm vụ học tập từ Database vào thời khóa biểu theo hạn chót (dueDate)
+    tasks.forEach((task) => {
+      const d = dayjs(task.dueDate);
+      if (!d.isValid()) return;
+      const dayIndex = (d.day() + 6) % 7; // Thứ 2 = 0, Chủ nhật = 6
+      const hour = d.hour();
+      const session: 'morning' | 'afternoon' | 'evening' =
+        hour < 12 ? 'morning' : hour < 17 ? 'afternoon' : 'evening';
+      const relatedSubject = subjectMap.get(task.subjectId);
 
-    // Chủ nhật
-    {
-      id: 'sch-14',
-      dayIndex: 6,
-      session: 'evening',
-      code: 'PREP-01',
-      title: 'Tự học AI: Chuẩn bị tài liệu Tuần 5',
-      startTime: '19:30',
-      endTime: '21:30',
-      duration: '2h 00m',
-      room: 'Cá nhân',
-      instructor: 'Mentorai Assistant',
-      type: 'ai_study',
-      typeName: 'Tự học AI',
-      dotColor: 'bg-emerald-500',
-      badgeBg: 'bg-emerald-50 border-emerald-200/80',
-      badgeText: 'text-emerald-700',
-      notes: 'Đọc trước slide môn An toàn thông tin tuần tiếp theo.',
-      aiTip: 'Nghỉ ngơi trước 22:30 để sẵn sàng năng lượng cho ngày thứ 2.',
-    },
-  ];
+      items.push({
+        id: `task-${task.id}`,
+        dayIndex,
+        session,
+        code: relatedSubject?.name?.substring(0, 8).toUpperCase() || 'NHIỆM VỤ',
+        title: task.title,
+        startTime: d.format('HH:mm'),
+        endTime: d.add(1, 'hour').format('HH:mm'),
+        duration: '1h 00m',
+        room: relatedSubject ? `Môn: ${relatedSubject.name}` : 'Cá nhân',
+        instructor: 'Bạn (Người thực hiện)',
+        type: task.priority === 'High' ? 'exam' : 'ai_study',
+        typeName: task.priority === 'High' ? 'Hạn gấp' : 'Tự học AI',
+        dotColor: relatedSubject?.colorCode ? 'bg-sky-500' : 'bg-emerald-500',
+        badgeBg:
+          task.priority === 'High'
+            ? 'bg-rose-50 border-rose-200/80'
+            : 'bg-emerald-50 border-emerald-200/80',
+        badgeText: task.priority === 'High' ? 'text-rose-700' : 'text-emerald-700',
+        notes: task.description || 'Nhiệm vụ học tập cần hoàn thành theo hạn chót.',
+        aiTip: 'Dùng trợ lý AI MentorAI để phân rã bước làm nếu thấy bài tập quá lớn.',
+      });
+    });
+
+    // 2. Phân bổ các môn học đã đăng ký trong Database vào các buổi học trong tuần
+    if (subjects.length > 0) {
+      subjects.forEach((subject, idx) => {
+        const dayIndex = (idx * 2) % 6; // Phân bổ thứ 2, thứ 4, thứ 6, thứ 3...
+        const session: 'morning' | 'afternoon' = idx % 2 === 0 ? 'morning' : 'afternoon';
+        items.push({
+          id: `subj-slot-${subject.id}`,
+          dayIndex,
+          session,
+          code: subject.name.substring(0, 10).toUpperCase(),
+          title: `Học phần: ${subject.name}`,
+          startTime: session === 'morning' ? '08:00' : '14:00',
+          endTime: session === 'morning' ? '10:30' : '16:30',
+          duration: `${subject.creditHours || 3} Tín chỉ`,
+          room: 'Phòng học / Tự học',
+          instructor: `Mục tiêu điểm: ${subject.targetGrade || 'A'}`,
+          type: 'theory',
+          typeName: 'Lý thuyết',
+          dotColor: 'bg-sky-500',
+          badgeBg: 'bg-sky-50 border-sky-200/80',
+          badgeText: 'text-sky-700',
+          credits: Number(subject.creditHours) || 3,
+          notes: subject.description || `Kế hoạch học tập cho môn ${subject.name}.`,
+          aiTip: `Xem lại ghi chú và bài giảng trước mỗi buổi học để đạt mục tiêu ${subject.targetGrade || 'A'}.`,
+        });
+      });
+    }
+
+    return items;
+  }, [tasks, subjects]);
 
   // Lọc theo loại hoạt động
   const filteredData = timetableData.filter((item) => {
@@ -599,7 +418,7 @@ export const TimetableView: React.FC = () => {
                 </th>
 
                 {/* 7 cột ngày trong tuần */}
-                {DAYS_OF_WEEK.map((day) => {
+                {daysOfWeek.map((day) => {
                   const isToday = day.isToday;
                   return (
                     <th
@@ -666,7 +485,7 @@ export const TimetableView: React.FC = () => {
                     </td>
 
                     {/* 7 ô tương ứng với 7 ngày của buổi hiện tại */}
-                    {DAYS_OF_WEEK.map((day) => {
+                    {daysOfWeek.map((day) => {
                       const itemsInCell = filteredData.filter(
                         (item) => item.dayIndex === day.index && item.session === session.id
                       );

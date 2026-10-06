@@ -1,127 +1,105 @@
-import React from 'react';
+import React, { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '../ui/Card';
-import { Award, Clock, CheckCircle, AlertTriangle, BookOpen, ChevronRight, TrendingUp } from 'lucide-react';
+import { BookOpen, Clock, CheckCircle, AlertTriangle, ChevronRight, TrendingUp, Plus, ArrowUpRight } from 'lucide-react';
 import { Button } from '../ui/Button';
+import { useDashboardStore } from '../../stores/dashboardStore';
+import { useSubjectStore } from '../../stores/subjectStore';
+import dayjs from 'dayjs';
+import relativeTime from 'dayjs/plugin/relativeTime';
+import 'dayjs/locale/vi';
+
+dayjs.extend(relativeTime);
+dayjs.locale('vi');
 
 export const DashboardView: React.FC = () => {
-  const courses = [
-    {
-      code: 'CSDL301',
-      name: 'Cơ sở Dữ liệu Nâng cao',
-      credits: 3,
-      currentGrade: 8.6,
-      targetGrade: 9.0,
-      completionRate: 80,
-      nextDeadline: 'Lab 3 (Hạn hôm nay 23:59)',
-      dotColor: 'bg-rose-500',
-      timeframe: 'Hôm nay',
-    },
-    {
-      code: 'DISTSYS402',
-      name: 'Hệ thống Phân tán',
-      credits: 4,
-      currentGrade: 8.2,
-      targetGrade: 8.5,
-      completionRate: 65,
-      nextDeadline: 'Đọc Chapter 4 (Mai 18:00)',
-      dotColor: 'bg-amber-500',
-      timeframe: 'Mai',
-    },
-    {
-      code: 'CAPSTONE499',
-      name: 'Đồ án Chuyên ngành',
-      credits: 3,
-      currentGrade: 9.0,
-      targetGrade: 9.5,
-      completionRate: 45,
-      nextDeadline: 'Báo cáo Sprint 2 (3 ngày tới)',
-      dotColor: 'bg-sky-500',
-      timeframe: '3 ngày',
-    },
-    {
-      code: 'AISEC303',
-      name: 'An toàn Thông tin & Mật mã',
-      credits: 3,
-      currentGrade: 8.8,
-      targetGrade: 8.5,
-      completionRate: 90,
-      nextDeadline: 'Bài tập RSA (6 ngày tới)',
-      dotColor: 'bg-emerald-500',
-      timeframe: '6 ngày',
-    },
-  ];
+  const { stats, isLoading: isStatsLoading, fetchStats } = useDashboardStore();
+  const { subjects, isLoading: isSubjectsLoading, fetchSubjects } = useSubjectStore();
+
+  useEffect(() => {
+    fetchStats();
+    fetchSubjects();
+  }, [fetchStats, fetchSubjects]);
+
+  const totalCredits = subjects.reduce((sum, s) => sum + (Number(s.creditHours) || 0), 0);
+  const completionPercent = Math.round(stats.completionPercentage || 0);
+  const urgentDeadlines = stats.upcomingDeadlines || [];
 
   return (
     <div className="max-w-6xl mx-auto space-y-6 pb-12">
-      {/* 4 Core Stat Cards */}
+      {/* 4 Core Stat Cards - Dữ liệu lấy trực tiếp từ DB */}
       <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
+        {/* Card 1: Tổng môn học */}
         <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[12px] font-mono uppercase tracking-wider text-slate-400">
-              GPA kỳ này
+              Môn học đang theo
             </span>
-            <Award className="w-3.5 h-3.5 text-slate-400" />
+            <BookOpen className="w-3.5 h-3.5 text-slate-400" />
           </div>
           <div className="mt-2">
             <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
-              3.68
+              {stats.totalSubjects}
             </span>
-            <span className="text-xs text-slate-400 font-mono ml-1">/ 4.0</span>
-            <p className="text-[12px] text-emerald-600 font-medium mt-0.5">
-              +0.12 so với kỳ trước
+            <span className="text-xs text-slate-400 font-mono ml-1">môn</span>
+            <p className="text-[12px] text-sky-700 font-medium mt-0.5">
+              {totalCredits} tổng tín chỉ
             </p>
           </div>
         </div>
 
+        {/* Card 2: Tổng nhiệm vụ */}
         <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[12px] font-mono uppercase tracking-wider text-slate-400">
-              Giờ học tập trung
+              Tổng đầu việc
             </span>
             <Clock className="w-3.5 h-3.5 text-slate-400" />
           </div>
           <div className="mt-2">
             <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
-              18.5
+              {stats.totalTasks}
             </span>
-            <span className="text-xs text-slate-400 font-mono ml-1">/ 24h</span>
-            <p className="text-[12px] text-slate-400 font-medium mt-0.5">
-              77% kế hoạch tuần
+            <span className="text-xs text-slate-400 font-mono ml-1">task</span>
+            <p className="text-[12px] text-slate-500 font-medium mt-0.5">
+              {stats.completedTasks} task đã hoàn tất
             </p>
           </div>
         </div>
 
+        {/* Card 3: Tỷ lệ hoàn thành */}
         <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[12px] font-mono uppercase tracking-wider text-slate-400">
-              Hoàn thành bài tập
+              Tiến độ hoàn thành
             </span>
-            <CheckCircle className="w-3.5 h-3.5 text-slate-400" />
+            <CheckCircle className="w-3.5 h-3.5 text-emerald-500" />
           </div>
           <div className="mt-2">
             <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
-              88%
+              {completionPercent}%
             </span>
-            <p className="text-[12px] text-slate-400 mt-0.5">
-              22 / 25 đầu việc đã xong
+            <p className="text-[12px] text-slate-500 mt-0.5">
+              {stats.completedTasks} / {stats.totalTasks} đầu việc đã xong
             </p>
           </div>
         </div>
 
+        {/* Card 4: Deadline cận kề */}
         <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] flex flex-col justify-between">
           <div className="flex items-center justify-between">
             <span className="text-[12px] font-mono uppercase tracking-wider text-slate-400">
-              Deadline cận kề
+              Deadline sắp tới
             </span>
             <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
           </div>
           <div className="mt-2">
             <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
-              2
+              {urgentDeadlines.length}
             </span>
-            <span className="text-xs text-slate-400 ml-1">bài tập</span>
+            <span className="text-xs text-slate-400 ml-1">nhiệm vụ</span>
             <p className="text-[12px] text-amber-600 font-medium mt-0.5">
-              trong 48 giờ tới
+              cần hoàn thành sớm
             </p>
           </div>
         </div>
@@ -129,85 +107,91 @@ export const DashboardView: React.FC = () => {
 
       {/* Main Section: Course Progress & Deadlines Overview */}
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Course Progress & Grade Components (8 cols) */}
+        {/* Left Column: Danh sách Môn học thực tế từ PostgreSQL (8 cols) */}
         <div className="lg:col-span-8 space-y-4">
           <Card className="border-[#E2EDF7]">
             <CardHeader
               action={
-                <Button variant="ghost" size="sm" rightIcon={<ChevronRight className="w-4 h-4" />}>
-                  Xem chi tiết
-                </Button>
+                <Link to="/subjects">
+                  <Button variant="ghost" size="sm" rightIcon={<ChevronRight className="w-4 h-4" />}>
+                    Quản lý môn học
+                  </Button>
+                </Link>
               }
             >
-              <CardTitle>Tiến độ & Điểm số môn học (Học kỳ 1 - 2026)</CardTitle>
+              <CardTitle>Danh sách môn học của bạn</CardTitle>
               <CardDescription>
-                Theo dõi sát sao cấu phần điểm để chủ động phân bổ thời gian ôn tập trước kỳ thi
+                Dữ liệu môn học và mục tiêu điểm số được lưu an toàn trong cơ sở dữ liệu
               </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-3.5">
-              {courses.map((course) => (
-                <div
-                  key={course.code}
-                  className="p-3.5 sm:p-4 rounded-xl border border-[#E2EDF7] bg-white hover:border-sky-300 transition-colors space-y-3"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#E2EFFB] text-[#162E4A] flex items-center justify-center font-bold text-xs shrink-0">
-                        <BookOpen className="w-3.5 h-3.5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs sm:text-sm font-semibold text-slate-900">
-                          {course.name}
-                        </h4>
-                        <p className="text-[13px] text-slate-400 font-mono">
-                          {course.code} • {course.credits} Tín chỉ
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 text-xs self-end sm:self-center">
-                      <div>
-                        <span className="text-slate-400">Hiện tại: </span>
-                        <span className="font-mono font-bold text-slate-800 text-xs sm:text-sm">
-                          {course.currentGrade}
-                        </span>
-                      </div>
-                      <div className="border-l pl-3 border-slate-200">
-                        <span className="text-slate-400">Mục tiêu: </span>
-                        <span className="font-mono font-bold text-sky-800 text-xs sm:text-sm">
-                          {course.targetGrade}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Minimal slim progress bar */}
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[13px] text-slate-400">
-                      <span>Tiến độ học phần</span>
-                      <span className="font-mono">{course.completionRate}%</span>
-                    </div>
-                    <div className="h-1.5 w-full bg-[#EEF4FA] rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-sky-600 rounded-full"
-                        style={{ width: `${course.completionRate}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Deadline notice */}
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                    <span className="text-slate-500 truncate max-w-[280px]">
-                      Hạn kế tiếp: <strong className="text-slate-700 font-medium">{course.nextDeadline}</strong>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-[13px] text-slate-600 font-mono">
-                      <span className={`w-1.5 h-1.5 rounded-full ${course.dotColor}`} />
-                      {course.timeframe}
-                    </span>
-                  </div>
+              {isSubjectsLoading ? (
+                <div className="py-8 text-center text-slate-400 text-sm">Đang tải danh sách môn học từ hệ thống...</div>
+              ) : subjects.length === 0 ? (
+                <div className="py-10 text-center space-y-3 bg-slate-50/50 rounded-xl border border-dashed border-slate-200">
+                  <BookOpen className="w-9 h-9 text-slate-300 mx-auto" />
+                  <p className="text-sm text-slate-600 font-medium">Bạn chưa đăng ký môn học nào trên hệ thống</p>
+                  <p className="text-xs text-slate-400 max-w-sm mx-auto">
+                    Thêm các học phần của kỳ này để bắt đầu theo dõi bài tập và lập thời khóa biểu học tập.
+                  </p>
+                  <Link to="/subjects" className="inline-block pt-1">
+                    <Button size="sm" leftIcon={<Plus className="w-3.5 h-3.5" />}>
+                      Thêm môn học mới
+                    </Button>
+                  </Link>
                 </div>
-              ))}
+              ) : (
+                subjects.map((subject) => (
+                  <Link
+                    key={subject.id}
+                    to={`/subjects/${subject.id}`}
+                    className="block p-3.5 sm:p-4 rounded-xl border border-[#E2EDF7] bg-white hover:border-sky-300 transition-colors space-y-3 group"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+                      <div className="flex items-center gap-2.5">
+                        <div
+                          className="w-8 h-8 rounded-lg flex items-center justify-center font-bold text-xs text-white shrink-0"
+                          style={{ backgroundColor: subject.colorCode || '#0284c7' }}
+                        >
+                          <BookOpen className="w-4 h-4" />
+                        </div>
+                        <div>
+                          <h4 className="text-xs sm:text-sm font-semibold text-slate-900 group-hover:text-sky-700 transition-colors">
+                            {subject.name}
+                          </h4>
+                          <p className="text-[13px] text-slate-400 font-mono">
+                            {subject.creditHours} Tín chỉ {subject.description ? `• ${subject.description}` : ''}
+                          </p>
+                        </div>
+                      </div>
+
+                      <div className="flex items-center gap-4 text-xs self-end sm:self-center">
+                        <div className="border-l pl-3 border-slate-200">
+                          <span className="text-slate-400">Mục tiêu: </span>
+                          <span className="font-mono font-bold text-sky-800 text-xs sm:text-sm">
+                            {subject.targetGrade || 'A'}
+                          </span>
+                        </div>
+                        <ArrowUpRight className="w-4 h-4 text-slate-300 group-hover:text-sky-600 transition-colors" />
+                      </div>
+                    </div>
+
+                    <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
+                      <span className="text-slate-500 font-medium">
+                        Số lượng bài tập: <strong className="text-slate-800">{subject.taskCount || 0} tasks</strong>
+                      </span>
+                      <span className="inline-flex items-center gap-1.5 text-[13px] text-slate-500 font-mono">
+                        <span
+                          className="w-2 h-2 rounded-full"
+                          style={{ backgroundColor: subject.colorCode || '#0284c7' }}
+                        />
+                        {subject.targetGrade ? `Mục tiêu điểm ${subject.targetGrade}` : 'Đang học'}
+                      </span>
+                    </div>
+                  </Link>
+                ))
+              )}
             </CardContent>
           </Card>
         </div>
@@ -215,33 +199,52 @@ export const DashboardView: React.FC = () => {
         {/* Right Column: Deadlines Radar (4 cols) */}
         <div className="lg:col-span-4 space-y-4">
           <Card className="border-[#E2EDF7]">
-            <CardHeader>
+            <CardHeader
+              action={
+                <Link to="/tasks">
+                  <Button variant="ghost" size="sm">
+                    Xem tất cả
+                  </Button>
+                </Link>
+              }
+            >
               <CardTitle>Deadline sắp tới</CardTitle>
               <CardDescription>
-                Tự động xếp thứ tự ưu tiên theo thời gian thực
+                Tự động lọc nhiệm vụ từ cơ sở dữ liệu
               </CardDescription>
             </CardHeader>
 
             <CardContent className="space-y-2.5">
-              {courses.map((c, i) => (
-                <div
-                  key={i}
-                  className="p-3 rounded-xl border border-[#E2EDF7] bg-white hover:border-sky-300 transition-colors space-y-1"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-                      <span className={`w-2 h-2 rounded-full ${c.dotColor}`} />
-                      {c.name}
-                    </span>
-                    <span className="text-[12px] font-mono text-slate-400">
-                      {c.timeframe}
-                    </span>
-                  </div>
-                  <p className="text-[13px] text-slate-500 font-mono">
-                    {c.nextDeadline}
-                  </p>
+              {isStatsLoading ? (
+                <div className="py-4 text-center text-slate-400 text-xs">Đang kiểm tra deadline...</div>
+              ) : urgentDeadlines.length === 0 ? (
+                <div className="py-6 text-center space-y-2 bg-slate-50/50 rounded-lg">
+                  <CheckCircle className="w-6 h-6 text-emerald-500 mx-auto" />
+                  <p className="text-xs text-slate-600 font-medium">Không có deadline nào gấp 🎉</p>
+                  <p className="text-[12px] text-slate-400">Mọi công việc của bạn đều đang đúng tiến độ.</p>
                 </div>
-              ))}
+              ) : (
+                urgentDeadlines.map((task) => (
+                  <Link
+                    key={task.id}
+                    to="/tasks"
+                    className="block p-3 rounded-xl border border-[#E2EDF7] bg-white hover:border-sky-300 transition-colors space-y-1"
+                  >
+                    <div className="flex items-center justify-between">
+                      <span className="inline-flex items-center gap-1.5 text-xs text-slate-800 font-medium truncate max-w-[180px]">
+                        <span className="w-2 h-2 rounded-full bg-rose-500 shrink-0" />
+                        {task.title}
+                      </span>
+                      <span className="text-[11px] font-mono text-rose-600 font-medium shrink-0">
+                        {dayjs(task.dueDate).fromNow()}
+                      </span>
+                    </div>
+                    <p className="text-[12px] text-slate-500 font-mono truncate">
+                      {task.subjectName ? `Môn: ${task.subjectName}` : 'Hạn: ' + dayjs(task.dueDate).format('DD/MM/YYYY HH:mm')}
+                    </p>
+                  </Link>
+                ))
+              )}
             </CardContent>
           </Card>
 
@@ -249,10 +252,12 @@ export const DashboardView: React.FC = () => {
           <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] space-y-2">
             <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
               <TrendingUp className="w-3.5 h-3.5 text-sky-600" />
-              <span>Gợi ý học tập Mentorai</span>
+              <span>Gợi ý học tập MentorAI</span>
             </div>
             <p className="text-xs text-slate-600 leading-relaxed font-normal">
-              Bạn có 3 giờ trống vào chiều mai. Nếu hoàn thành trước bài đọc lúc 14:00, bạn sẽ có trọn vẹn cuối tuần thư giãn mà không lo áp lực bài vở.
+              {urgentDeadlines.length > 0
+                ? `Bạn đang có ${urgentDeadlines.length} nhiệm vụ sắp đến hạn. Hãy mở khung chat AI để nhờ trợ lý lên lịch phân bổ thời gian học hiệu quả nhé!`
+                : 'Bạn đang duy trì tiến độ học rất tốt! Đừng quên kết hợp các buổi nghỉ giải lao để giữ vững phong độ tập trung.'}
             </p>
           </div>
         </div>

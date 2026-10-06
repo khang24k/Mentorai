@@ -5,6 +5,7 @@ target_audience: "Sinh viên đại học, cao đẳng theo học chế tín ch�
 core_value: "Giải pháp toàn diện giúp sinh viên chủ động quản lý môn học, deadline, điểm số GPA, phiên học tập Pomodoro và tối ưu thời gian thông qua Trợ lý AI Virtual Tutor & Smart Schedule"
 team_size: 2
 academic_context: "Đồ án Khóa luận Tốt nghiệp (KLTN) ngành Công nghệ Thông tin / Kỹ thuật Phần mềm"
+duration: "16 tuần (03/08/2026 – 28/11/2026 / Tháng 08 – Tháng 11/2026)"
 architecture_style: "Lean Polyglot Microservices (Gateway + 3 Core Services)"
 ---
 
@@ -76,7 +77,7 @@ Trong thực tế, các hệ thống LMS truyền thống của nhà trường (
 ## 2. Quản lý Phạm vi & Tinh giản Kiến trúc (Scope & Architecture Decisions)
 
 ### 2.1. Tinh giản Phạm vi (Cắt giảm những thành phần dư thừa)
-Nhằm đảm bảo dự án được **hiện thực hóa 100% khả thi, đúng tiến độ 8 tuần của nhóm 2 sinh viên làm KLTN**, hệ thống đã loại bỏ triệt để các thành phần dư thừa, không thiết thực:
+Nhằm đảm bảo dự án được **hiện thực hóa 100% khả thi, đúng tiến độ 16 tuần của học kỳ KLTN (gồm 8 tuần Core MVP + 8 tuần UAT/Testing/Báo cáo của nhóm 2 sinh viên)**, hệ thống đã loại bỏ triệt để các thành phần dư thừa, không thiết thực:
 
 1. **Loại bỏ hoàn toàn Phân hệ Giảng viên / Quản trị viên Khoa / Nhà trường:**
    - *Lý do:* Đề tài xác định trọng tâm là **Personal LMS (Hệ thống cá nhân cho sinh viên)**. Việc ôm đồm phân hệ Giảng viên (chấm bài, duyệt đề, tạo lớp) sẽ làm loãng nghiệp vụ cốt lõi, biến dự án thành một bản sao lỗi thời của LMS trường.
@@ -645,49 +646,68 @@ sequenceDiagram
 
 ---
 
-## 7. Phân công Công việc & Lộ trình Thực hiện (8 Tuần - 2 Thành viên)
+## 7. Phân công Công việc & Lộ trình Thực hiện (16 Tuần - 2 Thành viên)
 
 ### 7.1. Nguyên tắc Phân chia Nguồn lực
-- **Thành viên A (Backend, Data & AI Engine):** Chịu trách nhiệm kiến trúc cơ sở dữ liệu (PostgreSQL + MongoDB), xây dựng API Gateway, triển khai logic nghiệp vụ tại các microservices (Auth, Academic, GPA calculation, Pomodoro logs, AI wrapper, Scheduler cảnh báo deadline), tối ưu truy vấn, bảo mật và deploy backend lên Cloud.
-- **Thành viên B (Frontend, UI/UX & User Experience):** Chịu trách nhiệm xây dựng ứng dụng web React 18 SPA theo Design System Serene Slate (TailwindCSS v4), hoàn thiện toàn bộ các trang giao diện (Dashboard, Subjects, Tasks, Timetable, Focus Pomodoro, AI Chat, Notification Dropdown), tích hợp Axios client, quản lý state Zustand, kiểm thử giao diện và viết tài liệu báo cáo KLTN.
+- **Thành viên A (Phan Viết Hiếu — Backend, Data & DevOps):** Chịu trách nhiệm kiến trúc cơ sở dữ liệu (PostgreSQL Neon / SSMS SQL Server + MongoDB), xây dựng API Gateway (Port 8000), triển khai logic nghiệp vụ tại các microservices (Auth Service - Port 8001, Academic Service - Port 8002, AI Assistant Service - Port 8003), tối ưu truy vấn, bảo mật IDOR, token rotation, cron notification, viết Unit Test Jest cho Core Domain và kịch bản deploy.
+- **Thành viên B (Phạm Văn Khang — Frontend, UI/UX & Testing Lead):** Chịu trách nhiệm xây dựng ứng dụng web React 18 SPA (Port 3000) theo Design System Serene Slate (TailwindCSS v4), hoàn thiện toàn bộ các trang giao diện (Dashboard, Subjects, Tasks, Timetable, Focus Pomodoro, AI Chat, Notification Dropdown), tích hợp Axios client, quản lý state Zustand, tổ chức khảo sát UAT diện rộng (30-50 sinh viên đo chỉ số SUS) và chủ trì biên tập cuốn Báo cáo KLTN 5 chương, Slide thuyết trình và Video demo dự phòng.
 
 ---
 
-### 7.2. Kế hoạch Tiến độ 8 Sprint Chi tiết
+### 7.2. Lộ trình 16 Tuần (8 Sprints x 2 Tuần: Tháng 08 – Tháng 11/2026)
+
+Lộ trình được chia làm 2 Giai đoạn lớn:
+- **Giai đoạn 1 (Tuần 1 - 8 / Tháng 08 - Tháng 09/2026):** Khởi động, Khảo sát, Setup, Kiến trúc & Hoàn thiện Core MVP (Auth, Môn học, Task, Study Plan, Calendar, GPA, Pomodoro, Notification). Đạt mốc **Alpha Release (27/09/2026)**.
+- **Giai đoạn 2 (Tuần 9 - 16 / Tháng 10 - Tháng 11/2026):** AI Virtual Tutor (Streaming SSE), Smart Schedule CSP + LLM, Triển khai Cloud Staging/Production & Kịch bản SSMS SQL Server, Kiểm thử Unit Test Jest, Khảo sát UAT diện rộng (30-50 SV), Hoàn thiện Báo cáo KLTN 5 chương, Slide và **Bảo vệ chính thức cuối tháng 11/2026**.
 
 ```mermaid
 gantt
-    title Lộ trình 8 Tuần Thực hiện Khóa luận Tốt nghiệp MentorAI
+    title Lộ trình 16 Tuần Thực hiện Khóa luận Tốt nghiệp MentorAI (Tháng 08 - Tháng 11/2026)
     dateFormat  YYYY-MM-DD
     axisFormat  Tuần %W
 
-    section Sprint 1-2: Nền tảng
-    Sprint 1 - Setup Monorepo, DB Cloud, Auth JWT & Token Rotation :done, s1, 2026-09-01, 7d
-    Sprint 2 - CRUD Môn học, Quản lý Task & Bộ lọc Deadline       :done, s2, after s1, 7d
+    section Tháng 08: Khởi động & Kiến trúc
+    Sprint 1 (Tuần 1-2) - Khảo sát 4W1H, Persona, Đề cương KLTN       :done, s1, 2026-08-03, 14d
+    Sprint 2 (Tuần 3-4) - First Commit (18/08), Monorepo, CSDL, Master Plan :done, s2, after s1, 14d
 
-    section Sprint 3-4: Nghiệp vụ Nâng cao
-    Sprint 3 - Kế hoạch học tập, Thời khóa biểu 3 ca & Calendar   :active, s3, after s2, 7d
-    Sprint 4 - GPA Calculator, Pomodoro Timer & In-app Cảnh báo   :s4, after s3, 7d
+    section Tháng 09: Core MVP (Alpha)
+    Sprint 3 (Tuần 5-6) - Auth Service JWT, API Gateway, Neon Postgres  :done, s3, after s2, 14d
+    Sprint 4 (Tuần 7-8) - CRUD Môn & Task, GPA, Pomodoro, Alpha Release :done, s4, after s3, 14d
 
-    section Sprint 5-6: Tích hợp AI
-    Sprint 5 - AI Chatbot Virtual Tutor, MongoDB History, Quota   :s5, after s4, 7d
-    Sprint 6 - AI Smart Schedule (Gợi ý lịch học), Lời khuyên AI :s6, after s5, 7d
+    section Tháng 10: Tích hợp AI & Hardening
+    Sprint 5 (Tuần 9-10) - AI Virtual Tutor SSE, Báo cáo Ch.1-2 [HIỆN TẠI] :active, s5, after s4, 14d
+    Sprint 6 (Tuần 11-12) - AI Smart Schedule CSP, Script SSMS, Unit Test :s6, after s5, 14d
 
-    section Sprint 7-8: Đóng gói & Bảo vệ
-    Sprint 7 - Testing toàn diện, Deploy Production, Sửa lỗi UAT  :s7, after s6, 7d
-    Sprint 8 - Hoàn thiện Khóa luận, Slide bảo vệ & Kịch bản Demo:s8, after s7, 7d
+    section Tháng 11: Production, UAT & Bảo vệ
+    Sprint 7 (Tuần 13-14) - Deploy Cloud Production, Khảo sát UAT 30-50 SV :s7, after s6, 14d
+    Sprint 8 (Tuần 15-16) - Đóng cuốn Báo cáo KLTN, Slide & BẢO VỆ CHÍNH THỨC :s8, after s7, 14d
 ```
 
-| Tuần / Sprint | Mục tiêu Sprint (Sprint Goal) | Phân công Thành viên A (Backend & Data) | Phân công Thành viên B (Frontend & UX) | Sản phẩm bàn giao (Deliverable) |
-| :---: | :--- | :--- | :--- | :--- |
-| **Sprint 1**<br>*(01/09 - 07/09)* | Khởi tạo Monorepo, Cơ sở dữ liệu và Xác thực an toàn. | - Setup monorepo, API Gateway.<br>- Schema Prisma trên Neon PostgreSQL.<br>- API Auth (Register, Login, Token Rotation 15m/7d). | - Setup React 18, Vite 5, Tailwind v4.<br>- Xây dựng AuthLayout, LoginPage, RegisterPage.<br>- Axios Interceptor xử lý 401. | Đăng ký, đăng nhập thành công full-stack trên Cloud DB. |
-| **Sprint 2**<br>*(08/09 - 14/09)* | Quản lý Môn học và Quản lý Nhiệm vụ/Deadline. | - Khởi tạo `academic-task-service`.<br>- API CRUD Môn học (mã màu, tín chỉ).<br>- API CRUD Task, bộ lọc, bulk complete & delete. | - Giao diện Quản lý Môn học (Card grid).<br>- Giao diện Quản lý Task & Modal tạo task.<br>- Tích hợp bộ lọc task và bulk actions. | Thêm môn $\rightarrow$ tạo bài tập $\rightarrow$ toggle hoàn thành mượt mà. |
-| **Sprint 3**<br>*(15/09 - 21/09)* | Kế hoạch học tập, Thời khóa biểu 3 ca & Hồ sơ. | - API Study Plans theo kỳ (`plan_subjects`).<br>- API Thời khóa biểu & Calendar query.<br>- API Profile sinh viên (MSSV, ngành, GPA target). | - Giao diện Kế hoạch học kỳ.<br>- Giao diện Thời khóa biểu 3 ca (Sáng/Chiều/Tối).<br>- Tích hợp Calendar View & Trang Profile. | Xem thời khóa biểu và lịch nộp bài trực quan theo tuần/tháng. |
-| **Sprint 4**<br>*(22/09 - 28/09)* | Tính điểm GPA, Pomodoro Timer & Cảnh báo Deadline. | - API nhập điểm thành phần, công thức tính GPA 10 & 4.<br>- API Focus Session (Pomodoro start/end/history).<br>- Cron job quét task sắp đến hạn (24h/3h) $\rightarrow$ tạo notification. | - Giao diện nhập điểm thành phần & hiển thị GPA.<br>- Giao diện Focus Pomodoro Timer (đếm giờ, chọn task).<br>- Icon chuông thông báo, badge đỏ & dropdown list. | Tự động tính GPA môn/kỳ, đếm giờ Pomodoro, nhận cảnh báo bài tập sắp hết hạn. |
-| **Sprint 5**<br>*(29/09 - 05/10)* | Trợ lý Học thuật AI (OpenAI + MongoDB). | - Khởi tạo `ai-assistant-service`.<br>- Mongoose schema `chat_conversations`.<br>- OpenAI wrapper (`gpt-4o-mini`), rate limiting 50 msgs/ngày. | - Giao diện AiChatPage (Sidebar hội thoại + khung chat).<br>- Typing indicator, render Markdown & Code block.<br>- Xử lý chọn ngữ cảnh (hỏi theo môn học/task). | Trò chuyện giải đáp bài tập với AI, lưu trữ lịch sử trên MongoDB. |
-| **Sprint 6**<br>*(06/10 - 12/10)* | AI Gợi ý Lịch học (Smart Schedule) & Lời khuyên cá nhân. | - Thuật toán gom task tồn đọng và ca học trống.<br>- Prompt Engineering sinh JSON thời khóa biểu gợi ý.<br>- API `/apply-schedule` và API lời khuyên học tập. | - Giao diện "Gợi ý lịch học tuần này".<br>- Bảng preview lịch AI đề xuất & nút "Áp dụng lịch".<br>- Card lời khuyên cá nhân hóa trên Dashboard. | Bấm gợi ý $\rightarrow$ AI sinh lịch tự học $\rightarrow$ bấm áp dụng là cập nhật vào task. |
-| **Sprint 7**<br>*(13/10 - 19/10)* | Kiểm thử toàn diện, Deploy Production & Sửa lỗi. | - Deploy Backend lên Render/Railway.<br>- Deploy MongoDB Atlas & cấu hình SSL Neon.<br>- Test bảo mật (IDOR, rate limit), tối ưu query. | - Deploy Frontend lên Vercel.<br>- UAT: Mời 3–5 sinh viên trải nghiệm thực tế.<br>- Sửa lỗi UI/UX, tối ưu responsive mobile. | Hệ thống chạy live 100% trên internet, không còn lỗi Critical. |
-| **Sprint 8**<br>*(20/10 - 27/10)* | Hoàn thiện Báo cáo Khóa luận & Chuẩn bị Bảo vệ. | - Viết chương Kiến trúc, Cơ sở dữ liệu, Triển khai backend & AI trong báo cáo KLTN.<br>- Chuẩn bị slide phần kỹ thuật.<br>- Chuẩn bị môi trường demo. | - Viết chương Khảo sát, Thiết kế UI/UX, Kết quả kiểm thử trong báo cáo KLTN.<br>- Chuẩn bị slide, kịch bản thuyết trình live demo 10 phút.<br>- Đóng cuốn báo cáo. | Cuốn báo cáo KLTN hoàn chỉnh, slide chuyên nghiệp, tự tin bảo vệ trước hội đồng. |
+| Tuần / Sprint | Trọng tâm Sprint (Sprint Goal) | Phân công Thành viên A (Backend & Data) | Phân công Thành viên B (Frontend & UX) | Sản phẩm bàn giao (Deliverable) | Trạng thái |
+| :---: | :--- | :--- | :--- | :--- | :---: |
+| **Sprint 1**<br>*(Tuần 1-2: 03/08 - 16/08)* | Khảo sát & Phân tích Đề tài | - Phân tích bài toán 4W1H, họp định hướng GVHD.<br>- Khảo sát yêu cầu CSDL học vụ. | - Phân tích User Persona, khảo sát Notion/Todoist.<br>- Soạn thảo đề cương chi tiết nộp Khoa. | Đề cương KLTN chi tiết, biên bản họp GVHD. | ✅ Đã xong |
+| **Sprint 2**<br>*(Tuần 3-4: 17/08 - 30/08)* | Thiết kế Kiến trúc & Setup Monorepo | - Thiết kế kiến trúc Lean Polyglot Microservices.<br>- Thiết kế Schema CSDL PostgreSQL & MongoDB. | - Khởi tạo Git repo (commit đầu 18/08).<br>- Dựng cây thư mục monorepo (commit 30/08). | Monorepo cấu hình chuẩn, Master Plan v1.0. | ✅ Đã xong |
+| **Sprint 3**<br>*(Tuần 5-6: 31/08 - 13/09)* | Phát triển Auth & Academic Services | - API Auth (Register, Login, Token Rotation 15m/7d).<br>- API Gateway reverse proxy (port 8000).<br>- Migrate CSDL lên Neon Cloud (commit a71bce1). | - Khởi tạo React 18, Vite, Tailwind v4.<br>- LoginPage, RegisterPage, ProtectedRoute.<br>- Axios Interceptor xử lý tự động refresh token. | Đăng ký, đăng nhập full-stack chạy trên Cloud DB. | ✅ Đã xong |
+| **Sprint 4**<br>*(Tuần 7-8: 14/09 - 27/09)* | Hoàn thiện Core CRUD, GPA & Review Code | - CRUD Môn học & Task, bộ lọc ưu tiên.<br>- API GPA Calculator (hệ 10 & 4), Pomodoro Timer.<br>- Fix bảo mật IDOR & Bulk Ops (commit 045bc20). | - SubjectsPage, TasksPage, StudyPlansPage, CalendarPage.<br>- Dashboard KPI widgets, chuông thông báo.<br>- Merge PR #1 UI (commit fa06b23). | **Milestone M1 (Alpha Release)**: Bộ CRUD hoàn chỉnh trên localhost & cloud DB. | ✅ Đã xong |
+| **Sprint 5**<br>*(Tuần 9-10: 28/09 - 11/10)* | Trợ lý Học thuật AI & Khởi động Báo cáo KLTN | - OpenAI API `gpt-4o-mini` SSE Stream, MongoDB Chat.<br>- Rate limit 50 msg/ngày, Sliding Window 10 msgs.<br>- Re-review Strict Mode module AI: PASS sau 2 ngày sửa lỗi. | - Giao diện AiChatPage (Virtual Tutor, Markdown render).<br>- Bắt đầu viết Báo cáo KLTN Chương 1 & 2.<br>- Soạn bảng khảo sát so sánh Notion/Todoist. | **Mốc hiện tại**: AI Chatbot chạy mượt mà, bản thảo Chương 1 & 2 KLTN. | 🔨 Đang làm (75%) |
+| **Sprint 6**<br>*(Tuần 11-12: 12/10 - 25/10)* | AI Smart Schedule, Script SSMS & Unit Test | - Thuật toán CSP lọc ca trống + LLM Wrapper sinh lịch.<br>- Script DDL `sql_server_setup.sql` theo ý kiến GVHD.<br>- Viết 15 Unit Test Jest cho GPA & Token (Coverage >= 75%). | - Giao diện "Gợi ý lịch học tuần này" & Timeline.<br>- Nút 1-click "Áp dụng lịch" vào Task.<br>- Viết Báo cáo KLTN Chương 3 (Phân tích thiết kế). | **Milestone M2 (Beta Release)**: Smart Schedule chạy ổn định, script SSMS sẵn sàng. | 🔲 Kế hoạch |
+| **Sprint 7**<br>*(Tuần 13-14: 26/10 - 08/11)* | Deploy Production & Khảo sát UAT (30-50 SV) | - Deploy Backend lên Render/Railway, MongoDB Atlas.<br>- Tối ưu Query Indexing, Response time API < 120ms.<br>- Fix bug kỹ thuật phát sinh từ UAT. | - Deploy Frontend lên Vercel.<br>- Phát động khảo sát UAT cho 30-50 sinh viên qua Google Forms.<br>- Xử lý số liệu SUS, viết Báo cáo Chương 5 Thực nghiệm. | **Milestone M3 (Production Release)**: Hệ thống live, dữ liệu khảo sát UAT định lượng. | 🔲 Kế hoạch |
+| **Sprint 8**<br>*(Tuần 15-16: 09/11 - 28/11)* | Hoàn thiện Báo cáo, Đóng cuốn & BẢO VỆ KLTN | - Hoàn thiện Chương 4 Báo cáo KLTN (Kiến trúc & Cài đặt).<br>- Soạn tài liệu trả lời phản biện kỹ thuật.<br>- Chuẩn bị máy demo offline dự phòng. | - Hoàn thiện toàn bộ Báo cáo KLTN 5 chương (125 trang).<br>- In ấn đóng 3 cuốn bìa cứng mạ vàng nộp Khoa.<br>- Thiết kế Slide thuyết trình, Video demo Full HD dự phòng.<br>- Dry-run 3 lần & BẢO VỆ CHÍNH THỨC. | **Milestone M4 (Defense Final)**: Bảo vệ thành công xuất sắc Khóa luận Tốt nghiệp. | 🔲 Kế hoạch |
+
+---
+
+### 7.3. Các Hạng mục Chờ Xác nhận lại (Pending Confirmations Note)
+
+> [!NOTE]
+> Bảng này ghi nhận các điểm kỹ thuật và thủ tục học thuật đang được triển khai song song hoặc **chờ xác nhận chính thức** từ Giảng viên Hướng dẫn (GVHD) và Văn phòng Khoa:
+
+| STT | Nội dung hạng mục | Tình trạng hiện tại của nhóm | Vấn đề cần xác nhận lại | Người chịu trách nhiệm theo dõi | Trạng thái ghi nhận |
+|:---:|:---|:---|:---|:---:|:---:|
+| **1** | **Cơ sở dữ liệu chính thức nộp chấm KLTN (SSMS vs PostgreSQL)** | Đang chạy PostgreSQL Neon Cloud cho bản Web online; đã chuẩn bị sẵn kịch bản script DDL `sql_server_setup.sql` cho Microsoft SQL Server. | Xác nhận lại với GVHD: Hội đồng có yêu cầu demo offline trên SSMS phòng máy Khoa không, hay được phép demo online PostgreSQL Cloud? | Phan Viết Hiếu | ⏳ Chờ xác nhận tại buổi họp Tuần 11 |
+| **2** | **Thuật toán cốt lõi Smart Schedule (CSP vs Genetic Algorithm)** | Nhóm xây dựng thuật toán Rule-based Constraint Satisfaction (CSP) lọc slot trống kết hợp LLM Wrapper làm Semantic Refiner. | Xác nhận lại với GVHD: Mô hình toán học CSP và công thức Urgency Score đã đủ thỏa mãn yêu cầu hàm lượng khoa học của Khoa chưa? | Phan Viết Hiếu | ⏳ Chờ xác nhận tại buổi duyệt demo Sprint 6 |
+| **3** | **Kế hoạch tiếp cận mẫu khảo sát UAT (30-50 Sinh viên)** | Đã soạn kịch bản khảo sát và form đo chỉ số SUS (System Usability Scale). | Nhờ GVHD hỗ trợ gửi link khảo sát đến các lớp sinh viên khóa dưới hoặc nhóm nghiên cứu của Khoa để đảm bảo số liệu khách quan. | Phạm Văn Khang | ⏳ Chờ xác nhận đầu Tuần 13 |
+| **4** | **Các tính năng Could-Have (Dark Mode, Gửi Email nhắc nhở qua SendGrid)** | Đã đưa vào danh mục Could-Have (FR11, FR12), ưu tiên thấp hơn các tính năng AI và UAT. | Nếu tiến độ kiểm thử và viết báo cáo hoàn thành sớm trước Tuần 14, nhóm sẽ kích hoạt triển khai; nếu không sẽ bảo lưu làm "Hướng phát triển tương lai". | Phạm Văn Khang | ⏳ Đánh giá lại vào cuối Sprint 6 |
+| **5** | **Lịch bảo vệ chính thức của Khoa CNTT** | Kế hoạch dự kiến bảo vệ vào **28/11/2026** (tuần cuối tháng 11 theo khung học kỳ 16 tuần). | Chờ thông báo lịch chia Hội đồng và danh sách thứ tự bảo vệ chính thức từ Trợ lý Đào tạo / Văn phòng Khoa. | Cả 2 thành viên | ⏳ Chờ thông báo chính thức của Khoa |
 
 ---
 
