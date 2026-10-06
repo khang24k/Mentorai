@@ -63,6 +63,32 @@ Mentorai/
 
 ---
 
+## ⚙️ Hướng Dẫn Cấu Hình Môi Trường Khi Pull / Clone Code (Team Setup)
+
+Vì lý do an toàn bảo mật, các file chứa thông tin nhạy cảm (`.env`) không được đưa lên Git. Khi thành viên trong nhóm kéo code về máy mới, chỉ cần thực hiện các bước sau:
+
+### 1. Khởi tạo các file `.env` từ file mẫu `.env.example`:
+Copy file `.env.example` thành `.env` tương ứng:
+- `services/api-gateway/.env.example` ➜ `services/api-gateway/.env`
+- `services/auth-user-service/.env.example` ➜ `services/auth-user-service/.env`
+- `services/academic-task-service/.env.example` ➜ `services/academic-task-service/.env`
+- `services/ai-assistant-service/.env.example` ➜ `services/ai-assistant-service/.env`
+- `apps/web/.env.example` ➜ `apps/web/.env`
+
+### 2. Điền thông tin kết nối Cơ sở dữ liệu:
+Nhóm sử dụng hệ sinh thái Database Cloud để cả nhóm dùng chung dữ liệu mà không cần cài đặt phức tạp:
+- **PostgreSQL Cloud (Neon):** Xem hướng dẫn tại [`docs/CLOUD_DATABASE_SETUP.md`](docs/CLOUD_DATABASE_SETUP.md).
+- **MongoDB Atlas Cloud:** Xem hướng dẫn tại [`docs/AI_SERVICE_SETUP.md`](docs/AI_SERVICE_SETUP.md).
+*(Thông tin chuỗi kết nối và mật khẩu cụ thể được lưu trữ và chia sẻ an toàn trong kênh trao đổi nội bộ của nhóm).*
+
+### 3. Nạp dữ liệu học tập mẫu (Khởi tạo ban đầu):
+Sau khi điền file `.env`, bạn có thể nạp ngay bộ dữ liệu mẫu (7 môn học, 11 nhiệm vụ, lịch sử chat AI) bằng lệnh:
+```bash
+node scripts/seed_full_database.js
+```
+
+---
+
 ## ⚡ Khởi Động Nhanh Toàn Bộ Hệ Thống (1-Command Launcher)
 
 Dự án đã tích hợp công cụ điều phối đa tiến trình. Bạn có thể khởi chạy **đồng thời tất cả các Services & Web App** chỉ với duy nhất một câu lệnh từ thư mục gốc `Mentorai`:
