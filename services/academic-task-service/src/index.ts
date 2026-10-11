@@ -27,9 +27,16 @@ app.get('/health', (req: Request, res: Response) => {
   res.status(200).json({ success: true, message: 'Academic Service is healthy' });
 });
 
+import sessionRoutes from './routes/session.routes';
+import notificationRoutes from './routes/notification.routes';
+
 app.use('/api/v1/academic/subjects', subjectRoutes);
 app.use('/api/v1/academic/tasks', taskRoutes);
 app.use('/api/v1/academic/plans', planRoutes);
+app.use('/api/v1/academic/study-sessions', sessionRoutes);
+app.use('/api/v1/study-sessions', sessionRoutes);
+app.use('/api/v1/academic/notifications', notificationRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
 app.get('/api/v1/academic/dashboard/stats', authenticate, taskController.getStats);
 
 app.use(errorHandler);

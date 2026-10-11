@@ -6,7 +6,6 @@ import {
   LayoutGrid,
   Calendar,
   Search,
-  Bell,
   Moon,
   Settings,
   LogOut,
@@ -17,8 +16,11 @@ import {
   ListTodo,
   CalendarDays,
   Bot,
+  Timer,
 } from 'lucide-react';
 import { LogoIcon } from '../ui/Logo';
+import { NotificationDropdown } from '../NotificationDropdown';
+import { PomodoroModal } from '../PomodoroModal';
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -29,6 +31,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isPomodoroOpen, setIsPomodoroOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentTime, setCurrentTime] = useState<string>(() => {
     return new Date().toLocaleTimeString('vi-VN', {
@@ -338,13 +341,18 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               />
             </div>
 
-            {/* Notification Bell */}
+            {/* Pomodoro Focus Mode Button */}
             <button
-              className="p-2 rounded-lg bg-white border border-[#E2EDF7] text-slate-500 hover:text-slate-800 hover:border-slate-300 transition-colors shadow-2xs"
-              title="Thông báo"
+              onClick={() => setIsPomodoroOpen(true)}
+              className="p-2 rounded-lg bg-white border border-[#E2EDF7] text-indigo-600 hover:text-indigo-800 hover:bg-indigo-50/50 hover:border-indigo-300 transition-colors shadow-2xs flex items-center gap-1.5 cursor-pointer"
+              title="Đồng hồ Pomodoro Tập trung"
             >
-              <Bell className="w-3.5 h-3.5" />
+              <Timer className="w-3.5 h-3.5" />
+              <span className="hidden sm:inline text-xs font-semibold">Tập trung</span>
             </button>
+
+            {/* Notification Bell Dropdown */}
+            <NotificationDropdown />
 
             {/* Theme Toggle Button */}
             <button
@@ -369,6 +377,12 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           {children}
         </main>
       </div>
+
+      {/* Global Pomodoro Modal */}
+      <PomodoroModal
+        isOpen={isPomodoroOpen}
+        onClose={() => setIsPomodoroOpen(false)}
+      />
     </div>
   );
 };

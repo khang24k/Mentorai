@@ -9,12 +9,13 @@ import { Select } from '../components/common/Select';
 import { Modal } from '../components/common/Modal';
 import { Badge } from '../components/common/Badge';
 import { EmptyState } from '../components/common/EmptyState';
-import { CreateTaskInput, Task, Subject } from '../types';
+import { CreateTaskInput, Task, Subject, GradeItem } from '../types';
+import { gradeApi } from '../api/gradeApi';
 import { toast } from 'react-hot-toast';
 import dayjs from 'dayjs';
 
 interface GradeComponent {
-  id: string;
+  id?: string;
   name: string;
   weight: number; // percentage, e.g. 20 for 20%
   score: number | ''; // score out of 10
@@ -54,22 +55,39 @@ export const SubjectDetailPage: React.FC = () => {
     status: 'Todo',
   });
 
-  // GPA Calculator Component Grades State (Stored per subject in localStorage)
+  // GPA Calculator Component Grades State
   const defaultComponents: GradeComponent[] = [
     { id: '1', name: 'Điểm chuyên cần / Thái độ', weight: 10, score: 9 },
     { id: '2', name: 'Bài tập / Kiểm tra giữa kỳ', weight: 30, score: 8 },
     { id: '3', name: 'Thi cuối kỳ / Đồ án', weight: 60, score: '' },
   ];
 
-  const [gradeComponents, setGradeComponents] = useState<GradeComponent[]>(() => {
-    if (!id) return defaultComponents;
-    try {
-      const saved = localStorage.getItem(`mentorai_grades_${id}`);
-      return saved ? JSON.parse(saved) : defaultComponents;
-    } catch {
-      return defaultComponents;
-    }
-  });
+  const [gradeComponents, setGradeComponents] = useState<GradeComponent[]>(defaultComponents);
+  const [predictions, setPredictions] = useState<Record<string, number | string>>({});
+  const [isSavingGrades, setIsSavingGrades] = useState(false);
+
+  // Fetch grades from real database on mount
+  useEffect(() => {
+    if (!id) return;
+    gradeApi.getSubjectGrades(id)
+      .then((res) => {
+        if (res.data && res.data.grades && res.data.grades.length > 0) {
+          const comps: GradeComponent[] = res.data.grades.map((g) => ({
+            id: String(g.id),
+            name: g.component_name,
+            weight: Number(g.weight),
+            score: g.score !== null && g.score !== undefined && g.score !== '' ? Number(g.score) : '',
+          }));
+          setGradeComponents(comps);
+          if (res.data.statistics?.predictions) {
+            setPredictions(res.data.statistics.predictions);
+          }
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load grades from DB:', err);
+      });
+  }, [id]);
 
   useEffect(() => {
     fetchSubjects();
@@ -88,12 +106,26 @@ export const SubjectDetailPage: React.FC = () => {
     }
   }, [subject]);
 
-  // Save grade components to localStorage when changed
-  const handleSaveGrades = (newComponents: GradeComponent[]) => {
-    setGradeComponents(newComponents);
-    if (id) {
-      localStorage.setItem(`mentorai_grades_${id}`, JSON.stringify(newComponents));
-      toast.success('Đã lưu bảng điểm thành phần');
+  // Save grade components to Cloud PostgreSQL Database
+  const handleSaveGrades = async (newComponents: GradeComponent[]) => {
+    if (!id) return;
+    try {
+      setIsSavingGrades(true);
+      const payload: GradeItem[] = newComponents.map((c) => ({
+        component_name: c.name,
+        weight: c.weight,
+        score: c.score === '' ? null : Number(c.score),
+      }));
+      const res = await gradeApi.updateSubjectGrades(id, payload);
+      if (res.data?.statistics?.predictions) {
+        setPredictions(res.data.statistics.predictions);
+      }
+      toast.success('Đã lưu bảng điểm và tính toán lại GPA thành công!');
+    } catch (err: any) {
+      console.error('Save grades error:', err);
+      toast.error('Không thể lưu bảng điểm vào cơ sở dữ liệu');
+    } finally {
+      setIsSavingGrades(false);
     }
   };
 
@@ -419,6 +451,39 @@ export const SubjectDetailPage: React.FC = () => {
                     ⚠️ Tổng trọng số hiện tại là {gpaCalculation.totalWeight}%. Vui lòng điều chỉnh để tròn 100%.
                   </p>
                 )}
+
+                {/* Target Goal Prediction Section */}
+                {Object.keys(predictions).length > 0 && (
+                  <div className="mt-3 pt-3 border-t border-blue-200/60">
+                    <span className="text-[11px] font-bold text-indigo-900 uppercase tracking-wider block mb-1.5">
+                      🔮 Dự báo điểm thi cần đạt ở các cột điểm còn lại:
+                    </span>
+                    <div className="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                      {['A', 'B+', 'B', 'C'].map((g) => {
+                        const needed = predictions[g];
+                        if (needed === undefined) return null;
+                        const isTarget = subject?.targetGrade === g;
+                        return (
+                          <div
+                            key={g}
+                            className={`p-2 rounded-lg text-xs border ${
+                              isTarget
+                                ? 'bg-indigo-600 text-white border-indigo-700 shadow-2xs font-semibold'
+                                : 'bg-white/80 text-slate-700 border-blue-100'
+                            }`}
+                          >
+                            <div className="flex justify-between items-center">
+                              <span>Mục tiêu {g}:</span>
+                              <span className="font-bold">
+                                {typeof needed === 'number' ? `${needed} đ` : needed}
+                              </span>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* Components List */}
@@ -473,8 +538,12 @@ export const SubjectDetailPage: React.FC = () => {
               </div>
 
               <div className="mt-4 pt-4 border-t border-slate-100 flex justify-end">
-                <Button size="sm" onClick={() => handleSaveGrades(gradeComponents)}>
-                  Lưu bảng điểm
+                <Button
+                  size="sm"
+                  disabled={isSavingGrades}
+                  onClick={() => handleSaveGrades(gradeComponents)}
+                >
+                  {isSavingGrades ? 'Đang lưu...' : 'Lưu bảng điểm vào Cloud DB'}
                 </Button>
               </div>
             </div>

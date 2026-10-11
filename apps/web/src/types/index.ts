@@ -126,3 +126,113 @@ export interface ChatConversation {
 export interface ChatConversationDetail extends ChatConversation {
   messages: ChatMessage[];
 }
+
+// === Grade & GPA Types ===
+export interface GradeItem {
+  id?: string;
+  component_name: string;
+  weight: number;
+  score: number | null | '';
+}
+
+export interface GpaPrediction {
+  [targetGrade: string]: number | string;
+}
+
+export interface SubjectGradesData {
+  subjectId: string;
+  subjectName: string;
+  creditHours: number;
+  targetGrade?: string;
+  grades: {
+    id: string;
+    subject_id: string;
+    component_name: string;
+    weight: string | number;
+    score: string | number | null;
+  }[];
+  statistics: {
+    totalEnteredWeight: number;
+    remainingWeight: number;
+    currentWeightedSum: number;
+    currentScore10: number | null;
+    currentConversion: {
+      letter: string;
+      gpa4: number;
+      text: string;
+    } | null;
+    predictions: GpaPrediction;
+  };
+}
+
+export interface SemesterGpaSummary {
+  totalSubjects: number;
+  completedSubjectsCount: number;
+  totalCredits: number;
+  cumulativeGpa4: number;
+  cumulativeScore10: number;
+  cumulativeConversion: {
+    letter: string;
+    gpa4: number;
+    text: string;
+  };
+  subjects: {
+    id: string;
+    name: string;
+    creditHours: number;
+    colorCode: string;
+    targetGrade?: string;
+    finalScore10: number | null;
+    letterGrade: string | null;
+    gpa4: number | null;
+    isFullyGraded: boolean;
+  }[];
+}
+
+// === Pomodoro Focus Session Types ===
+export interface StudySession {
+  id: string;
+  userId: string;
+  subjectId?: string | null;
+  taskId?: string | null;
+  startTime: string;
+  endTime?: string | null;
+  durationMinutes: number;
+  notes?: string;
+  subject?: {
+    id: string;
+    name: string;
+    color_code?: string;
+  };
+  task?: {
+    id: string;
+    title: string;
+  };
+}
+
+export interface StudySessionHistoryResponse {
+  sessions: StudySession[];
+  stats: {
+    todayMinutes: number;
+    weekMinutes: number;
+    totalMinutes: number;
+    totalSessions: number;
+  };
+}
+
+// === In-App Notification Types ===
+export interface AppNotification {
+  id: string;
+  user_id: string;
+  title: string;
+  content: string;
+  type: 'deadline_24h' | 'deadline_3h' | 'overdue' | 'system';
+  is_read: boolean;
+  created_at: string;
+}
+
+export interface NotificationsResponse {
+  notifications: AppNotification[];
+  unreadCount: number;
+}
+

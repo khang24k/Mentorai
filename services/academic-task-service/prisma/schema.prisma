@@ -59,8 +59,23 @@ model Subject {
   plan_subjects  PlanSubject[]
   tasks          Task[]
   study_sessions StudySession[]
+  grades         SubjectGrade[]
 
   @@map("subjects")
+}
+
+model SubjectGrade {
+  id             BigInt   @id @default(autoincrement())
+  subject_id     BigInt
+  component_name String   @db.VarChar(100)
+  weight         Decimal  @db.Decimal(5, 2)
+  score          Decimal? @db.Decimal(4, 2)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  subject Subject @relation(fields: [subject_id], references: [id], onDelete: Cascade)
+
+  @@map("subject_grades")
 }
 
 model StudyPlan {

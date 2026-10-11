@@ -27,10 +27,14 @@ export const proxyConfigs: ProxyConfig[] = [
   },
   {
     context: '/api/v1/notifications',
-    target: env.NOTIFICATION_SERVICE_URL,
+    target: env.ACADEMIC_SERVICE_URL,
+  },
+  {
+    context: '/api/v1/study-sessions',
+    target: env.ACADEMIC_SERVICE_URL,
   },
   {
     context: '/api/v1/analytics',
-    target: env.NOTIFICATION_SERVICE_URL,
+    target: env.ACADEMIC_SERVICE_URL,
   }
 ];

@@ -20,10 +20,27 @@ const updateSubjectSchema = createSubjectSchema.fork(
   (schema) => schema.optional()
 );
 
+import gradeController from '../controllers/grade.controller';
+
+const updateGradesSchema = Joi.object({
+  grades: Joi.array()
+    .items(
+      Joi.object({
+        component_name: Joi.string().required().max(100),
+        weight: Joi.number().min(0).max(100).required(),
+        score: Joi.number().min(0).max(10).allow(null, '').optional(),
+      })
+    )
+    .required(),
+});
+
+router.get('/gpa/summary', gradeController.getSemesterGpaSummary);
 router.get('/', subjectController.getSubjects);
 router.post('/', validate(createSubjectSchema), subjectController.createSubject);
 router.get('/:id', subjectController.getSubject);
 router.put('/:id', validate(updateSubjectSchema), subjectController.updateSubject);
 router.delete('/:id', subjectController.deleteSubject);
+router.get('/:id/grades', gradeController.getSubjectGrades);
+router.post('/:id/grades', validate(updateGradesSchema), gradeController.updateSubjectGrades);
 
 export default router;
