@@ -30,8 +30,18 @@ export const markAllAsRead = async (req: AuthRequest, res: Response, next: NextF
   }
 };
 
+export const syncNotifications = async (req: AuthRequest, res: Response, next: NextFunction) => {
+  try {
+    await notificationService.syncDeadlineNotifications(req.user!.userId);
+    res.json({ success: true, message: 'Đã đồng bộ thông báo hạn chót thành công' });
+  } catch (error) {
+    next(error);
+  }
+};
+
 export default {
   getNotifications,
   markAsRead,
   markAllAsRead,
+  syncNotifications,
 };

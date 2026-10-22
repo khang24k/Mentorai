@@ -16,7 +16,77 @@ interface InMemoryConversation {
   updatedAt: Date;
 }
 
-const inMemoryStore = new Map<string, InMemoryConversation>();
+interface CacheEntry<V> {
+  value: V;
+  expiresAt: number;
+}
+
+/**
+ * Bounded In-Memory LRU Cache with TTL to prevent Out-Of-Memory leaks
+ */
+class LRUCache<K, V> {
+  private readonly max: number;
+  private readonly ttlMs: number;
+  private readonly cache: Map<K, CacheEntry<V>>;
+
+  constructor(options: { max: number; ttlMs: number }) {
+    this.max = options.max;
+    this.ttlMs = options.ttlMs;
+    this.cache = new Map<K, CacheEntry<V>>();
+  }
+
+  get(key: K): V | undefined {
+    const entry = this.cache.get(key);
+    if (!entry) return undefined;
+
+    if (Date.now() > entry.expiresAt) {
+      this.cache.delete(key);
+      return undefined;
+    }
+
+    // Move to end (most recently used)
+    this.cache.delete(key);
+    this.cache.set(key, entry);
+    return entry.value;
+  }
+
+  set(key: K, value: V): void {
+    if (this.cache.has(key)) {
+      this.cache.delete(key);
+    } else if (this.cache.size >= this.max) {
+      // Evict least recently used entry (first entry in iteration order)
+      const oldestKey = this.cache.keys().next().value;
+      if (oldestKey !== undefined) {
+        this.cache.delete(oldestKey);
+      }
+    }
+
+    this.cache.set(key, {
+      value,
+      expiresAt: Date.now() + this.ttlMs,
+    });
+  }
+
+  forEach(callback: (value: V, key: K) => void): void {
+    const now = Date.now();
+    for (const [key, entry] of Array.from(this.cache.entries())) {
+      if (now > entry.expiresAt) {
+        this.cache.delete(key);
+      } else {
+        callback(entry.value, key);
+      }
+    }
+  }
+
+  delete(key: K): boolean {
+    return this.cache.delete(key);
+  }
+}
+
+const inMemoryStore = new LRUCache<string, InMemoryConversation>({
+  max: 500, // Maximum 500 active fallback conversations in RAM
+  ttlMs: 2 * 60 * 60 * 1000, // Evict after 2 hours
+});
 
 export const createConversation = async (
   userId: number,

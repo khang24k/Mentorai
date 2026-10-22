@@ -5,6 +5,24 @@ export const startSession = async (
   userId: bigint,
   data: { subject_id?: string | number; task_id?: string | number; notes?: string }
 ) => {
+  if (data.subject_id) {
+    const subject = await prisma.subject.findFirst({
+      where: { id: BigInt(data.subject_id), user_id: userId, deleted_at: null },
+    });
+    if (!subject) {
+      throw new AppError(404, 'NOT_FOUND', 'Môn học không tồn tại hoặc không thuộc quyền sở hữu');
+    }
+  }
+
+  if (data.task_id) {
+    const task = await prisma.task.findFirst({
+      where: { id: BigInt(data.task_id), user_id: userId, deleted_at: null },
+    });
+    if (!task) {
+      throw new AppError(404, 'NOT_FOUND', 'Nhiệm vụ không tồn tại hoặc không thuộc quyền sở hữu');
+    }
+  }
+
   const session = await prisma.studySession.create({
     data: {
       user_id: userId,
@@ -50,17 +68,6 @@ export const endSession = async (
 };
 
 export const getSessionHistory = async (userId: bigint) => {
-  const sessions = await prisma.studySession.findMany({
-    where: { user_id: userId },
-    orderBy: { start_time: 'desc' },
-    take: 50,
-    include: {
-      subject: { select: { id: true, name: true, color_code: true } },
-      task: { select: { id: true, title: true } },
-    },
-  });
-
-  // Calculate statistics (Today minutes, Week minutes, Total sessions)
   const todayStart = new Date();
   todayStart.setHours(0, 0, 0, 0);
 
@@ -68,27 +75,38 @@ export const getSessionHistory = async (userId: bigint) => {
   weekStart.setDate(weekStart.getDate() - 7);
   weekStart.setHours(0, 0, 0, 0);
 
-  let todayMinutes = 0;
-  let weekMinutes = 0;
-  let totalMinutes = 0;
-
-  sessions.forEach((s) => {
-    totalMinutes += s.duration_minutes;
-    if (new Date(s.start_time) >= todayStart) {
-      todayMinutes += s.duration_minutes;
-    }
-    if (new Date(s.start_time) >= weekStart) {
-      weekMinutes += s.duration_minutes;
-    }
-  });
+  const [sessions, totalStats, todayStats, weekStats] = await Promise.all([
+    prisma.studySession.findMany({
+      where: { user_id: userId },
+      orderBy: { start_time: 'desc' },
+      take: 50,
+      include: {
+        subject: { select: { id: true, name: true, color_code: true } },
+        task: { select: { id: true, title: true } },
+      },
+    }),
+    prisma.studySession.aggregate({
+      where: { user_id: userId },
+      _sum: { duration_minutes: true },
+      _count: { id: true },
+    }),
+    prisma.studySession.aggregate({
+      where: { user_id: userId, start_time: { gte: todayStart } },
+      _sum: { duration_minutes: true },
+    }),
+    prisma.studySession.aggregate({
+      where: { user_id: userId, start_time: { gte: weekStart } },
+      _sum: { duration_minutes: true },
+    }),
+  ]);
 
   return {
     sessions,
     stats: {
-      todayMinutes,
-      weekMinutes,
-      totalMinutes,
-      totalSessions: sessions.length,
+      todayMinutes: todayStats._sum.duration_minutes || 0,
+      weekMinutes: weekStats._sum.duration_minutes || 0,
+      totalMinutes: totalStats._sum.duration_minutes || 0,
+      totalSessions: totalStats._count.id || 0,
     },
   };
 };

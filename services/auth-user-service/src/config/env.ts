@@ -13,6 +13,7 @@ for (const env of requiredEnvs) {
 export const env = {
   PORT: parseInt(process.env.AUTH_SERVICE_PORT || '8001', 10),
   JWT_SECRET: process.env.JWT_SECRET as string,
+  JWT_REFRESH_SECRET: process.env.JWT_REFRESH_SECRET || `${process.env.JWT_SECRET}_refresh_secret`,
   JWT_ACCESS_EXPIRATION: process.env.JWT_ACCESS_EXPIRATION || '15m',
   JWT_REFRESH_EXPIRATION: process.env.JWT_REFRESH_EXPIRATION || '7d',
   DATABASE_URL: process.env.DATABASE_URL as string,

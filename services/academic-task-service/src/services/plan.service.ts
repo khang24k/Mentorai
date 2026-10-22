@@ -153,52 +153,54 @@ export const updatePlan = async (userId: bigint, planId: bigint, data: any) => {
   if (end_date !== undefined) updateData.end_date = new Date(end_date);
   if (status !== undefined) updateData.status = status;
 
-  if (Array.isArray(subject_ids)) {
-    // Delete existing links and re-create with validated user subjects
-    await prisma.planSubject.deleteMany({
-      where: { plan_id: planId },
-    });
-
-    if (subject_ids.length > 0) {
-      const validSubjects = await prisma.subject.findMany({
-        where: {
-          id: { in: subject_ids.map((id: string | number) => BigInt(id)) },
-          user_id: userId,
-          deleted_at: null,
-        },
-        select: { id: true },
+  return await prisma.$transaction(async (tx) => {
+    if (Array.isArray(subject_ids)) {
+      // Delete existing links and re-create with validated user subjects
+      await tx.planSubject.deleteMany({
+        where: { plan_id: planId },
       });
 
-      updateData.plan_subjects = {
-        create: validSubjects.map((sub) => ({
-          subject: { connect: { id: sub.id } },
-        })),
-      };
-    }
-  }
+      if (subject_ids.length > 0) {
+        const validSubjects = await tx.subject.findMany({
+          where: {
+            id: { in: subject_ids.map((id: string | number) => BigInt(id)) },
+            user_id: userId,
+            deleted_at: null,
+          },
+          select: { id: true },
+        });
 
-  const updatedPlan = await prisma.studyPlan.update({
-    where: { id: planId },
-    data: updateData,
-    include: {
-      plan_subjects: {
-        include: {
-          subject: {
-            select: {
-              id: true,
-              name: true,
-              color_code: true,
+        updateData.plan_subjects = {
+          create: validSubjects.map((sub) => ({
+            subject: { connect: { id: sub.id } },
+          })),
+        };
+      }
+    }
+
+    const updatedPlan = await tx.studyPlan.update({
+      where: { id: planId },
+      data: updateData,
+      include: {
+        plan_subjects: {
+          include: {
+            subject: {
+              select: {
+                id: true,
+                name: true,
+                color_code: true,
+              },
             },
           },
         },
       },
-    },
-  });
+    });
 
-  return {
-    ...updatedPlan,
-    subjects: updatedPlan.plan_subjects.map((ps) => ps.subject),
-  };
+    return {
+      ...updatedPlan,
+      subjects: updatedPlan.plan_subjects.map((ps) => ps.subject),
+    };
+  });
 };
 
 export const deletePlan = async (userId: bigint, planId: bigint) => {

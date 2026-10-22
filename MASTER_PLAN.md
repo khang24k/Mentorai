@@ -139,15 +139,15 @@ Hệ thống được thiết kế theo mô hình **dịch vụ tinh gọn gồm
 
 | Nhóm | Mã FR | Tên Chức năng Nghiệp vụ | Mô tả Chi tiết |
 | :---: | :---: | :--- | :--- |
-| **MUST HAVE**<br>*(Bắt buộc phải có để đạt chuẩn KLTN)* | **FR1** | **Xác thực & Hồ sơ Sinh viên** | Đăng ký, đăng nhập JWT, Token Rotation (15m/7d), cập nhật hồ sơ (MSSV, chuyên ngành, niên khóa, mục tiêu GPA), đổi mật khẩu. |
-| | **FR2** | **Quản lý Môn học & Điểm số** | CRUD môn học, số tín chỉ, mã màu đại diện, phòng học, giảng viên. Nhập điểm thành phần (chuyên cần, bài tập, giữa kỳ, cuối kỳ) và tự động tính GPA môn, GPA học kỳ. |
+| **MUST HAVE**<br>*(Bắt buộc phải có để đạt chuẩn KLTN)* | **FR1** | **Xác thực & Hồ sơ Sinh viên** | Đăng ký, đăng nhập JWT, Token Rotation (Access 15m / Refresh 7d với `JWT_REFRESH_SECRET` tách biệt & kiểm tra token type), cập nhật hồ sơ (MSSV, chuyên ngành, niên khóa, mục tiêu GPA), đổi mật khẩu. |
+| | **FR2** | **Quản lý Môn học & Điểm số** | CRUD môn học, số tín chỉ, mã màu đại diện, phòng học, giảng viên. Nhập điểm thành phần (chuyên cần, bài tập, giữa kỳ, cuối kỳ) và tự động tính GPA môn, GPA học kỳ (hệ 10 & hệ 4). |
 | | **FR3** | **Quản lý Kế hoạch & Thời khóa biểu** | Tạo kế hoạch học tập theo kỳ, xếp môn vào kỳ. Thời khóa biểu trực quan 3 ca (Sáng - Chiều - Tối) và Calendar View hiển thị bài tập/lịch học theo ngày/tuần. |
-| | **FR4** | **Quản lý Nhiệm vụ & Deadline** | CRUD bài tập, đồ án; gắn môn học; hạn nộp; mức độ ưu tiên (Low, Medium, High, Urgent); trạng thái (Todo, In Progress, Completed); lọc thông minh; hoàn thành & xóa hàng loạt. |
-| | **FR5** | **Trợ lý AI Virtual Tutor (OpenAI)** | Chatbot học thuật 24/7 (hỏi đáp kiến thức, giải thích code, tóm tắt bài giảng), phân biệt ngữ cảnh (môn học/task), lưu lịch sử chat trên MongoDB, giới hạn 50 tin nhắn/ngày. |
+| | **FR4** | **Quản lý Nhiệm vụ & Deadline** | CRUD bài tập, đồ án; gắn môn học; hạn nộp; mức độ ưu tiên (Low, Medium, High, Urgent); trạng thái (Todo, In Progress, Completed); lọc thông minh; thao tác hàng loạt (`PATCH /bulk/status`, `DELETE /bulk`). |
+| | **FR5** | **Trợ lý AI Virtual Tutor (OpenAI & Gemini)** | Chatbot học thuật 24/7 (hỏi đáp kiến thức, giải thích code, tóm tắt bài giảng), phân biệt ngữ cảnh (môn/task), lưu lịch sử chat trên MongoDB / LRU Cache bộ nhớ đệm an toàn, giới hạn 50 tin nhắn/ngày. Hỗ trợ cả OpenAI `gpt-4o-mini` và Google Gemini `gemini-2.0-flash`. |
 | | **FR6** | **Student Focus Dashboard** | Bảng điều khiển trung tâm: Widget KPI (Tổng môn, task chưa xong, % hoàn thành), chuỗi ngày học (Streak), danh sách việc cần làm gấp (Up Next). |
 | **SHOULD HAVE**<br>*(Nên có — Nâng cao chất lượng đồ án)* | **FR7** | **AI Gợi ý Lịch học (Smart Schedule)** | Phân tích danh sách bài tập tồn đọng, deadline sắp tới và ca học trống để AI đề xuất lịch học chi tiết trong tuần. Cung cấp nút 1-click "Áp dụng lịch" vào hệ thống. |
-| | **FR8** | **Phiên học tập Pomodoro (Focus Session)** | Bộ đếm Pomodoro 25/5 phút gắn với môn học/task, ghi nhận tổng thời gian học thực tế (Actual Study Hours), tạo study log. |
-| | **FR9** | **Trung tâm Cảnh báo Deadline (In-app Alerts)** | Chuông thông báo, badge đỏ hiển thị số task sắp hết hạn (trước 24h và trước 3h), danh sách cảnh báo task quá hạn (Overdue). |
+| | **FR8** | **Phiên học tập Pomodoro (Focus Session)** | Bộ đếm Pomodoro 25/5 phút gắn với môn học/task, ghi nhận tổng thời gian học thực tế (Actual Study Hours), tạo study log và đồng bộ vào `user_statistics`. |
+| | **FR9** | **Trung tâm Cảnh báo Deadline (In-app Alerts)** | Chuông thông báo, badge đỏ hiển thị số task sắp hết hạn (trước 24h và trước 3h), danh sách cảnh báo task quá hạn (Overdue), hỗ trợ đồng bộ theo lô (`POST /notifications/sync`). |
 | | **FR10**| **Lời khuyên cá nhân hóa từ AI** | AI tự động phân tích tỷ lệ hoàn thành bài tập và GPA hiện tại để đưa ra gợi ý cải thiện phương pháp học. |
 | **COULD HAVE**<br>*(Tính năng mở rộng nếu còn thời gian)* | **FR11**| **Chế độ Giao diện Tối (Dark Mode)** | Tùy chọn chuyển đổi Dark/Light theme bảo vệ mắt khi học đêm. |
 | | **FR12**| **Xuất Thời khóa biểu sang iCal / Google Calendar** | Cho phép tải file `.ics` để đồng bộ lịch học vào điện thoại. |
@@ -179,8 +179,8 @@ graph TD
 - **Quy tắc nghiệp vụ (Business Rules):**
   1. **Đăng ký tài khoản:** Email phải đúng định dạng, mật khẩu tối thiểu 8 ký tự chứa chữ và số. Mật khẩu lưu trữ bắt buộc mã hóa bằng `bcryptjs` (salt rounds = 12).
   2. **Phiên làm việc & Token Rotation:**
-     - Access Token có thời hạn ngắn (15 phút) mang theo `user_id`, `email`.
-     - Refresh Token có thời hạn dài (7 ngày) lưu an toàn trong cơ sở dữ liệu (`refresh_tokens`).
+     - Access Token có thời hạn ngắn (15 phút) mang theo `user_id`, `email`, và trường `type = 'access'`.
+     - Refresh Token có thời hạn dài (7 ngày) mang theo `user_id` và trường `type = 'refresh'`, được mã hóa bằng khóa bí mật riêng biệt `JWT_REFRESH_SECRET` và lưu an toàn trong cơ sở dữ liệu (`refresh_tokens`). Cơ chế này ngăn chặn triệt để lỗ hổng tráo đổi token (Token Confusion Attack).
      - Khi Access Token hết hạn, Axios Interceptor trên Frontend tự động gọi `/api/v1/auth/refresh-token` để lấy cặp token mới mà không làm văng người dùng về trang Đăng nhập.
   3. **Hồ sơ sinh viên:** Cho phép lưu thông tin cá nhân bổ trợ học tập: Mã số sinh viên (MSSV), Chuyên ngành, Niên khóa (Khóa 2022-2026), và Mục tiêu GPA chung cả năm (hệ 4.0).
   4. **Kiểm thử nhanh (Quick-fill Demo):** Cung cấp sẵn nút điền tài khoản mẫu trên giao diện đăng nhập để thuận tiện cho việc chấm demo đồ án.
@@ -264,8 +264,8 @@ graph TD
   3. **Tương tác 1-Click & Thao tác Hàng loạt (Bulk Actions):**
      - Checkbox 1 chạm tại mọi màn hình (Dashboard, Task list, Detail môn) để toggle hoàn thành task.
      - Cho phép chọn nhiều task bằng checkbox để:
-       - **Hoàn thành hàng loạt (`bulkCompleteTasks`):** Tiện lợi khi sinh viên vừa nộp bài nhóm cả đợt.
-       - **Xóa hàng loạt (`bulkDeleteTasks`):** Dọn dẹp nhanh các task nháp hoặc hủy bỏ.
+       - **Hoàn thành / cập nhật trạng thái hàng loạt (`PATCH /api/v1/academic/tasks/bulk/status`):** Tiện lợi khi sinh viên vừa nộp bài nhóm cả đợt hoặc đổi trạng thái đồng loạt.
+       - **Xóa hàng loạt (`DELETE /api/v1/academic/tasks/bulk`):** Dọn dẹp nhanh các task nháp hoặc hủy bỏ theo danh sách ID.
 
 ---
 
@@ -302,25 +302,28 @@ graph TD
      - AI phân tích dữ liệu tổng thể: Điểm số hiện tại của các môn, tỷ lệ task trễ hạn, tổng số giờ đã học trong tuần để đưa ra nhận xét:
        - Cảnh báo: *"Môn Cấu trúc dữ liệu của bạn sắp thi giữa kỳ nhưng tỷ lệ hoàn thành bài tập mới đạt 35%, bạn nên dành thêm 2 ca học tối nay để ôn tập!"*
        - Khích lệ: *"Bạn đã duy trì Streak học tập 5 ngày liên tục, hãy tiếp tục phát huy!"*
-  4. **Kiểm soát Chi phí & Bảo mật Prompt:**
-     - Sử dụng mô hình `gpt-4o-mini` tốc độ cao, chi phí tối ưu.
+  4. **Kiểm soát Chi phí, Đa dạng Nhà cung cấp & Bảo vệ Bộ nhớ:**
+     - Hỗ trợ đa dạng nhà cung cấp mô hình ngôn ngữ lớn (LLM):
+       - **OpenAI:** Mô hình `gpt-4o-mini` tốc độ cao, chi phí tối ưu.
+       - **Google Gemini (Khuyến nghị cho sinh viên):** Mô hình `gemini-2.0-flash` hoàn toàn miễn phí thông qua endpoint OpenAI-compatible (`baseURL: 'https://generativelanguage.googleapis.com/v1beta/openai/'`).
      - Áp dụng hạn mức cứng: Tối đa **50 tin nhắn / sinh viên / ngày** để đảm bảo ngân sách API không bị vượt ngưỡng.
-     - Lưu trữ toàn bộ lịch sử trò chuyện và số lượng token tiêu thụ (`totalTokensUsed`) vào cơ sở dữ liệu MongoDB.
+     - Cơ chế lưu trữ phân tầng: Lưu trữ toàn bộ lịch sử trò chuyện và số lượng token tiêu thụ (`totalTokensUsed`) vào cơ sở dữ liệu MongoDB Atlas; đồng thời trang bị bộ đệm **LRU Cache bounded với TTL (tối đa 500 conversations, tự động giải phóng sau 2 giờ)** cho chế độ in-memory fallback, ngăn ngừa hoàn toàn nguy cơ tràn bộ nhớ RAM (OOM leak).
 
 ---
 
 #### PHÂN HỆ 7: TRUNG TÂM CẢNH BÁO & NHẮC NHỞ DEADLINE (NOTIFICATIONS & ALERTS)
 - **Mục tiêu:** Đảm bảo sinh viên luôn được cảnh báo trước các mốc thời gian quan trọng, không bao giờ bị bất ngờ vì quên bài.
 - **Quy tắc nghiệp vụ (Business Rules):**
-  1. **Cơ chế Quét & Tạo Thông báo Tự động (Internal Scheduler):**
-     - Hệ thống định kỳ chạy tác vụ ngầm kiểm tra hạn chót của tất cả các bài tập chưa hoàn thành.
+  1. **Cơ chế Quét & Tạo Thông báo Tự động (Batch Deadline Scanner):**
+     - Hệ thống định kỳ chạy tác vụ ngầm kiểm tra hạn chót của tất cả các bài tập chưa hoàn thành theo cơ chế truy vấn hàng loạt song song (`Promise.all`), tuyệt đối không gây nghẽn hiệu năng N+1 queries.
+     - Cung cấp endpoint đồng bộ chủ động theo lô: `POST /api/v1/academic/notifications/sync` kích hoạt kiểm tra và tạo thông báo ngay lập tức.
      - **Mốc cảnh báo 1:** Cảnh báo trước **24 giờ** tính đến thời điểm deadline (*"Bài tập [Tên bài] môn [Tên môn] sẽ đến hạn trong 24 giờ nữa"*).
      - **Mốc cảnh báo 2:** Cảnh báo khẩn cấp trước **3 giờ** tính đến deadline (*"KHẨN CẤP: Chỉ còn 3 giờ để hoàn thành [Tên bài]"*).
      - **Cảnh báo quá hạn:** Khi task đã qua deadline mà trạng thái vẫn chưa `Completed`.
-  2. **Hiển thị In-app Notification:**
-     - Icon chuông thông báo trên Header của giao diện.
+  2. **Hiển thị In-app Notification Dropdown:**
+     - Icon chuông thông báo trên Header của giao diện kèm hiệu ứng chuông rung khi có tin mới.
      - Badge đỏ hiển thị số lượng thông báo chưa đọc.
-     - Dropdown cho phép xem danh sách thông báo mới nhất, click để chuyển nhanh đến chi tiết task, và nút "Đánh dấu tất cả đã đọc".
+     - Dropdown cho phép xem danh sách thông báo mới nhất, click để chuyển nhanh đến chi tiết task, nút "Đánh dấu đã đọc từng thông báo" và nút "Đánh dấu tất cả đã đọc" (`PATCH /read-all`).
 
 ---
 
@@ -355,6 +358,7 @@ erDiagram
     users ||--o{ tasks : "phân công"
     users ||--o{ study_sessions : "thực hiện"
     users ||--o{ notifications : "nhận"
+    users ||--o{ user_statistics : "ghi nhận thống kê"
     
     subjects ||--o{ plan_subjects : "thuộc về"
     study_plans ||--o{ plan_subjects : "chứa"
@@ -467,11 +471,20 @@ erDiagram
     notifications {
         BIGINT id PK
         BIGINT user_id FK "Tham chiếu users.id"
-        BIGINT task_id FK "Tham chiếu tasks.id (Nullable)"
         VARCHAR title "Tiêu đề thông báo"
-        TEXT message "Nội dung cảnh báo hạn chót"
+        TEXT content "Nội dung cảnh báo hạn chót"
         VARCHAR type "Loại: deadline_24h, deadline_3h, overdue, system"
         BOOLEAN is_read "Đã đọc hay chưa (Mặc định: false)"
+        TIMESTAMPTZ created_at
+    }
+
+    user_statistics {
+        BIGINT id PK
+        BIGINT user_id FK "Tham chiếu users.id"
+        DATE report_date "Ngày báo cáo (Unique cùng user_id)"
+        INT total_study_minutes "Tổng số phút học tập trong ngày"
+        INT tasks_completed "Số nhiệm vụ đã hoàn thành"
+        DECIMAL avg_focus_score "Điểm tập trung trung bình"
         TIMESTAMPTZ created_at
     }
 ```
@@ -544,8 +557,8 @@ Mọi request từ Client đều đi qua **API Gateway** (`http://localhost:8000
 | | `PUT` | `/api/v1/academic/subjects/:id` | Authenticated | Cập nhật thông tin môn học. |
 | | `DELETE`| `/api/v1/academic/subjects/:id` | Authenticated | Xóa mềm môn học (`deleted_at = NOW()`). |
 | | `GET` | `/api/v1/academic/subjects/:id/grades`| Authenticated | Lấy danh sách các cột điểm thành phần của môn học. |
-| | `POST` | `/api/v1/academic/subjects/:id/grades`| Authenticated | Nhập / cập nhật điểm thành phần (chuyên cần, giữa kỳ, cuối kỳ). |
-| | `GET` | `/api/v1/academic/gpa-summary` | Authenticated | Lấy bảng tổng hợp GPA kỳ và dự báo điểm toàn khóa. |
+| | `POST` | `/api/v1/academic/subjects/:id/grades`| Authenticated | Nhập / cập nhật danh sách điểm thành phần (chuyên cần, giữa kỳ, cuối kỳ). |
+| | `GET` | `/api/v1/academic/subjects/gpa/summary` | Authenticated | Lấy bảng tổng hợp GPA kỳ và dự báo điểm toàn khóa (hệ 10 & hệ 4). |
 | **3. Kế hoạch & Lịch** | `GET` | `/api/v1/academic/plans` | Authenticated | Lấy danh sách kế hoạch học tập theo kỳ. |
 | | `POST` | `/api/v1/academic/plans` | Authenticated | Tạo kế hoạch học tập mới và gắn môn học vào kỳ. |
 | | `GET` | `/api/v1/academic/plans/:id` | Authenticated | Xem chi tiết kế hoạch học tập. |
@@ -559,8 +572,8 @@ Mọi request từ Client đều đi qua **API Gateway** (`http://localhost:8000
 | | `PUT` | `/api/v1/academic/tasks/:id` | Authenticated | Cập nhật thông tin bài tập. |
 | | `PATCH`| `/api/v1/academic/tasks/:id/status`| Authenticated | Đổi nhanh trạng thái (Todo $\rightarrow$ In Progress $\rightarrow$ Completed). |
 | | `DELETE`| `/api/v1/academic/tasks/:id` | Authenticated | Xóa nhiệm vụ. |
-| | `POST` | `/api/v1/academic/tasks/bulk-complete`| Authenticated | Hoàn thành hàng loạt nhiều task (`taskIds: []`). |
-| | `POST` | `/api/v1/academic/tasks/bulk-delete`| Authenticated | Xóa hàng loạt nhiều task (`taskIds: []`). |
+| | `PATCH`| `/api/v1/academic/tasks/bulk/status`| Authenticated | Cập nhật trạng thái hàng loạt nhiều task (`ids: [], status: string`). |
+| | `DELETE`| `/api/v1/academic/tasks/bulk` | Authenticated | Xóa hàng loạt nhiều task (`ids: []`). |
 | **5. Pomodoro Sessions** | `POST` | `/api/v1/academic/study-sessions/start`| Authenticated | Bắt đầu một phiên học tập tập trung (chọn môn/task). |
 | | `PATCH`| `/api/v1/academic/study-sessions/:id/end`| Authenticated | Kết thúc phiên học, ghi nhận thời lượng thực tế và ghi chú. |
 | | `GET` | `/api/v1/academic/study-sessions/history`| Authenticated | Lấy lịch sử các phiên học và tổng số giờ học theo tuần. |
@@ -569,12 +582,12 @@ Mọi request từ Client đều đi qua **API Gateway** (`http://localhost:8000
 | | `GET` | `/api/v1/ai/conversations/:id` | Authenticated | Xem lịch sử chi tiết tin nhắn trong một cuộc trò chuyện. |
 | | `PATCH`| `/api/v1/ai/conversations/:id/title`| Authenticated | Đổi tên tiêu đề cuộc hội thoại. |
 | | `DELETE`| `/api/v1/ai/conversations/:id` | Authenticated | Xóa cuộc hội thoại khỏi danh sách. |
-| | `POST` | `/api/v1/ai/chat` | Authenticated | Gửi câu hỏi học thuật, nhận câu trả lời từ OpenAI `gpt-4o-mini`. |
-| | `POST` | `/api/v1/ai/generate-schedule` | Authenticated | AI phân tích task tồn đọng và gợi ý lịch tự học tối ưu trong tuần. |
+| | `POST` | `/api/v1/ai/chat` | Authenticated | Gửi câu hỏi học thuật, nhận câu trả lời SSE Stream từ OpenAI `gpt-4o-mini` hoặc Gemini `gemini-2.0-flash`. |
+| | `POST` | `/api/v1/ai/generate-schedule` | Authenticated | AI phân tích task tồn đọng và gợi ý lịch tự học tối ưu trong tuần (CSP + LLM). |
 | | `POST` | `/api/v1/ai/apply-schedule` | Authenticated | Áp dụng lịch gợi ý từ AI vào hệ thống bài tập thực tế. |
 | | `GET` | `/api/v1/ai/study-advice` | Authenticated | Nhận lời khuyên học tập cá nhân hóa dựa trên GPA và tiến độ task. |
-| **7. Thông báo Cảnh báo** | `GET` | `/api/v1/notifications` | Authenticated | Lấy danh sách thông báo nhắc nhở hạn chót của sinh viên. |
-| | `GET` | `/api/v1/notifications/unread-count`| Authenticated | Đếm số lượng thông báo chưa đọc hiển thị lên badge đỏ. |
+| **7. Thông báo Cảnh báo** | `GET` | `/api/v1/notifications` | Authenticated | Lấy danh sách thông báo nhắc nhở hạn chót và số lượng chưa đọc. |
+| | `POST` | `/api/v1/academic/notifications/sync`| Authenticated| Kích hoạt quét và đồng bộ thông báo hạn chót tức thì theo lô (Batch). |
 | | `PATCH`| `/api/v1/notifications/:id/read` | Authenticated | Đánh dấu 1 thông báo là đã đọc. |
 | | `PATCH`| `/api/v1/notifications/read-all` | Authenticated | Đánh dấu tất cả thông báo là đã đọc. |
 | **8. Dashboard Stats** | `GET` | `/api/v1/academic/dashboard/stats`| Authenticated | Tổng hợp KPI: Tổng môn, task pending, % hoàn thành, streak, Up Next. |
@@ -675,8 +688,8 @@ gantt
     Sprint 4 (Tuần 7-8) - CRUD Môn & Task, GPA, Pomodoro, Alpha Release :done, s4, after s3, 14d
 
     section Tháng 10: Tích hợp AI & Hardening
-    Sprint 5 (Tuần 9-10) - AI Virtual Tutor SSE, Báo cáo Ch.1-2 [HIỆN TẠI] :active, s5, after s4, 14d
-    Sprint 6 (Tuần 11-12) - AI Smart Schedule CSP, Script SSMS, Unit Test :s6, after s5, 14d
+    Sprint 5 (Tuần 9-10) - AI Tutor SSE, Cloud GPA, Pomodoro, Alerts    :done, s5, after s4, 14d
+    Sprint 6 (Tuần 11-12) - AI Smart Schedule CSP, Unit Test, Hardening [HIỆN TẠI] :active, s6, after s5, 14d
 
     section Tháng 11: Production, UAT & Bảo vệ
     Sprint 7 (Tuần 13-14) - Deploy Cloud Production, Khảo sát UAT 30-50 SV :s7, after s6, 14d
@@ -689,8 +702,8 @@ gantt
 | **Sprint 2**<br>*(Tuần 3-4: 17/08 - 30/08)* | Thiết kế Kiến trúc & Setup Monorepo | - Thiết kế kiến trúc Lean Polyglot Microservices.<br>- Thiết kế Schema CSDL PostgreSQL & MongoDB. | - Khởi tạo Git repo (commit đầu 18/08).<br>- Dựng cây thư mục monorepo (commit 30/08). | Monorepo cấu hình chuẩn, Master Plan v1.0. | ✅ Đã xong |
 | **Sprint 3**<br>*(Tuần 5-6: 31/08 - 13/09)* | Phát triển Auth & Academic Services | - API Auth (Register, Login, Token Rotation 15m/7d).<br>- API Gateway reverse proxy (port 8000).<br>- Migrate CSDL lên Neon Cloud (commit a71bce1). | - Khởi tạo React 18, Vite, Tailwind v4.<br>- LoginPage, RegisterPage, ProtectedRoute.<br>- Axios Interceptor xử lý tự động refresh token. | Đăng ký, đăng nhập full-stack chạy trên Cloud DB. | ✅ Đã xong |
 | **Sprint 4**<br>*(Tuần 7-8: 14/09 - 27/09)* | Hoàn thiện Core CRUD, GPA & Review Code | - CRUD Môn học & Task, bộ lọc ưu tiên.<br>- API GPA Calculator (hệ 10 & 4), Pomodoro Timer.<br>- Fix bảo mật IDOR & Bulk Ops (commit 045bc20). | - SubjectsPage, TasksPage, StudyPlansPage, CalendarPage.<br>- Dashboard KPI widgets, chuông thông báo.<br>- Merge PR #1 UI (commit fa06b23). | **Milestone M1 (Alpha Release)**: Bộ CRUD hoàn chỉnh trên localhost & cloud DB. | ✅ Đã xong |
-| **Sprint 5**<br>*(Tuần 9-10: 28/09 - 11/10)* | Trợ lý Học thuật AI & Khởi động Báo cáo KLTN | - OpenAI API `gpt-4o-mini` SSE Stream, MongoDB Chat.<br>- Rate limit 50 msg/ngày, Sliding Window 10 msgs.<br>- Re-review Strict Mode module AI: PASS sau 2 ngày sửa lỗi. | - Giao diện AiChatPage (Virtual Tutor, Markdown render).<br>- Bắt đầu viết Báo cáo KLTN Chương 1 & 2.<br>- Soạn bảng khảo sát so sánh Notion/Todoist. | **Mốc hiện tại**: AI Chatbot chạy mượt mà, bản thảo Chương 1 & 2 KLTN. | 🔨 Đang làm (75%) |
-| **Sprint 6**<br>*(Tuần 11-12: 12/10 - 25/10)* | AI Smart Schedule, Script SSMS & Unit Test | - Thuật toán CSP lọc ca trống + LLM Wrapper sinh lịch.<br>- Script DDL `sql_server_setup.sql` theo ý kiến GVHD.<br>- Viết 15 Unit Test Jest cho GPA & Token (Coverage >= 75%). | - Giao diện "Gợi ý lịch học tuần này" & Timeline.<br>- Nút 1-click "Áp dụng lịch" vào Task.<br>- Viết Báo cáo KLTN Chương 3 (Phân tích thiết kế). | **Milestone M2 (Beta Release)**: Smart Schedule chạy ổn định, script SSMS sẵn sàng. | 🔲 Kế hoạch |
+| **Sprint 5**<br>*(Tuần 9-10: 28/09 - 11/10)* | Trợ lý AI, Bảng điểm Cloud & Notification Center | - Tích hợp OpenAI SDK & Google Gemini endpoint.<br>- API bảng điểm Subject Grades, GPA Predictor.<br>- API Pomodoro Session & Deadline Alert scanner.<br>- Đóng gói commit `0b1c2e4` (11/10/2026). | - Giao diện AiChatPage (Virtual Tutor, Markdown render).<br>- Giao diện nhập điểm SubjectDetailPage.<br>- Component PomodoroModal & NotificationDropdown.<br>- Soạn thảo Chương 1 & 2 Báo cáo KLTN. | **Hoàn thành Sprint 5**: Trợ lý AI chạy mượt mà, bộ ba tính năng GPA - Pomodoro - Alert live trên Cloud DB. | ✅ Đã xong (100%) |
+| **Sprint 6**<br>*(Tuần 11-12: 12/10 - 25/10)* | AI Smart Schedule, Token & Cache Hardening, Unit Test | - **Đã xong:** Tách `JWT_REFRESH_SECRET` & token type enforcement, LRUCache bounded TTL chống rò rỉ RAM AI, Batch scan `/notifications/sync`.<br>- **Đang làm:** Thuật toán CSP + LLM Wrapper cho Smart Schedule, kịch bản `sql_server_setup.sql`, 15 Unit Tests Jest (GPA & Auth). | - **Đã xong:** Tích hợp NotificationDropdown vào Header & hoàn thiện UI Pomodoro.<br>- **Đang làm:** Giao diện "Gợi ý lịch học tuần này" tại TimetableView + nút 1-click "Áp dụng lịch" vào Task.<br>- Viết Báo cáo KLTN Chương 3 (Phân tích thiết kế). | **Milestone M2 (Beta Release)**: Smart Schedule chạy ổn định, hệ thống gia cố bảo mật và bộ nhớ. | 🔨 Đang làm (Sprint hiện tại) |
 | **Sprint 7**<br>*(Tuần 13-14: 26/10 - 08/11)* | Deploy Production & Khảo sát UAT (30-50 SV) | - Deploy Backend lên Render/Railway, MongoDB Atlas.<br>- Tối ưu Query Indexing, Response time API < 120ms.<br>- Fix bug kỹ thuật phát sinh từ UAT. | - Deploy Frontend lên Vercel.<br>- Phát động khảo sát UAT cho 30-50 sinh viên qua Google Forms.<br>- Xử lý số liệu SUS, viết Báo cáo Chương 5 Thực nghiệm. | **Milestone M3 (Production Release)**: Hệ thống live, dữ liệu khảo sát UAT định lượng. | 🔲 Kế hoạch |
 | **Sprint 8**<br>*(Tuần 15-16: 09/11 - 28/11)* | Hoàn thiện Báo cáo, Đóng cuốn & BẢO VỆ KLTN | - Hoàn thiện Chương 4 Báo cáo KLTN (Kiến trúc & Cài đặt).<br>- Soạn tài liệu trả lời phản biện kỹ thuật.<br>- Chuẩn bị máy demo offline dự phòng. | - Hoàn thiện toàn bộ Báo cáo KLTN 5 chương (125 trang).<br>- In ấn đóng 3 cuốn bìa cứng mạ vàng nộp Khoa.<br>- Thiết kế Slide thuyết trình, Video demo Full HD dự phòng.<br>- Dry-run 3 lần & BẢO VỆ CHÍNH THỨC. | **Milestone M4 (Defense Final)**: Bảo vệ thành công xuất sắc Khóa luận Tốt nghiệp. | 🔲 Kế hoạch |
 
@@ -703,8 +716,8 @@ gantt
 
 | STT | Nội dung hạng mục | Tình trạng hiện tại của nhóm | Vấn đề cần xác nhận lại | Người chịu trách nhiệm theo dõi | Trạng thái ghi nhận |
 |:---:|:---|:---|:---|:---:|:---:|
-| **1** | **Cơ sở dữ liệu chính thức nộp chấm KLTN (SSMS vs PostgreSQL)** | Đang chạy PostgreSQL Neon Cloud cho bản Web online; đã chuẩn bị sẵn kịch bản script DDL `sql_server_setup.sql` cho Microsoft SQL Server. | Xác nhận lại với GVHD: Hội đồng có yêu cầu demo offline trên SSMS phòng máy Khoa không, hay được phép demo online PostgreSQL Cloud? | Phan Viết Hiếu | ⏳ Chờ xác nhận tại buổi họp Tuần 11 |
-| **2** | **Thuật toán cốt lõi Smart Schedule (CSP vs Genetic Algorithm)** | Nhóm xây dựng thuật toán Rule-based Constraint Satisfaction (CSP) lọc slot trống kết hợp LLM Wrapper làm Semantic Refiner. | Xác nhận lại với GVHD: Mô hình toán học CSP và công thức Urgency Score đã đủ thỏa mãn yêu cầu hàm lượng khoa học của Khoa chưa? | Phan Viết Hiếu | ⏳ Chờ xác nhận tại buổi duyệt demo Sprint 6 |
+| **1** | **Cơ sở dữ liệu chính thức nộp chấm KLTN (SSMS vs PostgreSQL)** | Đang chạy PostgreSQL Neon Cloud cho bản Web online; đã chuẩn bị sẵn kịch bản script DDL `sql_server_setup.sql` cho Microsoft SQL Server. | Họp Tuần 11: GVHD đồng ý ưu tiên demo online PostgreSQL Neon Cloud, đồng thời chuẩn bị kịch bản `sql_server_setup.sql` dự phòng cho phòng máy Khoa. | Phan Viết Hiếu | ✅ Đã thông qua định hướng (Tiếp tục hoàn thiện script) |
+| **2** | **Thuật toán cốt lõi Smart Schedule (CSP vs Genetic Algorithm)** | Nhóm xây dựng thuật toán Rule-based Constraint Satisfaction (CSP) lọc slot trống kết hợp LLM Wrapper làm Semantic Refiner. | GVHD đã duyệt tiếp cận CSP + LLM Wrapper nhằm đảm bảo tính tiền định (deterministic) và giải thích được (explainable). | Phan Viết Hiếu | ✅ Đã thông qua mô hình |
 | **3** | **Kế hoạch tiếp cận mẫu khảo sát UAT (30-50 Sinh viên)** | Đã soạn kịch bản khảo sát và form đo chỉ số SUS (System Usability Scale). | Nhờ GVHD hỗ trợ gửi link khảo sát đến các lớp sinh viên khóa dưới hoặc nhóm nghiên cứu của Khoa để đảm bảo số liệu khách quan. | Phạm Văn Khang | ⏳ Chờ xác nhận đầu Tuần 13 |
 | **4** | **Các tính năng Could-Have (Dark Mode, Gửi Email nhắc nhở qua SendGrid)** | Đã đưa vào danh mục Could-Have (FR11, FR12), ưu tiên thấp hơn các tính năng AI và UAT. | Nếu tiến độ kiểm thử và viết báo cáo hoàn thành sớm trước Tuần 14, nhóm sẽ kích hoạt triển khai; nếu không sẽ bảo lưu làm "Hướng phát triển tương lai". | Phạm Văn Khang | ⏳ Đánh giá lại vào cuối Sprint 6 |
 | **5** | **Lịch bảo vệ chính thức của Khoa CNTT** | Kế hoạch dự kiến bảo vệ vào **28/11/2026** (tuần cuối tháng 11 theo khung học kỳ 16 tuần). | Chờ thông báo lịch chia Hội đồng và danh sách thứ tự bảo vệ chính thức từ Trợ lý Đào tạo / Văn phòng Khoa. | Cả 2 thành viên | ⏳ Chờ thông báo chính thức của Khoa |

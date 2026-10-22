@@ -2,19 +2,17 @@ import { prisma } from '../config/database';
 import { AppError } from '../types';
 
 export const getNotifications = async (userId: bigint) => {
-  // 1. First trigger dynamic deadline scanner: check if there are tasks due in <= 24h or overdue
-  await syncDeadlineNotifications(userId);
-
-  // 2. Fetch notifications
-  const notifications = await prisma.notification.findMany({
-    where: { user_id: userId },
-    orderBy: { created_at: 'desc' },
-    take: 30,
-  });
-
-  const unreadCount = await prisma.notification.count({
-    where: { user_id: userId, is_read: false },
-  });
+  // Fetch notifications and unread count in parallel without mutating state or triggering N+1 scans
+  const [notifications, unreadCount] = await Promise.all([
+    prisma.notification.findMany({
+      where: { user_id: userId },
+      orderBy: { created_at: 'desc' },
+      take: 30,
+    }),
+    prisma.notification.count({
+      where: { user_id: userId, is_read: false },
+    }),
+  ]);
 
   return {
     notifications,
@@ -42,11 +40,13 @@ export const markAllAsRead = async (userId: bigint) => {
 };
 
 /**
- * Scan pending tasks to automatically generate urgent notifications
+ * Scan pending tasks to generate urgent notifications in batch without N+1 queries.
+ * Intended to be invoked via background worker or explicit sync trigger.
  */
 export const syncDeadlineNotifications = async (userId: bigint) => {
   const now = new Date();
   const next24h = new Date(now.getTime() + 24 * 60 * 60 * 1000);
+  const twelveHoursAgo = new Date(now.getTime() - 12 * 60 * 60 * 1000);
 
   // Get active tasks due soon or overdue
   const urgentTasks = await prisma.task.findMany({
@@ -62,6 +62,26 @@ export const syncDeadlineNotifications = async (userId: bigint) => {
     take: 10,
   });
 
+  if (urgentTasks.length === 0) return;
+
+  // Batch query existing notifications in the last 12 hours to avoid N+1 queries
+  const existingNotifications = await prisma.notification.findMany({
+    where: {
+      user_id: userId,
+      created_at: { gte: twelveHoursAgo },
+    },
+    select: { title: true },
+  });
+  const existingTitles = new Set(existingNotifications.map((n) => n.title));
+
+  const notificationsToCreate: Array<{
+    user_id: bigint;
+    title: string;
+    content: string;
+    type: string;
+    is_read: boolean;
+  }> = [];
+
   for (const t of urgentTasks) {
     const isOverdue = new Date(t.due_date) < now;
     const type = isOverdue ? 'overdue' : 'deadline_24h';
@@ -73,27 +93,22 @@ export const syncDeadlineNotifications = async (userId: bigint) => {
       ? `Nhiệm vụ "${t.title}"${subjectName} đã quá hạn hoàn thành.`
       : `Nhiệm vụ "${t.title}"${subjectName} sẽ đến hạn vào lúc ${new Date(t.due_date).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit' })}.`;
 
-    // Avoid duplicate unread notification for the same task in the last 12 hours
-    const twelveHoursAgo = new Date(now.getTime() - 12 * 60 * 60 * 1000);
-    const existing = await prisma.notification.findFirst({
-      where: {
+    if (!existingTitles.has(title)) {
+      notificationsToCreate.push({
         user_id: userId,
         title,
-        created_at: { gte: twelveHoursAgo },
-      },
-    });
-
-    if (!existing) {
-      await prisma.notification.create({
-        data: {
-          user_id: userId,
-          title,
-          content,
-          type,
-          is_read: false,
-        },
+        content,
+        type,
+        is_read: false,
       });
+      existingTitles.add(title);
     }
+  }
+
+  if (notificationsToCreate.length > 0) {
+    await prisma.notification.createMany({
+      data: notificationsToCreate,
+    });
   }
 };
 
