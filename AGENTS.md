@@ -1,92 +1,64 @@
-# PLMS-AI (MentorAI) - Project Architecture & Agent Guidelines
+# MentorAI (PLMS-AI) — Kiến trúc Microservices & Quy tắc Phát triển
 
-## 1. Project Overview
-**Personal Learning Management System Integrated with AI Assistant (PLMS-AI / MentorAI)** is a modern microservices-based application tailored for students and administrators to manage academic journeys, schedules, tasks, study sessions (Pomodoro), and interact with an AI tutor and automated study planner.
+## 1. Tổng quan Kiến trúc Hệ thống
+Hệ thống **MentorAI** được thiết kế theo kiến trúc Microservices gồm **1 API Gateway** và **4 Core Services** nằm trong thư mục `services/`, cùng ứng dụng Frontend tại `web-app/`:
 
-### Architecture Stack:
-- **Client (Frontend)**: React SPA (`apps/web`) - Vite + TailwindCSS + Zustand/Redux.
-- **API Gateway**: Node.js / Express (`services/api-gateway` - Port **8000**).
-- **Standalone Services (Backend Node.js & TypeScript - Chạy riêng biệt từng service)**:
-  - `services/auth-user-service` (Port **8001**): Identity, User Profile, Quota. Relational DB: **PostgreSQL** (`PLMS_AuthDB`) with Prisma ORM.
-  - `services/academic-task-service` (Port **8002**): Semesters, Courses, Grades, Timetable, Tasks, Pomodoro. Relational DB: **PostgreSQL** (`PLMS_AcademicDB`) with Prisma ORM.
-  - `services/ai-assistant-service` (Port **8003**): Socratic Tutor, Smart Time-Blocking, Task Breakdown, LLM Streaming. Document DB: **MongoDB** (`plms_ai_db`) with Mongoose.
-  - `services/notification-analytics-service` (Port **8004**): Event Consumers, Deadline Scanner Cron, Email/Push, Analytics. Document DB: **MongoDB** (`plms_notification_db`) with Mongoose.
-- **Message Broker**: RabbitMQ (`amqp://localhost:5672`) for asynchronous event-driven communications.
-
----
-
-## 2. Polyglot Persistence Strategy
-
-| Database | Service | Entity / Collection Scope | Rationale |
+| Service | Thư mục | Base Path (Public qua Gateway) | Trách nhiệm chính |
 | :--- | :--- | :--- | :--- |
-| **PostgreSQL** (Prisma ORM) | `auth-user-service` | `Users`, `UserProfiles`, `AIQuotas`, `RefreshTokens` | Strong consistency, ACID transactions, relational integrity. |
-| **PostgreSQL** (Prisma ORM) | `academic-task-service` | `Semesters`, `Courses`, `GradeComponents`, `Timetables`, `Tasks`, `Subtasks`, `StudySessions` | Complex entity relationships (1-N, N-N), accurate grade weighting and schedule integrity. |
-| **MongoDB** (Mongoose) | `ai-assistant-service` | `ai_chat_sessions`, `ai_chat_messages`, `subject_notes` | Flexible nested document schemas, high write throughput for LLM chat history. |
-| **MongoDB** (Mongoose) | `notification-analytics-service` | `notifications`, `system_logs`, `study_analytics_snapshots` | Semi-structured notification payloads, time-series logs, flexible aggregation. |
+| **`api-gateway`** | `services/api-gateway` | Entry Point (`:8000`) | Xác thực JWT Token tập trung, gắn header `X-User-Id`, reverse proxy, rate-limit, hỗ trợ SSE (`X-Accel-Buffering: no`), chặn truy cập `/internal/*` từ bên ngoài. |
+| **`auth-user-service`** | `services/auth-user-service` | `/api/v1/auth`<br>`/api/v1/users` | Đăng ký, đăng nhập, refresh token, đăng xuất, quên/đặt lại mật khẩu; quản lý hồ sơ sinh viên, avatar, GPA mục tiêu, đổi mật khẩu. |
+| **`academic-service`** | `services/academic-service` | `/api/v1/academic` | Quản lý khung chương trình đào tạo (Niên giám), tiến độ tín chỉ & môn tiên quyết, học kỳ, môn học & lịch học trên trường, tài liệu môn học, điểm thành phần & thống kê GPA/CPA. |
+| **`task-service`** | `services/task-service` | `/api/v1/tasks`<br>`/api/v1/pomodoro`<br>`/api/v1/calendar` | Quản lý Task hằng ngày (Kanban/filter), Deadline & nhắc nhở, bấm giờ Pomodoro, lịch biểu tổng hợp (gộp thời khóa biểu từ `academic-service`) & thống kê hiệu suất. |
+| **`ai-assistant-service`** | `services/ai-assistant-service` | `/api/v1/ai` | Hội thoại hỏi đáp AI (SSE Streaming), chia nhỏ mục tiêu (`task-breakdown`), tối ưu lịch tự học (`schedule-optimizer`), cố vấn học tập (`academic-advisor`), tóm tắt tài liệu (`summarize`) & tạo câu hỏi ôn tập (`quizzes`). |
 
-> **RULES FOR PERSISTENCE**:
-> 1. Never mix database boundaries across services. Each service owns its database exclusively. Cross-service data requests MUST go through HTTP/REST or RabbitMQ asynchronous events.
-> 2. PostgreSQL with Prisma: Configure `provider = "postgresql"` and `output = "../src/generated/client"` inside each service's Prisma generator. Use `@db.VarChar()` for constrained string lengths and proper index/foreign key definitions.
+> **Quy tắc quan trọng**:
+> - Không sử dụng tên hoặc cấu trúc của các service cũ (`academic-task-service`, `notification-analytics-service`).
+> - Trước khi chỉnh sửa hoặc cài đặt bất kỳ service nào, phải đối chiếu với đặc tả chi tiết trong `services/<service-name>/README.md`.
 
 ---
 
-## 3. Communication & Event Bus Conventions (RabbitMQ)
+## 2. Cơ chế Xác thực & Định danh (`X-User-Id`)
+1. Toàn bộ request từ Client (Frontend) đi qua `api-gateway`.
+2. **Public Endpoints** (không yêu cầu JWT tại Gateway):
+   - `POST /api/v1/auth/register`
+   - `POST /api/v1/auth/login`
+   - `POST /api/v1/auth/refresh`
+   - `POST /api/v1/auth/forgot-password`
+   - `POST /api/v1/auth/reset-password`
+3. **Protected Endpoints**:
+   - `api-gateway` xác thực JWT Token từ header `Authorization: Bearer <token>`.
+   - Sau khi xác thực thành công, `api-gateway` đính kèm định danh người dùng vào header `X-User-Id` trước khi proxy xuống các service bên dưới.
+   - Các downstream services (`auth-user-service`, `academic-service`, `task-service`, `ai-assistant-service`) đọc `req.headers['x-user-id']` để xác định sinh viên đang thao tác.
 
-- **Exchange**: `plms.events` (Topic Exchange).
-- **Routing Key Pattern**: `<service>.<entity>.<action>` (e.g. `academic.task.created`, `academic.pomodoro.completed`, `ai.schedule.applied`).
-- **Standard Event Envelope**:
+---
+
+## 3. Quy tắc Giao tiếp Nội bộ (Internal APIs)
+Các API bắt đầu bằng tiền tố `/internal/*` chỉ dùng cho giao tiếp nội bộ giữa các microservices trong mạng Docker/Kubernetes, **tuyệt đối không** public qua `api-gateway`:
+
+| Service cung cấp | Endpoint nội bộ | Service gọi | Mục đích |
+| :--- | :--- | :--- | :--- |
+| `academic-service` | `GET /internal/academic/users/{userId}/schedule` | `task-service`, `ai-assistant-service` | Lấy lịch học cố định trên trường để gộp vào `Calendar` hoặc để AI tìm khung giờ trống. |
+| `academic-service` | `GET /internal/academic/users/{userId}/performance-summary` | `ai-assistant-service` | Lấy GPA các kỳ, môn đang học và điểm thành phần để AI phân tích đưa lời khuyên. |
+| `academic-service` | `GET /internal/academic/materials/{materialId}/content` | `ai-assistant-service` | Lấy đường dẫn file hoặc nội dung văn bản tài liệu môn học để AI tóm tắt và tạo quiz. |
+| `task-service` | `GET /internal/tasks/users/{userId}/workload` | `ai-assistant-service` | Lấy danh sách task tồn đọng, deadline sắp tới và giờ học Pomodoro để AI tối ưu lịch học. |
+| `task-service` | `POST /internal/tasks/bulk-create` | `ai-assistant-service` | Tạo hàng loạt task mới khi sinh viên áp dụng kết quả từ `AI Task Breakdown` hoặc `Gợi ý lịch tự học`. |
+
+---
+
+## 4. Quy chuẩn Kỹ thuật & Cấu trúc Code
+- **Ngôn ngữ & Runtime**: Node.js + Express + TypeScript (Strict/Clean Layered Architecture: `config/`, `controllers/`, `services/`, `routes/`, `middlewares/`, `types/`, `utils/`).
+- **Chuẩn Response JSON**:
   ```typescript
-  export interface DomainEvent<T = any> {
-    eventId: string;
-    eventType: string;       // e.g., "TASK_CREATED"
-    timestamp: string;       // ISO 8601
-    source: string;          // e.g., "academic-task-service"
-    version: string;         // e.g., "1.0"
-    payload: T;
+  export interface ApiResponse<T = any> {
+    success: boolean;
+    message?: string;
+    data?: T;
+    error?: {
+      code: string;
+      message: string;
+      details?: any;
+    };
   }
   ```
-
----
-
-## 4. API & Gateway Conventions
-
-1. **Base URL Structure**:
-   - `http://localhost:8000/api/v1/auth/*` -> `http://localhost:8001/api/v1/auth/*`
-   - `http://localhost:8002/api/v1/academic/*` (hoặc qua Gateway `/api/v1/academic/*`)
-   - `http://localhost:8002/api/v1/tasks/*` (hoặc qua Gateway `/api/v1/tasks/*`)
-   - `http://localhost:8003/api/v1/ai/*` (hoặc qua Gateway `/api/v1/ai/*`)
-   - `http://localhost:8004/api/v1/notifications/*` (hoặc qua Gateway `/api/v1/notifications/*`)
-   - `http://localhost:8004/api/v1/analytics/*` (hoặc qua Gateway `/api/v1/analytics/*`)
-2. **Standard API Response**:
-   ```typescript
-   export interface ApiResponse<T = any> {
-     success: boolean;
-     message?: string;
-     data?: T;
-     error?: {
-       code: string;
-       message: string;
-       details?: any;
-     };
-   }
-   ```
-3. **AI Streaming**:
-   - AI Chat and Planner generation endpoints use Server-Sent Events (SSE) `text/event-stream`.
-   - The API Gateway must disable response buffering for SSE endpoints (`X-Accel-Buffering: no`).
-
----
-
-## 5. Development & Standalone Coding Rules
-
-- **Language**: TypeScript 5+ across all services and frontend.
-- **Standalone Services**: Mỗi service chứa đầy đủ cấu hình `tsconfig.json`, `package.json`, error handling và models độc lập, không phụ thuộc thư viện monorepo trung gian.
-- **Khởi chạy độc lập (Không dùng Docker)**: Mỗi service có thể `npm run dev` trực tiếp từ thư mục riêng (`services/<service-name>`).
-- **Clean Architecture**: In each service, maintain clear separation:
-  - `controllers/`: HTTP request validation & routing response.
-  - `services/`: Core business logic & database transactions.
-  - `models/` or `prisma/`: Data access layer.
-  - `routes/`: Express router definitions.
-  - `middlewares/`: Error handler, JWT authentication, validation.
-  - `events/` / `subscribers/`: RabbitMQ event publishing and consumption.
-  - `utils/`: Reusable helpers, logger, connection clients.
+- **AI Streaming**: Các endpoint phản hồi luồng của `ai-assistant-service` sử dụng Server-Sent Events (`text/event-stream`), và `api-gateway` phải thiết lập header `X-Accel-Buffering: no`.
 
