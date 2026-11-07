@@ -1,0 +1,315 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum CurriculumGroupType {
+  COMPULSORY // Học phần bắt buộc
+  ELECTIVE   // Học phần tự chọn
+}
+
+enum PrerequisiteType {
+  PREVIOUS     // (a) Học phần học trước (đã từng học ở kỳ trước, kể cả chưa đạt)
+  PREREQUISITE // (b) Học phần tiên quyết (bắt buộc đã Đạt ở kỳ trước)
+  COREQUISITE  // (c) Học phần song hành (đã học trước hoặc đăng ký học cùng kỳ)
+}
+
+enum SemesterStatus {
+  PLANNED   // Dự kiến / Đang lập kế hoạch
+  ONGOING   // Học kỳ hiện tại đang học
+  COMPLETED // Học kỳ đã kết thúc
+}
+
+enum CourseStatus {
+  PLANNED     // Dự kiến đăng ký trong kỳ
+  IN_PROGRESS // Đang theo học
+  PASSED      // Đã qua môn (Đạt)
+  FAILED      // Không đạt / Nợ môn
+  WITHDRAWN   // Đã rút học phần
+}
+
+enum ScheduleSessionType {
+  THEORY   // Lý thuyết (LT)
+  PRACTICE // Thực hành (TH)
+  OTHER    // Phụ đạo / Seminar / Khác
+}
+
+enum MaterialType {
+  FILE // Tệp tin tải lên (PDF, DOCX, TXT, PPTX...)
+  LINK // Đường dẫn tham khảo bên ngoài
+  NOTE // Ghi chú văn bản trực tiếp
+}
+
+enum ExtractionStatus {
+  NONE        // Không áp dụng hoặc chưa trích xuất
+  SUCCESS     // Đã trích xuất văn bản thành công cho AI
+  FAILED      // Lỗi khi trích xuất văn bản
+  UNSUPPORTED // Định dạng tệp không hỗ trợ trích xuất tự động
+}
+
+// ==========================================
+// 1. KHO TEMPLATE NIÊN GIÁM MẪU
+// ==========================================
+
+model CurriculumTemplate {
+  id            BigInt   @id @default(autoincrement())
+  code          String   @unique @db.VarChar(50)
+  name          String   @db.VarChar(255)
+  university    String   @db.VarChar(255)
+  major         String   @db.VarChar(255)
+  cohort        String?  @db.VarChar(50)
+  total_credits Int      @default(0)
+  grading_scale Json     // Thang quy đổi 10 -> 4 & điểm chữ mặc định của trường
+  period_config Json?    // Bảng quy đổi Tiết học -> Giờ mặc định của trường
+  template_data Json     // Cấu trúc cây chuẩn: semesters -> groups -> courses & prerequisites
+  is_active     Boolean  @default(true)
+  created_at    DateTime @default(now())
+  updated_at    DateTime @updatedAt
+
+  @@map("curriculum_templates")
+}
+
+// ==========================================
+// 2. NIÊN GIÁM CÁ NHÂN CỦA SINH VIÊN
+// ==========================================
+
+model Curriculum {
+  id                     BigInt   @id @default(autoincrement())
+  user_id                BigInt   @unique
+  name                   String   @db.VarChar(255)
+  university             String?  @db.VarChar(255)
+  major                  String?  @db.VarChar(255)
+  cohort                 String?  @db.VarChar(50)
+  total_required_credits Int      @default(0)
+  grading_scale          Json     // Mảng quy tắc { minScore10, maxScore10, letterGrade, gpa4, isPass }
+  period_config          Json?    // Cấu hình khung giờ theo tiết học (Tiết 1..15)
+  source_template_code   String?  @db.VarChar(50)
+  created_at             DateTime @default(now())
+  updated_at             DateTime @updatedAt
+
+  semesters CurriculumSemester[]
+  courses   CurriculumCourse[]
+
+  @@index([user_id])
+  @@map("curriculums")
+}
+
+model CurriculumSemester {
+  id             BigInt   @id @default(autoincrement())
+  curriculum_id  BigInt
+  semester_order Int      // Học kỳ dự kiến: 1, 2, 3...
+  name           String   @db.VarChar(100)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  curriculum Curriculum        @relation(fields: [curriculum_id], references: [id], onDelete: Cascade)
+  groups     CurriculumGroup[]
+
+  @@unique([curriculum_id, semester_order])
+  @@map("curriculum_semesters")
+}
+
+model CurriculumGroup {
+  id                     BigInt              @id @default(autoincrement())
+  curriculum_semester_id BigInt
+  name                   String              @db.VarChar(150) // VD: "Học phần bắt buộc", "Học phần tự chọn"
+  group_type             CurriculumGroupType @default(COMPULSORY)
+  required_credits       Int                 @default(0) // Định mức TC yêu cầu cho nhóm (VD: Tự chọn cần 3 TC)
+  sort_order             Int                 @default(1)
+  created_at             DateTime            @default(now())
+  updated_at             DateTime            @updatedAt
+
+  semester CurriculumSemester @relation(fields: [curriculum_semester_id], references: [id], onDelete: Cascade)
+  courses  CurriculumCourse[]
+
+  @@index([curriculum_semester_id, sort_order])
+  @@map("curriculum_groups")
+}
+
+model CurriculumCourse {
+  id               BigInt   @id @default(autoincrement())
+  curriculum_id    BigInt
+  group_id         BigInt
+  subject_code     String   @db.VarChar(50)  // Mã môn học (VD: "002009", "003848")
+  course_code      String?  @db.VarChar(50)  // Mã học phần (VD: "4203002009")
+  name             String   @db.VarChar(255) // Tên môn học
+  credits          Int      @default(0)      // Số TC/ĐVHT
+  theory_periods   Int      @default(0)      // Số tiết LT
+  practice_periods Int      @default(0)      // Số tiết TH
+  is_conditional   Boolean  @default(false)  // Học phần điều kiện (*): loại khỏi TC tích lũy & GPA/CPA
+  syllabus_url     String?  @db.VarChar(1000)
+  syllabus_summary String?  @db.Text
+  sort_order       Int      @default(1)
+  created_at       DateTime @default(now())
+  updated_at       DateTime @updatedAt
+
+  curriculum       Curriculum               @relation(fields: [curriculum_id], references: [id], onDelete: Cascade)
+  group            CurriculumGroup          @relation(fields: [group_id], references: [id], onDelete: Cascade)
+  prerequisites    CurriculumPrerequisite[] @relation("CoursePrerequisites")
+  prerequisite_for CurriculumPrerequisite[] @relation("RequiredByCourses")
+  enrolled_courses Course[]
+
+  @@unique([curriculum_id, subject_code])
+  @@index([group_id, sort_order])
+  @@map("curriculum_courses")
+}
+
+model CurriculumPrerequisite {
+  id                 BigInt           @id @default(autoincrement())
+  course_id          BigInt           // Môn học đang có yêu cầu ràng buộc
+  required_course_id BigInt           // Môn học điều kiện (a/b/c)
+  type               PrerequisiteType @default(PREVIOUS)
+  created_at         DateTime         @default(now())
+
+  course          CurriculumCourse @relation("CoursePrerequisites", fields: [course_id], references: [id], onDelete: Cascade)
+  required_course CurriculumCourse @relation("RequiredByCourses", fields: [required_course_id], references: [id], onDelete: Cascade)
+
+  @@unique([course_id, required_course_id])
+  @@index([required_course_id])
+  @@map("curriculum_prerequisites")
+}
+
+// ==========================================
+// 3. HỌC KỲ THỰC TẾ & LỚP MÔN HỌC ĐĂNG KÝ
+// ==========================================
+
+model Semester {
+  id            BigInt         @id @default(autoincrement())
+  user_id       BigInt
+  name          String         @db.VarChar(150) // VD: "Học kỳ 1 (2025 - 2026)"
+  academic_year String?        @db.VarChar(30)  // VD: "2025-2026"
+  term_order    Int            // Thứ tự thời gian (1, 2, 3...) để xét kỳ trước/sau & vẽ biểu đồ xu hướng GPA
+  start_date    DateTime?      @db.Date
+  end_date      DateTime?      @db.Date
+  status        SemesterStatus @default(PLANNED)
+  target_gpa_4  Decimal?       @db.Decimal(3, 2)
+  notes         String?        @db.Text
+  created_at    DateTime       @default(now())
+  updated_at    DateTime       @updatedAt
+
+  courses Course[]
+
+  @@index([user_id, term_order])
+  @@index([user_id, status])
+  @@map("semesters")
+}
+
+model Course {
+  id                    BigInt       @id @default(autoincrement())
+  user_id               BigInt
+  semester_id           BigInt
+  curriculum_course_id  BigInt?      // Liên kết môn trong Niên giám (1 môn Niên giám có thể học lại nhiều kỳ)
+  subject_code          String?      @db.VarChar(50)
+  class_code            String?      @db.VarChar(80)  // Mã lớp học phần (VD: "DHKTPM18A - 420300094101")
+  name                  String       @db.VarChar(255)
+  credits               Int          @default(0)
+  theory_periods        Int          @default(0)
+  practice_periods      Int          @default(0)
+  is_conditional        Boolean      @default(false)
+  instructor_name       String?      @db.VarChar(150)
+  instructor_email      String?      @db.VarChar(255)
+  room_default          String?      @db.VarChar(100)
+  syllabus_url          String?      @db.VarChar(1000)
+  notes                 String?      @db.Text
+  color_code            String?      @default("#3B82F6") @db.VarChar(20)
+  status                CourseStatus @default(PLANNED)
+  is_manual_final_score Boolean      @default(false)  // Nhập thẳng điểm tổng kết cho các môn học kỳ lịch sử
+  final_score_10        Decimal?     @db.Decimal(4, 2)
+  final_score_4         Decimal?     @db.Decimal(3, 2)
+  letter_grade          String?      @db.VarChar(5)
+  is_pass               Boolean?
+  target_letter_grade   String?      @db.VarChar(5)
+  created_at            DateTime     @default(now())
+  updated_at            DateTime     @updatedAt
+
+  semester          Semester          @relation(fields: [semester_id], references: [id], onDelete: Cascade)
+  curriculum_course CurriculumCourse? @relation(fields: [curriculum_course_id], references: [id], onDelete: SetNull)
+  schedules         CourseSchedule[]
+  materials         CourseMaterial[]
+  grade_components  GradeComponent[]
+
+  @@index([user_id, semester_id])
+  @@index([user_id, curriculum_course_id])
+  @@index([user_id, status])
+  @@map("courses")
+}
+
+// ==========================================
+// 4. THỜI KHÓA BIỂU, TÀI LIỆU & ĐIỂM THÀNH PHẦN
+// ==========================================
+
+model CourseSchedule {
+  id             BigInt              @id @default(autoincrement())
+  course_id      BigInt
+  session_type   ScheduleSessionType @default(THEORY)
+  day_of_week    Int                 // Chuẩn ISO: 1 = Thứ 2 ... 7 = Chủ nhật
+  start_time     String              @db.VarChar(5) // Định dạng "HH:mm" (VD: "06:30")
+  end_time       String              @db.VarChar(5) // Định dạng "HH:mm" (VD: "09:00")
+  start_period   Int?                // Tiết bắt đầu (1..15)
+  end_period     Int?                // Tiết kết thúc (1..15)
+  room           String?             @db.VarChar(100)
+  instructor     String?             @db.VarChar(150)
+  start_date     DateTime?           @db.Date
+  end_date       DateTime?           @db.Date
+  week_interval  Int                 @default(1) // 1 = Hàng tuần, 2 = Cách tuần
+  excluded_dates Json?               // Mảng chuỗi ngày nghỉ "YYYY-MM-DD"
+  created_at     DateTime            @default(now())
+  updated_at     DateTime            @updatedAt
+
+  course Course @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@index([course_id, day_of_week])
+  @@map("course_schedules")
+}
+
+model CourseMaterial {
+  id                BigInt           @id @default(autoincrement())
+  course_id         BigInt
+  user_id           BigInt
+  title             String           @db.VarChar(255)
+  material_type     MaterialType     @default(FILE)
+  category          String?          @db.VarChar(50) // SLIDE, SYLLABUS, EXERCISE, NOTE, REFERENCE
+  storage_provider  String           @default("LOCAL") @db.VarChar(30)
+  file_path         String?          @db.VarChar(1000) // Đường dẫn trong StorageProvider hoặc External URL
+  original_filename String?          @db.VarChar(255)
+  mime_type         String?          @db.VarChar(100)
+  file_size         Int?
+  extracted_text    String?          @db.Text // Nội dung văn bản bóc tách sẵn cho ai-assistant-service
+  extraction_status ExtractionStatus @default(NONE)
+  created_at        DateTime         @default(now())
+  updated_at        DateTime         @updatedAt
+
+  course Course @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@index([course_id])
+  @@index([user_id])
+  @@map("course_materials")
+}
+
+model GradeComponent {
+  id             BigInt   @id @default(autoincrement())
+  course_id      BigInt
+  name           String   @db.VarChar(100) // VD: "Thường kỳ", "Thực hành", "Giữa kỳ", "Cuối kỳ"
+  weight_percent Decimal  @db.Decimal(5, 2) // Tổng trọng số các cột = 100.00
+  score          Decimal? @db.Decimal(4, 2) // Điểm thang 10 (nullable nếu chưa có điểm)
+  is_final_exam  Boolean  @default(false)
+  sort_order     Int      @default(1)
+  notes          String?  @db.VarChar(255)
+  created_at     DateTime @default(now())
+  updated_at     DateTime @updatedAt
+
+  course Course @relation(fields: [course_id], references: [id], onDelete: Cascade)
+
+  @@index([course_id, sort_order])
+  @@map("grade_components")
+}
+
