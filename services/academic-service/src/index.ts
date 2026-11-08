@@ -5,6 +5,7 @@ import morgan from 'morgan';
 import { env } from './config/env';
 import { errorMiddleware } from './middlewares/error.middleware';
 import academicRoutes from './routes/academic.routes';
+import internalRoutes from './routes/internal.routes';
 import { logger } from './utils/logger';
 
 // Hỗ trợ tuần tự hóa BigInt sang JSON an toàn
@@ -32,6 +33,9 @@ app.get('/health', (_req: Request, res: Response) => {
 
 // Public Academic APIs (qua api-gateway: /api/v1/academic/*)
 app.use('/api/v1/academic', academicRoutes);
+
+// Internal Microservice APIs (chỉ giao tiếp nội bộ giữa các services)
+app.use('/internal/academic', internalRoutes);
 
 // Xử lý lỗi tập trung
 app.use(errorMiddleware);

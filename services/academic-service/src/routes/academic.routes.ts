@@ -4,6 +4,10 @@ import {
   updateCourseSchema,
 } from '../controllers/course.controller';
 import {
+  gradeController,
+  updateCourseGradesSchema,
+} from '../controllers/grade.controller';
+import {
   curriculumController,
   updateCurriculumCourseSchema,
 } from '../controllers/curriculum.controller';
@@ -84,5 +88,17 @@ router.post(
 );
 router.get('/materials/:materialId/download', courseController.downloadOrViewMaterial);
 router.delete('/materials/:materialId', courseController.deleteMaterial);
+
+// ==========================================
+// 2.4. Nhóm API Điểm số & Thống kê học tập
+// ==========================================
+router.get('/courses/:courseId/grades', gradeController.getCourseGrades);
+router.put(
+  '/courses/:courseId/grades',
+  validate(updateCourseGradesSchema),
+  gradeController.updateCourseGrades
+);
+router.get('/semesters/:semesterId/gpa', gradeController.getSemesterGpa);
+router.get('/analytics/gpa-trends', gradeController.getGpaTrends);
 
 export default router;

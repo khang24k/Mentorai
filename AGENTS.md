@@ -28,7 +28,8 @@ Hệ thống **MentorAI** được thiết kế theo kiến trúc Microservices 
 3. **Protected Endpoints**:
    - `api-gateway` xác thực JWT Token từ header `Authorization: Bearer <token>`.
    - Sau khi xác thực thành công, `api-gateway` đính kèm định danh người dùng vào header `X-User-Id` trước khi proxy xuống các service bên dưới.
-   - Các downstream services (`auth-user-service`, `academic-service`, `task-service`, `ai-assistant-service`) đọc `req.headers['x-user-id']` để xác định sinh viên đang thao tác.
+   - Các downstream services (`auth-user-service`, `academic-service`, `task-service`, `ai-assistant-service`) đọc `req.headers['x-user-id']` (`BigInt`) để xác định sinh viên đang thao tác.
+   - **Lưu ý chuyển tiếp khi dev**: Trong khi `api-gateway` chưa hoàn thiện middleware gắn `X-User-Id` (sẽ thực hiện ở task riêng, **không tự ý chỉnh sửa `api-gateway`** khi đang xây dựng các service con trừ khi được yêu cầu rõ), `auth.middleware.ts` ở các downstream services ưu tiên đọc `X-User-Id` và hỗ trợ fallback giải mã `Authorization: Bearer <token>`.
 
 ---
 
@@ -61,4 +62,8 @@ Các API bắt đầu bằng tiền tố `/internal/*` chỉ dùng cho giao ti�
   }
   ```
 - **AI Streaming**: Các endpoint phản hồi luồng của `ai-assistant-service` sử dụng Server-Sent Events (`text/event-stream`), và `api-gateway` phải thiết lập header `X-Accel-Buffering: no`.
+- **Prisma Custom Output & Build (`dist/`)**: Khi `schema.prisma` cấu hình `output = "../src/generated/client"`, script `"build"` trong `package.json` bắt buộc phải sao chép `src/generated` sang `dist/generated` sau lệnh `tsc` để bản build production (`node dist/index.js`) không lỗi thiếu module. Không được `delete globalThis.DEBUG` vì Prisma runtime phụ thuộc biến chuỗi này.
+- **Xử lý Tệp & Văn bản PostgreSQL**:
+  - Khi trích xuất văn bản PDF bằng `pdf-parse` trên Node.js 22+, phải chuyển `Buffer` sang `Uint8Array.from(buffer)` trước khi truyền vào `pdfParse()` để tránh lỗi `bad XRef entry` do khác biệt TypedArray/Buffer pool.
+  - Luôn loại bỏ ký tự null (`\u0000`) khỏi văn bản trích xuất trước khi lưu vào cột `TEXT` của PostgreSQL.
 
