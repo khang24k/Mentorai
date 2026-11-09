@@ -74,4 +74,25 @@ export class AuthController {
       next(error);
     }
   }
+
+  static async forgotPasswordHandler(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await AuthService.requestPasswordReset(req.body.email);
+      res.status(200).json({ success: true, data });
+    } catch (error) { next(error); }
+  }
+
+  static async verifyResetOtpHandler(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await AuthService.verifyPasswordResetOtp(req.body.email, req.body.code);
+      res.status(200).json({ success: true, data });
+    } catch (error) { next(error); }
+  }
+
+  static async resetPasswordHandler(req: Request, res: Response, next: NextFunction) {
+    try {
+      const data = await AuthService.resetPassword(req.body.resetToken, req.body.newPassword);
+      res.status(200).json({ success: true, data });
+    } catch (error) { next(error); }
+  }
 }

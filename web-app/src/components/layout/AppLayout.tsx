@@ -270,9 +270,13 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         <div className="p-3 border-t border-[#E2EDF7] bg-[#F4F8FC]/60">
           <div className="flex items-center justify-between p-2 rounded-lg bg-white border border-[#E2EDF7] shadow-2xs">
             <div className="flex items-center gap-2.5 min-w-0">
-              <div className="w-8 h-8 rounded-full bg-[#E2EFFB] text-[#162E4A] flex items-center justify-center font-bold text-xs shrink-0 border border-[#D5E6F6]">
-                {initials}
-              </div>
+              {user?.avatarUrl ? (
+                <img src={user.avatarUrl} alt="Ảnh đại diện" className="w-8 h-8 rounded-full object-cover shrink-0 border border-[#D5E6F6]" />
+              ) : (
+                <div className="w-8 h-8 rounded-full bg-[#E2EFFB] text-[#162E4A] flex items-center justify-center font-bold text-xs shrink-0 border border-[#D5E6F6]">
+                  {initials}
+                </div>
+              )}
               <div className="min-w-0">
                 <p className="text-xs font-semibold text-slate-800 truncate leading-snug">
                   {displayName}
@@ -285,8 +289,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
             <div className="flex items-center gap-1 shrink-0">
               <Link
-                to="/design-system"
-                title="Design System"
+                to="/profile"
+                title="Hồ sơ tài khoản"
                 className="p-1.5 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100 transition-colors"
               >
                 <Settings className="w-3.5 h-3.5" />

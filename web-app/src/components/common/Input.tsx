@@ -3,10 +3,11 @@ import { InputHTMLAttributes, useState, forwardRef } from 'react';
 interface InputProps extends InputHTMLAttributes<HTMLInputElement> {
   label?: string;
   error?: string;
+  inputClassName?: string;
 }
 
 export const Input = forwardRef<HTMLInputElement, InputProps>(
-  ({ label, error, type = 'text', className = '', ...props }, ref) => {
+      ({ label, error, type = 'text', className = '', inputClassName = '', ...props }, ref) => {
     const [showPassword, setShowPassword] = useState(false);
     const isPassword = type === 'password';
 
@@ -23,7 +24,7 @@ export const Input = forwardRef<HTMLInputElement, InputProps>(
             type={isPassword && showPassword ? 'text' : type}
             className={`appearance-none block w-full px-3 py-2 border ${
               error ? 'border-red-300' : 'border-slate-200'
-            } rounded-lg shadow-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:border-blue-500 sm:text-sm transition-colors bg-white text-slate-900`}
+            } rounded-xl shadow-sm placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 sm:text-sm transition-colors bg-white text-slate-900 ${inputClassName}`}
             {...props}
           />
           {isPassword && (

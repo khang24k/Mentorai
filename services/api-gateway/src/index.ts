@@ -35,6 +35,9 @@ app.get('/health', (req, res) => {
 // Apply rate limiting
 app.use('/api/v1/auth/login', authLimiter);
 app.use('/api/v1/auth/register', authLimiter);
+app.use('/api/v1/auth/forgot-password', authLimiter);
+app.use('/api/v1/auth/verify-reset-otp', authLimiter);
+app.use('/api/v1/auth/reset-password', authLimiter);
 app.use(generalLimiter);
 
 // Setup proxy routes

@@ -96,21 +96,21 @@ export const LoginPage: React.FC = () => {
           </div>
 
           <div className="text-sm">
-            <a href="#" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
+            <Link to="/forgot-password" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
               Quên mật khẩu?
-            </a>
+            </Link>
           </div>
         </div>
 
         <div className="p-3 bg-sky-50 border border-sky-200/80 rounded-xl text-xs text-sky-900 flex items-center justify-between">
           <div>
             <div className="font-semibold text-slate-800">Tài khoản dùng thử:</div>
-            <div className="font-mono text-[11px] text-sky-700 mt-0.5">testuser@example.com • password123</div>
+            <div className="font-mono text-[11px] text-sky-700 mt-0.5">student@mentorai.edu.vn • Password123!</div>
           </div>
           <button
             type="button"
             onClick={() => {
-              setFormData({ email: 'testuser@example.com', password: 'password123' });
+              setFormData({ email: 'student@mentorai.edu.vn', password: 'Password123!' });
               setErrors({ email: '', password: '' });
             }}
             className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-medium transition-colors shadow-2xs cursor-pointer"

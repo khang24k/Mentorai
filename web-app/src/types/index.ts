@@ -1,10 +1,21 @@
 export interface User {
-  id: number;
+  id: string | number;
   username: string;
   email: string;
   fullName: string;
-  avatarUrl?: string;
+  avatarUrl?: string | null;
+  university?: string | null;
+  major?: string | null;
+  targetGpa?: number | null;
   createdAt: string;
+  updatedAt?: string;
+}
+
+export interface UpdateProfileInput {
+  fullName?: string;
+  university?: string;
+  major?: string;
+  targetGpa?: number;
 }
 
 export interface AuthResponse {

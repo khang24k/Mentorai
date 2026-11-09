@@ -16,6 +16,11 @@ model User {
   password_hash String    @db.VarChar(255)
   full_name     String    @db.VarChar(255)
   avatar_url    String?   @db.VarChar(1000)
+  university    String?   @db.VarChar(255)
+  major         String?   @db.VarChar(255)
+  target_gpa    Decimal?  @default(0.00) @db.Decimal(3, 2)
+  reset_token   String?   @db.VarChar(255)
+  reset_expires DateTime?
   created_at    DateTime  @default(now())
   updated_at    DateTime  @updatedAt
   deleted_at    DateTime?

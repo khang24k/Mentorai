@@ -13,6 +13,10 @@ export const proxyConfigs: ProxyConfig[] = [
     target: env.AUTH_SERVICE_URL,
   },
   {
+    context: '/api/v1/users',
+    target: env.AUTH_SERVICE_URL,
+  },
+  {
     context: '/api/v1/academic',
     target: env.ACADEMIC_SERVICE_URL,
   },

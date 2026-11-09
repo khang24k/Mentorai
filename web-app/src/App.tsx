@@ -3,6 +3,10 @@ import { Routes, Route, Navigate } from 'react-router-dom';
 import { Toaster } from 'react-hot-toast';
 import { LoginPage } from './pages/LoginPage';
 import { RegisterPage } from './pages/RegisterPage';
+import { ForgotPasswordPage } from './pages/ForgotPasswordPage';
+import { VerifyResetOtpPage } from './pages/VerifyResetOtpPage';
+import { ResetPasswordPage } from './pages/ResetPasswordPage';
+import { ProfilePage } from './pages/ProfilePage';
 import { DashboardPage } from './pages/DashboardPage';
 import { DesignSystemShowcasePage } from './pages/DesignSystemShowcasePage';
 import { SubjectsPage } from './pages/SubjectsPage';
@@ -60,6 +64,9 @@ const App: React.FC = () => {
           path="/register" 
           element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <RegisterPage />} 
         />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+        <Route path="/verify-reset-otp" element={<VerifyResetOtpPage />} />
+        <Route path="/reset-password" element={<ResetPasswordPage />} />
 
         {/* Design System Showcase Route */}
         <Route path="/design-system" element={<DesignSystemShowcasePage />} />
@@ -72,6 +79,7 @@ const App: React.FC = () => {
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/ai-chat" element={<AiChatPage />} />
+          <Route path="/profile" element={<ProfilePage />} />
           {/* Add more protected routes here */}
         </Route>
         

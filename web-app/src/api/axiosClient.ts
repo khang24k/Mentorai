@@ -28,7 +28,9 @@ axiosClient.interceptors.response.use(
     const originalRequest = error.config;
     const isAuthEndpoint =
       originalRequest?.url?.includes('/auth/login') ||
-      originalRequest?.url?.includes('/auth/register');
+      originalRequest?.url?.includes('/auth/register') ||
+      originalRequest?.url?.includes('/auth/forgot-password') ||
+      originalRequest?.url?.includes('/auth/reset-password');
 
     if (isAuthEndpoint) {
       return Promise.reject(error);

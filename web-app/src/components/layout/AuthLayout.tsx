@@ -8,28 +8,33 @@ interface AuthLayoutProps {
 
 export const AuthLayout: React.FC<AuthLayoutProps> = ({ children }) => {
   return (
-    <div className="min-h-screen bg-slate-50 flex flex-col justify-center py-12 sm:px-6 lg:px-8 antialiased">
-      <div className="sm:mx-auto sm:w-full sm:max-w-md text-center">
-        <div className="flex justify-center mb-3">
-          <LogoIcon className="w-14 h-14 shadow-sm" />
-        </div>
-        <h2 className="text-2xl font-extrabold text-slate-900 tracking-tight">
-          {SYSTEM_META.appName}
-        </h2>
-        <p className="mt-1.5 text-xs sm:text-sm text-slate-500 font-medium">
-          {SYSTEM_META.tagline}
-        </p>
-      </div>
+    <main className="relative flex min-h-screen flex-col justify-center overflow-hidden bg-[radial-gradient(ellipse_at_top,_var(--tw-gradient-stops))] from-sky-100/80 via-slate-50 to-indigo-50/70 px-4 py-10 antialiased sm:px-6">
+      <div aria-hidden="true" className="pointer-events-none absolute -left-32 top-1/4 h-72 w-72 rounded-full bg-sky-200/30 blur-3xl" />
+      <div aria-hidden="true" className="pointer-events-none absolute -right-24 bottom-1/4 h-80 w-80 rounded-full bg-indigo-200/25 blur-3xl" />
 
-      <div className="mt-6 sm:mx-auto sm:w-full sm:max-w-md">
-        <div className="bg-white py-8 px-6 sm:px-10 border border-slate-200/90 shadow-sm rounded-2xl">
+      <div className="relative mx-auto w-full max-w-[440px]">
+        <header className="mb-7 text-center">
+          <div className="mb-3 flex justify-center">
+            <div className="rounded-2xl bg-white p-2 shadow-sm ring-1 ring-slate-200/80">
+              <LogoIcon className="h-11 w-11" />
+            </div>
+          </div>
+          <h2 className="text-[26px] font-bold leading-tight tracking-tight text-slate-900">
+            {SYSTEM_META.appName}
+          </h2>
+          <p className="mt-1.5 text-sm font-medium leading-5 text-slate-500">
+            {SYSTEM_META.tagline}
+          </p>
+        </header>
+
+        <section className="rounded-3xl border border-slate-200/80 bg-white/95 px-6 py-7 shadow-[0_24px_60px_-32px_rgba(15,23,42,0.28)] backdrop-blur sm:px-9 sm:py-8">
           {children}
-        </div>
+        </section>
 
-        <p className="mt-6 text-center text-xs text-slate-400">
-          PLMS-AI • Nền tảng học tập thông minh & thư thái dành cho sinh viên
+        <p className="mt-5 text-center text-xs leading-5 text-slate-400">
+          PLMS-AI <span className="mx-1 text-slate-300">·</span> Nền tảng học tập thông minh dành cho sinh viên
         </p>
       </div>
-    </div>
+    </main>
   );
 };

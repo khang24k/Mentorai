@@ -29,3 +29,41 @@ export interface LoginInput {
   email: string;
   password?: string;
 }
+
+export interface ForgotPasswordInput {
+  email: string;
+}
+
+export interface ResetPasswordInput {
+  token: string;
+  newPassword: string;
+}
+
+export interface UpdateProfileInput {
+  fullName?: string;
+  university?: string;
+  major?: string;
+  targetGpa?: number;
+}
+
+export interface UpdateAvatarInput {
+  avatarUrl: string;
+}
+
+export interface ChangePasswordInput {
+  oldPassword: string;
+  newPassword: string;
+}
+
+export interface UserProfileResponse {
+  id: string;
+  username: string;
+  email: string;
+  fullName: string;
+  avatarUrl?: string | null;
+  university?: string | null;
+  major?: string | null;
+  targetGpa?: number | null;
+  createdAt: Date;
+  updatedAt: Date;
+}
