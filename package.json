@@ -8,17 +8,16 @@
     "apps/*"
   ],
   "scripts": {
-    "dev": "concurrently -k -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,AI,WEB\" -c \"cyan.bold,green.bold,yellow.bold,blue.bold,magenta.bold\" \"npm run dev --prefix services/api-gateway\" \"npm run dev --prefix services/auth-user-service\" \"npm run dev --prefix services/academic-task-service\" \"npm run dev --prefix services/ai-assistant-service\" \"npm run dev --prefix apps/web\"",
-    "dev:backend": "concurrently -k -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,AI\" -c \"cyan.bold,green.bold,yellow.bold,blue.bold\" \"npm run dev --prefix services/api-gateway\" \"npm run dev --prefix services/auth-user-service\" \"npm run dev --prefix services/academic-task-service\" \"npm run dev --prefix services/ai-assistant-service\"",
+    "dev": "concurrently -k -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,WEB\" -c \"cyan.bold,green.bold,yellow.bold,magenta.bold\" \"npm run dev --prefix services/api-gateway\" \"npm run dev --prefix services/auth-user-service\" \"npm run dev --prefix services/academic-service\" \"npm run dev --prefix web-app\"",
+    "dev:backend": "concurrently -k -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC\" -c \"cyan.bold,green.bold,yellow.bold\" \"npm run dev --prefix services/api-gateway\" \"npm run dev --prefix services/auth-user-service\" \"npm run dev --prefix services/academic-service\"",
     "dev:gateway": "npm run dev --prefix services/api-gateway",
     "dev:auth": "npm run dev --prefix services/auth-user-service",
     "dev:academic": "npm run dev --prefix services/academic-service",
-    "dev:ai": "npm run dev --prefix services/ai-assistant-service",
-    "dev:web": "npm run dev --prefix apps/web",
-    "build": "concurrently --kill-others-on-fail -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,AI,WEB\" -c \"cyan.bold,green.bold,yellow.bold,blue.bold,magenta.bold\" \"npm run build --prefix services/api-gateway\" \"npm run build --prefix services/auth-user-service\" \"npm run build --prefix services/academic-task-service\" \"npm run build --prefix services/ai-assistant-service\" \"npm run build --prefix apps/web\"",
-    "install:all": "npm install && npm install --prefix services/api-gateway && npm install --prefix services/auth-user-service && npm install --prefix services/academic-task-service && npm install --prefix services/ai-assistant-service && npm install --prefix apps/web",
-    "db:generate": "npm run prisma:generate --prefix services/auth-user-service && npm run prisma:generate --prefix services/academic-task-service",
-    "db:migrate": "npm run prisma:migrate --prefix services/auth-user-service && npm run prisma:migrate --prefix services/academic-task-service",
+    "dev:web": "npm run dev --prefix web-app",
+    "build": "concurrently --kill-others-on-fail -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,WEB\" -c \"cyan.bold,green.bold,yellow.bold,magenta.bold\" \"npm run build --prefix services/api-gateway\" \"npm run build --prefix services/auth-user-service\" \"npm run build --prefix services/academic-service\" \"npm run build --prefix web-app\"",
+    "install:all": "npm install && npm install --prefix services/api-gateway && npm install --prefix services/auth-user-service && npm install --prefix services/academic-service && npm install --prefix web-app",
+    "db:generate": "npm run prisma:generate --prefix services/auth-user-service && npm run prisma:generate --prefix services/academic-service",
+    "db:migrate": "npm run prisma:migrate --prefix services/auth-user-service && npm run prisma:migrate --prefix services/academic-service",
     "db:studio": "npx --prefix services/auth-user-service prisma studio"
   },
   "devDependencies": {
