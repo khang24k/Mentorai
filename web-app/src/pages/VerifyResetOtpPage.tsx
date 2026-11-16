@@ -50,15 +50,10 @@ export const VerifyResetOtpPage: React.FC = () => {
     } finally { setResending(false); }
   };
 
-  return <AuthLayout>
+  return <AuthLayout title="Kiểm tra email" description="Nhập mã xác minh 6 chữ số chúng tôi vừa gửi cho bạn.">
     <PasswordResetProgress currentStep={2} />
-    <div className="mb-6">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-blue-700">Bảo mật tài khoản</p>
-      <h1 className="text-2xl font-bold leading-tight tracking-tight text-slate-900">Kiểm tra email</h1>
-      <p className="mt-2 text-sm leading-6 text-slate-500">Nhập mã xác minh 6 chữ số chúng tôi vừa gửi cho bạn.</p>
-    </div>
     <div className="mb-5 flex items-center gap-3 rounded-xl border border-slate-200 bg-slate-50 px-4 py-3">
-      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-blue-100 text-blue-700">
+      <span aria-hidden="true" className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-sky-100 text-sky-800">
         <svg viewBox="0 0 24 24" fill="none" className="h-5 w-5" stroke="currentColor" strokeWidth="1.7"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m4 7 8 6 8-6"/></svg>
       </span>
       <div className="min-w-0">
@@ -70,11 +65,11 @@ export const VerifyResetOtpPage: React.FC = () => {
       <label htmlFor="reset-code" className="mb-2 block text-sm font-semibold text-slate-700">Mã OTP</label>
       <Input label="" name="code" id="reset-code" className="mb-1" inputClassName="h-14 text-center text-xl font-semibold tracking-[0.45em] placeholder:tracking-[0.25em]" inputMode="numeric" autoComplete="one-time-code" maxLength={6} pattern="[0-9]{6}" placeholder="• • • • • •" required value={code} onChange={event => setCode(event.target.value.replace(/\D/g, '').slice(0, 6))} />
       <p className="mb-5 text-xs leading-5 text-slate-400">Mã có hiệu lực trong 10 phút. Không chia sẻ mã này với người khác.</p>
-      <Button type="submit" size="lg" className="h-12 rounded-xl shadow-md shadow-blue-600/15" fullWidth isLoading={loading}>Xác minh và tiếp tục</Button>
+      <Button type="submit" size="lg" fullWidth isLoading={loading}>Xác minh và tiếp tục</Button>
     </form>
     <div className="mt-5 text-center text-sm leading-6 text-slate-500">
       Không nhận được mã?{' '}
-      {resendIn > 0 ? <span className="tabular-nums">Gửi lại sau {resendIn} giây</span> : <button type="button" disabled={resending} onClick={resendCode} className="font-semibold text-blue-700 transition-colors hover:text-blue-800 disabled:opacity-50">{resending ? 'Đang gửi...' : 'Gửi lại mã'}</button>}
+      {resendIn > 0 ? <span className="tabular-nums">Gửi lại sau {resendIn} giây</span> : <button type="button" disabled={resending} onClick={resendCode} className="font-semibold text-sky-800 transition-colors hover:text-sky-950 disabled:opacity-50">{resending ? 'Đang gửi...' : 'Gửi lại mã'}</button>}
     </div>
     <p className="mt-5 text-center text-sm"><Link to="/forgot-password" className="font-semibold text-slate-500 transition-colors hover:text-slate-800">Quay lại nhập email</Link></p>
   </AuthLayout>;

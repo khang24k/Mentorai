@@ -8,7 +8,6 @@ import { VerifyResetOtpPage } from './pages/VerifyResetOtpPage';
 import { ResetPasswordPage } from './pages/ResetPasswordPage';
 import { ProfilePage } from './pages/ProfilePage';
 import { DashboardPage } from './pages/DashboardPage';
-import { DesignSystemShowcasePage } from './pages/DesignSystemShowcasePage';
 import { SubjectsPage } from './pages/SubjectsPage';
 import { SubjectDetailPage } from './pages/SubjectDetailPage';
 import { TasksPage } from './pages/TasksPage';
@@ -68,9 +67,6 @@ const App: React.FC = () => {
         <Route path="/verify-reset-otp" element={<VerifyResetOtpPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-        {/* Design System Showcase Route */}
-        <Route path="/design-system" element={<DesignSystemShowcasePage />} />
-        
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/subjects" element={<SubjectsPage />} />

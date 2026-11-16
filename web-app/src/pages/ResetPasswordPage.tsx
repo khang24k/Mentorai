@@ -31,17 +31,12 @@ export const ResetPasswordPage: React.FC = () => {
     } finally { setLoading(false); }
   };
 
-  return <AuthLayout>
+  return <AuthLayout title="Tạo mật khẩu mới" description="Chọn mật khẩu mạnh, tối thiểu 8 ký tự để bảo vệ tài khoản của bạn.">
     <PasswordResetProgress currentStep={3} />
-    <div className="mb-6">
-      <p className="mb-2 text-xs font-semibold uppercase tracking-[0.12em] text-emerald-700">Đã xác minh thành công</p>
-      <h1 className="text-2xl font-bold leading-tight tracking-tight text-slate-900">Tạo mật khẩu mới</h1>
-      <p className="mt-2 text-sm leading-6 text-slate-500">Chọn mật khẩu mạnh, tối thiểu 8 ký tự để bảo vệ tài khoản của bạn.</p>
-    </div>
     <form onSubmit={submit}>
       <Input label="Mật khẩu mới" name="password" type="password" autoComplete="new-password" placeholder="Tối thiểu 8 ký tự" required minLength={8} maxLength={128} value={password} onChange={event => setPassword(event.target.value)} />
       <Input label="Xác nhận mật khẩu mới" name="confirm" type="password" autoComplete="new-password" placeholder="Nhập lại mật khẩu mới" required value={confirm} onChange={event => setConfirm(event.target.value)} />
-      <Button type="submit" size="lg" className="h-12 rounded-xl shadow-md shadow-blue-600/15" fullWidth isLoading={loading}>Cập nhật mật khẩu</Button>
+      <Button type="submit" size="lg" fullWidth isLoading={loading}>Cập nhật mật khẩu</Button>
     </form>
     <p className="mt-6 text-center text-sm text-slate-500"><Link to="/login" className="font-semibold text-slate-500 transition-colors hover:text-slate-800">Quay lại đăng nhập</Link></p>
   </AuthLayout>;

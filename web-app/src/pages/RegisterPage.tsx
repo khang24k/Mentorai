@@ -83,8 +83,8 @@ export const RegisterPage: React.FC = () => {
   };
 
   return (
-    <AuthLayout>
-      <form className="space-y-5" onSubmit={handleSubmit}>
+    <AuthLayout title="Tạo tài khoản" description="Tạo không gian học tập cá nhân của bạn.">
+      <form className="space-y-0" onSubmit={handleSubmit}>
         <Input
           label="Họ và tên"
           name="fullName"
@@ -141,7 +141,7 @@ export const RegisterPage: React.FC = () => {
 
         <div className="mt-4 text-center text-sm">
           <span className="text-slate-600">Đã có tài khoản? </span>
-          <Link to="/login" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
+          <Link to="/login" className="font-semibold text-sky-800 transition-colors hover:text-sky-950">
             Đăng nhập
           </Link>
         </div>

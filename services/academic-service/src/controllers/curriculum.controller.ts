@@ -298,6 +298,9 @@ export class CurriculumController {
 
     return res.status(200).json({
       success: true,
+      message: progress
+        ? 'Lấy tiến độ Niên giám thành công.'
+        : 'Tài khoản chưa có Niên giám; có thể thêm khi sẵn sàng.',
       data: progress,
     });
   });

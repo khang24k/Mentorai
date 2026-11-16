@@ -186,18 +186,23 @@ export class AuthService {
     const newRefreshToken = generateRefreshToken(userId);
 
     // Invalidate used refresh token and persist new one atomically
-    await prisma.$transaction([
-      prisma.refreshToken.delete({
-        where: { id: tokenRecord.id },
-      }),
-      prisma.refreshToken.create({
+    await prisma.$transaction(async (tx) => {
+      const invalidated = await tx.refreshToken.deleteMany({
+        where: { id: tokenRecord.id, token: oldRefreshToken },
+      });
+
+      if (invalidated.count !== 1) {
+        throw new AppError(401, 'ERR_AUTH_002', 'Refresh token đã được sử dụng hoặc không còn hợp lệ.');
+      }
+
+      await tx.refreshToken.create({
         data: {
           user_id: userId,
           token: newRefreshToken,
           expires_at: getRefreshExpiryDate(),
         },
-      }),
-    ]);
+      });
+    });
 
     return {
       accessToken: newAccessToken,

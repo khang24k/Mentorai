@@ -25,7 +25,9 @@ export const authMiddleware = (
     const authHeader = req.headers.authorization;
     if (authHeader && authHeader.startsWith('Bearer ')) {
       const token = authHeader.split(' ')[1];
-      const decoded = jwt.verify(token, env.JWT_SECRET) as {
+      const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
+        algorithms: ['HS256'],
+      }) as {
         userId?: string | number;
         email?: string;
       };

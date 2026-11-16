@@ -13,22 +13,32 @@ if (fs.existsSync(serviceEnvPath)) {
   dotenv.config();
 }
 
-// Hỗ trợ fallback từ biến ACADEMIC_DATABASE_URL ở .env gốc sang DATABASE_URL của Prisma
+// Cho phép cấu hình rõ URL riêng của Academic thay vì âm thầm dùng database local mặc định.
 if (!process.env.DATABASE_URL && process.env.ACADEMIC_DATABASE_URL) {
   process.env.DATABASE_URL = process.env.ACADEMIC_DATABASE_URL;
 }
 
-// Giá trị mặc định an toàn cho môi trường dev cục bộ (Docker Postgres)
-if (!process.env.DATABASE_URL) {
-  process.env.DATABASE_URL =
-    'postgresql://postgres:postgrespassword@localhost:5432/PLMS_AcademicDB?schema=public';
+const databaseUrl = process.env.DATABASE_URL;
+if (!databaseUrl) {
+  throw new Error('Missing required environment variable: DATABASE_URL (or ACADEMIC_DATABASE_URL)');
+}
+
+const directUrl = process.env.DIRECT_URL || process.env.ACADEMIC_DIRECT_URL;
+if (!directUrl) {
+  throw new Error('Missing required environment variable: DIRECT_URL (or ACADEMIC_DIRECT_URL)');
+}
+
+const jwtAccessSecret = process.env.JWT_ACCESS_SECRET;
+if (!jwtAccessSecret) {
+  throw new Error('Missing required environment variable: JWT_ACCESS_SECRET');
 }
 
 export const env = {
   PORT: parseInt(process.env.ACADEMIC_SERVICE_PORT || process.env.PORT || '8002', 10),
   NODE_ENV: process.env.NODE_ENV || 'development',
-  JWT_SECRET: process.env.JWT_SECRET || 'your_super_secret_jwt_key_plms_ai_2026',
-  DATABASE_URL: process.env.DATABASE_URL,
+  DATABASE_URL: databaseUrl,
+  DIRECT_URL: directUrl,
+  JWT_ACCESS_SECRET: jwtAccessSecret,
   UPLOAD_DIR: process.env.UPLOAD_DIR || path.join(__dirname, '../../uploads'),
   MAX_FILE_SIZE_MB: parseInt(process.env.MAX_FILE_SIZE_MB || '20', 10),
 };

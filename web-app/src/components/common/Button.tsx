@@ -17,23 +17,23 @@ export const Button: React.FC<ButtonProps> = ({
   disabled,
   ...props
 }) => {
-  const baseStyles = 'flex justify-center items-center border rounded-lg shadow-sm font-medium focus:outline-none focus:ring-2 focus:ring-offset-2 transition-all duration-200';
+  const baseStyles = 'flex items-center justify-center rounded-xl border font-semibold shadow-sm outline-none transition duration-200 focus-visible:ring-4 focus-visible:ring-offset-2 disabled:cursor-not-allowed';
   
   const sizes = {
-    sm: 'py-1.5 px-3 text-xs',
-    md: 'py-2 px-4 text-sm',
-    lg: 'py-2.5 px-5 text-base',
+    sm: 'min-h-9 px-3 text-xs',
+    md: 'min-h-10 px-4 text-sm',
+    lg: 'min-h-12 px-5 text-sm',
   };
 
   const variants = {
-    primary: 'border-transparent text-white bg-blue-500 hover:bg-blue-600 focus:ring-blue-500',
-    secondary: 'border-transparent text-blue-700 bg-blue-50 hover:bg-blue-100 focus:ring-blue-500',
-    outline: 'border-slate-200 text-slate-700 bg-white hover:bg-slate-50 focus:ring-blue-500',
-    danger: 'border-transparent text-white bg-red-500 hover:bg-red-600 focus:ring-red-500',
+    primary: 'border-sky-800 bg-sky-800 text-white hover:border-sky-900 hover:bg-sky-900 focus-visible:ring-sky-600/25',
+    secondary: 'border-sky-100 bg-sky-50 text-sky-800 hover:bg-sky-100 focus-visible:ring-sky-600/20',
+    outline: 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50 focus-visible:ring-sky-600/20',
+    danger: 'border-rose-600 bg-rose-600 text-white hover:border-rose-700 hover:bg-rose-700 focus-visible:ring-rose-500/25',
   };
 
   const widthStyle = fullWidth ? 'w-full' : '';
-  const disabledStyle = (disabled || isLoading) ? 'opacity-60 cursor-not-allowed' : '';
+  const disabledStyle = (disabled || isLoading) ? 'opacity-60' : '';
 
   return (
     <button

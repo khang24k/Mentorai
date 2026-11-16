@@ -10,7 +10,7 @@ interface AuthState {
   isLoading: boolean;
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
-  logout: () => void;
+  logout: () => Promise<void>;
   updateUser: (user: User) => void;
   setTokens: (access: string, refresh: string) => void;
   loadFromStorage: () => void;

@@ -58,8 +58,8 @@ export const LoginPage: React.FC = () => {
   };
 
   return (
-    <AuthLayout>
-      <form className="space-y-6" onSubmit={handleSubmit}>
+    <AuthLayout title="Đăng nhập" description="Tiếp tục hành trình học tập của bạn trên Mentorai.">
+      <form className="space-y-1" onSubmit={handleSubmit}>
         <Input
           label="Email"
           name="email"
@@ -82,41 +82,12 @@ export const LoginPage: React.FC = () => {
           error={errors.password}
         />
 
-        <div className="flex items-center justify-between">
-          <div className="flex items-center">
-            <input
-              id="remember-me"
-              name="remember-me"
-              type="checkbox"
-              className="h-4 w-4 text-blue-600 focus:ring-blue-500 border-slate-300 rounded"
-            />
-            <label htmlFor="remember-me" className="ml-2 block text-sm text-slate-700">
-              Ghi nhớ đăng nhập
-            </label>
-          </div>
-
+        <div className="flex justify-end">
           <div className="text-sm">
-            <Link to="/forgot-password" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
+            <Link to="/forgot-password" className="font-semibold text-sky-800 transition-colors hover:text-sky-950">
               Quên mật khẩu?
             </Link>
           </div>
-        </div>
-
-        <div className="p-3 bg-sky-50 border border-sky-200/80 rounded-xl text-xs text-sky-900 flex items-center justify-between">
-          <div>
-            <div className="font-semibold text-slate-800">Tài khoản dùng thử:</div>
-            <div className="font-mono text-[11px] text-sky-700 mt-0.5">student@mentorai.edu.vn • Password123!</div>
-          </div>
-          <button
-            type="button"
-            onClick={() => {
-              setFormData({ email: 'student@mentorai.edu.vn', password: 'Password123!' });
-              setErrors({ email: '', password: '' });
-            }}
-            className="px-2.5 py-1 bg-sky-600 hover:bg-sky-700 text-white rounded-lg text-xs font-medium transition-colors shadow-2xs cursor-pointer"
-          >
-            Điền nhanh
-          </button>
         </div>
 
         <Button type="submit" fullWidth isLoading={isLoading}>
@@ -125,7 +96,7 @@ export const LoginPage: React.FC = () => {
 
         <div className="mt-6 text-center text-sm">
           <span className="text-slate-600">Chưa có tài khoản? </span>
-          <Link to="/register" className="font-medium text-blue-600 hover:text-blue-500 transition-colors">
+          <Link to="/register" className="font-semibold text-sky-800 transition-colors hover:text-sky-950">
             Đăng ký ngay
           </Link>
         </div>

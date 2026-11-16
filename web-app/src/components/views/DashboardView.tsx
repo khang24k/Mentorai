@@ -1,262 +1,118 @@
-import React from 'react';
-import { Card, CardHeader, CardTitle, CardContent, CardDescription } from '../ui/Card';
-import { Award, Clock, CheckCircle, AlertTriangle, BookOpen, ChevronRight, TrendingUp } from 'lucide-react';
-import { Button } from '../ui/Button';
+import React, { FormEvent, useCallback, useEffect, useState } from 'react';
+import { BarChart3, FileUp } from 'lucide-react';
+import { academicApi } from '../../api/academicApi';
+
+interface CurriculumMetadata {
+  name: string;
+  university: string;
+  major: string;
+  cohort: string;
+}
+
+const emptyMetadata: CurriculumMetadata = { name: '', university: '', major: '', cohort: '' };
 
 export const DashboardView: React.FC = () => {
-  const courses = [
-    {
-      code: 'CSDL301',
-      name: 'Cơ sở Dữ liệu Nâng cao',
-      credits: 3,
-      currentGrade: 8.6,
-      targetGrade: 9.0,
-      completionRate: 80,
-      nextDeadline: 'Lab 3 (Hạn hôm nay 23:59)',
-      dotColor: 'bg-rose-500',
-      timeframe: 'Hôm nay',
-    },
-    {
-      code: 'DISTSYS402',
-      name: 'Hệ thống Phân tán',
-      credits: 4,
-      currentGrade: 8.2,
-      targetGrade: 8.5,
-      completionRate: 65,
-      nextDeadline: 'Đọc Chapter 4 (Mai 18:00)',
-      dotColor: 'bg-amber-500',
-      timeframe: 'Mai',
-    },
-    {
-      code: 'CAPSTONE499',
-      name: 'Đồ án Chuyên ngành',
-      credits: 3,
-      currentGrade: 9.0,
-      targetGrade: 9.5,
-      completionRate: 45,
-      nextDeadline: 'Báo cáo Sprint 2 (3 ngày tới)',
-      dotColor: 'bg-sky-500',
-      timeframe: '3 ngày',
-    },
-    {
-      code: 'AISEC303',
-      name: 'An toàn Thông tin & Mật mã',
-      credits: 3,
-      currentGrade: 8.8,
-      targetGrade: 8.5,
-      completionRate: 90,
-      nextDeadline: 'Bài tập RSA (6 ngày tới)',
-      dotColor: 'bg-emerald-500',
-      timeframe: '6 ngày',
-    },
-  ];
+  const [trends, setTrends] = useState<any>(null);
+  const [progress, setProgress] = useState<any>(null);
+  const [loading, setLoading] = useState(true);
+  const [importing, setImporting] = useState(false);
+  const [errors, setErrors] = useState<string[]>([]);
+  const [curriculumFile, setCurriculumFile] = useState<File | null>(null);
+  const [metadata, setMetadata] = useState(emptyMetadata);
+  const [importMessage, setImportMessage] = useState('');
+  const [importError, setImportError] = useState('');
 
-  return (
-    <div className="max-w-6xl mx-auto space-y-6 pb-12">
-      {/* 4 Core Stat Cards */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-mono uppercase tracking-wider text-slate-400">
-              GPA kỳ này
-            </span>
-            <Award className="w-3.5 h-3.5 text-slate-400" />
-          </div>
-          <div className="mt-2">
-            <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
-              3.68
-            </span>
-            <span className="text-xs text-slate-400 font-mono ml-1">/ 4.0</span>
-            <p className="text-[12px] text-emerald-600 font-medium mt-0.5">
-              +0.12 so với kỳ trước
-            </p>
-          </div>
+  const loadDashboard = useCallback(async () => {
+    const [gpa, curriculum] = await Promise.allSettled([
+      academicApi.getGpaTrends(),
+      academicApi.getCurriculumProgress(),
+    ]);
+    const nextErrors: string[] = [];
+    if (gpa.status === 'fulfilled') setTrends(gpa.value.data || null);
+    else nextErrors.push(gpa.reason?.response?.data?.error?.message || 'Không tải được thống kê GPA.');
+    if (curriculum.status === 'fulfilled') setProgress(curriculum.value.data || null);
+    else nextErrors.push(curriculum.reason?.response?.data?.error?.message || 'Không tải được tiến độ Niên giám.');
+    setErrors(nextErrors);
+  }, []);
+
+  useEffect(() => {
+    loadDashboard().finally(() => setLoading(false));
+  }, [loadDashboard]);
+
+  const importCurriculum = async (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (!curriculumFile) return;
+    setImporting(true);
+    setImportError('');
+    setImportMessage('');
+    try {
+      await academicApi.importCurriculum(curriculumFile, metadata);
+      setCurriculumFile(null);
+      setMetadata(emptyMetadata);
+      event.currentTarget.reset();
+      await loadDashboard();
+      setImportMessage('Đã nhập Niên giám. Tiến độ học tập sẽ được tính từ dữ liệu này.');
+    } catch (error: any) {
+      setImportError(error.response?.data?.error?.message || error.message || 'Không nhập được Niên giám.');
+    } finally {
+      setImporting(false);
+    }
+  };
+
+  const summary = trends?.summary;
+  const creditProgress = progress?.overview || {};
+
+  return <div className="mx-auto max-w-6xl space-y-6 pb-10">
+    <header><h1 className="text-2xl font-semibold text-slate-900">Tổng quan học tập</h1><p className="mt-1 text-sm text-slate-500">Số liệu được tổng hợp từ học kỳ, bảng điểm và Niên giám của bạn.</p></header>
+    {loading ? <p className="rounded-xl bg-white p-8 text-center text-slate-500">Đang tải thống kê…</p> : <>
+      {errors.map((message, i) => <p key={i} role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{message}</p>)}
+      {!summary && !progress ? <section className="rounded-xl border bg-white p-8 text-center"><BarChart3 className="mx-auto h-8 w-8 text-slate-400"/><h2 className="mt-3 font-semibold">Chưa có dữ liệu thống kê</h2><p className="mt-1 text-sm text-slate-500">Thêm học kỳ, môn học hoặc Niên giám để bắt đầu.</p></section> : <>
+        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <Stat label="CPA tích lũy" value={summary?.currentCpa4 ?? '—'} suffix="/ 4" />
+          <Stat label="Tín chỉ tích lũy" value={summary?.accumulatedCredits ?? creditProgress.totalEarnedCredits ?? '—'} />
+          <Stat label="Tổng tín chỉ yêu cầu" value={summary?.totalRequiredCredits ?? creditProgress.totalRequiredCredits ?? '—'} />
+          <Stat label="Số học kỳ có dữ liệu" value={summary?.totalSemesters ?? '—'} />
         </div>
+        {Array.isArray(trends?.semesters) && trends.semesters.length > 0 && <section className="rounded-xl border bg-white p-5"><h2 className="font-semibold">GPA theo học kỳ</h2><div className="mt-4 space-y-3">{trends.semesters.map((semester: any) => <div key={semester.semesterId || semester.semesterName} className="flex items-center gap-3 text-sm"><span className="w-40 truncate text-slate-600">{semester.semesterName}</span><div className="h-2 flex-1 rounded-full bg-slate-100"><div className="h-2 rounded-full bg-blue-500" style={{width:`${Math.max(0,Math.min(100,Number(semester.gpa4 || 0)*25))}%`}} /></div><span className="w-12 text-right font-medium">{semester.gpa4 ?? '—'}</span></div>)}</div></section>}
+      </>}
 
-        <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-mono uppercase tracking-wider text-slate-400">
-              Giờ học tập trung
-            </span>
-            <Clock className="w-3.5 h-3.5 text-slate-400" />
-          </div>
-          <div className="mt-2">
-            <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
-              18.5
-            </span>
-            <span className="text-xs text-slate-400 font-mono ml-1">/ 24h</span>
-            <p className="text-[12px] text-slate-400 font-medium mt-0.5">
-              77% kế hoạch tuần
-            </p>
-          </div>
+      {!progress && <section className="rounded-xl border border-slate-200 bg-white p-5 sm:p-6">
+        <div className="flex items-start gap-3">
+          <span className="rounded-lg bg-blue-50 p-2 text-blue-700"><FileUp className="h-5 w-5" /></span>
+          <div><h2 className="font-semibold text-slate-900">Bạn chưa thêm Niên giám</h2><p className="mt-1 text-sm text-slate-600">Điều này bình thường. Bạn vẫn có thể dùng các chức năng khác; thêm chương trình đào tạo của trường khi bạn sẵn sàng để xem tiến độ tín chỉ.</p></div>
         </div>
-
-        <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-mono uppercase tracking-wider text-slate-400">
-              Hoàn thành bài tập
-            </span>
-            <CheckCircle className="w-3.5 h-3.5 text-slate-400" />
-          </div>
-          <div className="mt-2">
-            <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
-              88%
-            </span>
-            <p className="text-[12px] text-slate-400 mt-0.5">
-              22 / 25 đầu việc đã xong
-            </p>
-          </div>
+        <div className="mt-5 flex flex-wrap items-center gap-3">
+          <a href="/templates/mentorai-curriculum-template.xlsx" download className="inline-flex items-center rounded-lg border border-blue-200 bg-blue-50 px-4 py-2 text-sm font-medium text-blue-800 hover:bg-blue-100">Tải template Niên giám (.xlsx)</a>
+          <span className="text-sm text-slate-500">Có sheet dữ liệu trống và sheet hướng dẫn điền.</span>
         </div>
-
-        <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] flex flex-col justify-between">
-          <div className="flex items-center justify-between">
-            <span className="text-[12px] font-mono uppercase tracking-wider text-slate-400">
-              Deadline cận kề
-            </span>
-            <AlertTriangle className="w-3.5 h-3.5 text-amber-500" />
+        <details className="mt-3 rounded-lg bg-slate-50 px-4 py-3">
+          <summary className="cursor-pointer text-sm font-medium text-slate-700">Xem nhanh cách điền</summary>
+          <div className="mt-3 space-y-2 text-sm text-slate-600">
+            <p>Mỗi dòng trong sheet <strong>Du lieu</strong> là một môn. Giữ nguyên hàng tiêu đề và điền số học kỳ, nhóm Bắt buộc/Tự chọn, mã môn, tên môn, tín chỉ và số tiết theo Niên giám chính thức của ngành bạn.</p>
+            <p>Môn tiên quyết dùng mã và hậu tố: <code>000001(a)</code> = học trước, <code>000002(b)</code> = tiên quyết, <code>000003(c)</code> = song hành. Môn có dấu * có thể đánh dấu X ở cột cuối.</p>
+            <p>Ví dụ minh họa: học kỳ <code>1</code>, nhóm <code>Bắt buộc</code>, mã <code>000001</code>, tên <code>Môn ví dụ</code>, 3 tín chỉ, 30 tiết LT, 15 tiết TH. Đây chỉ là ví dụ định dạng, hãy thay bằng môn thật trong chương trình của bạn.</p>
           </div>
-          <div className="mt-2">
-            <span className="text-2xl font-bold font-mono tracking-tight text-slate-900 tabular-nums">
-              2
-            </span>
-            <span className="text-xs text-slate-400 ml-1">bài tập</span>
-            <p className="text-[12px] text-amber-600 font-medium mt-0.5">
-              trong 48 giờ tới
-            </p>
-          </div>
-        </div>
-      </div>
-
-      {/* Main Section: Course Progress & Deadlines Overview */}
-      <div className="grid grid-cols-1 lg:grid-cols-12 gap-6">
-        {/* Left Column: Course Progress & Grade Components (8 cols) */}
-        <div className="lg:col-span-8 space-y-4">
-          <Card className="border-[#E2EDF7]">
-            <CardHeader
-              action={
-                <Button variant="ghost" size="sm" rightIcon={<ChevronRight className="w-4 h-4" />}>
-                  Xem chi tiết
-                </Button>
-              }
-            >
-              <CardTitle>Tiến độ & Điểm số môn học (Học kỳ 1 - 2026)</CardTitle>
-              <CardDescription>
-                Theo dõi sát sao cấu phần điểm để chủ động phân bổ thời gian ôn tập trước kỳ thi
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent className="space-y-3.5">
-              {courses.map((course) => (
-                <div
-                  key={course.code}
-                  className="p-3.5 sm:p-4 rounded-xl border border-[#E2EDF7] bg-white hover:border-sky-300 transition-colors space-y-3"
-                >
-                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                    <div className="flex items-center gap-2.5">
-                      <div className="w-7 h-7 rounded-lg bg-[#E2EFFB] text-[#162E4A] flex items-center justify-center font-bold text-xs shrink-0">
-                        <BookOpen className="w-3.5 h-3.5" />
-                      </div>
-                      <div>
-                        <h4 className="text-xs sm:text-sm font-semibold text-slate-900">
-                          {course.name}
-                        </h4>
-                        <p className="text-[13px] text-slate-400 font-mono">
-                          {course.code} • {course.credits} Tín chỉ
-                        </p>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-4 text-xs self-end sm:self-center">
-                      <div>
-                        <span className="text-slate-400">Hiện tại: </span>
-                        <span className="font-mono font-bold text-slate-800 text-xs sm:text-sm">
-                          {course.currentGrade}
-                        </span>
-                      </div>
-                      <div className="border-l pl-3 border-slate-200">
-                        <span className="text-slate-400">Mục tiêu: </span>
-                        <span className="font-mono font-bold text-sky-800 text-xs sm:text-sm">
-                          {course.targetGrade}
-                        </span>
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Minimal slim progress bar */}
-                  <div className="space-y-1">
-                    <div className="flex justify-between text-[13px] text-slate-400">
-                      <span>Tiến độ học phần</span>
-                      <span className="font-mono">{course.completionRate}%</span>
-                    </div>
-                    <div className="h-1.5 w-full bg-[#EEF4FA] rounded-full overflow-hidden">
-                      <div
-                        className="h-full bg-sky-600 rounded-full"
-                        style={{ width: `${course.completionRate}%` }}
-                      />
-                    </div>
-                  </div>
-
-                  {/* Deadline notice */}
-                  <div className="flex items-center justify-between pt-2 border-t border-slate-100 text-xs">
-                    <span className="text-slate-500 truncate max-w-[280px]">
-                      Hạn kế tiếp: <strong className="text-slate-700 font-medium">{course.nextDeadline}</strong>
-                    </span>
-                    <span className="inline-flex items-center gap-1.5 text-[13px] text-slate-600 font-mono">
-                      <span className={`w-1.5 h-1.5 rounded-full ${course.dotColor}`} />
-                      {course.timeframe}
-                    </span>
-                  </div>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-        </div>
-
-        {/* Right Column: Deadlines Radar (4 cols) */}
-        <div className="lg:col-span-4 space-y-4">
-          <Card className="border-[#E2EDF7]">
-            <CardHeader>
-              <CardTitle>Deadline sắp tới</CardTitle>
-              <CardDescription>
-                Tự động xếp thứ tự ưu tiên theo thời gian thực
-              </CardDescription>
-            </CardHeader>
-
-            <CardContent className="space-y-2.5">
-              {courses.map((c, i) => (
-                <div
-                  key={i}
-                  className="p-3 rounded-xl border border-[#E2EDF7] bg-white hover:border-sky-300 transition-colors space-y-1"
-                >
-                  <div className="flex items-center justify-between">
-                    <span className="inline-flex items-center gap-1.5 text-xs text-slate-700 font-medium">
-                      <span className={`w-2 h-2 rounded-full ${c.dotColor}`} />
-                      {c.name}
-                    </span>
-                    <span className="text-[12px] font-mono text-slate-400">
-                      {c.timeframe}
-                    </span>
-                  </div>
-                  <p className="text-[13px] text-slate-500 font-mono">
-                    {c.nextDeadline}
-                  </p>
-                </div>
-              ))}
-            </CardContent>
-          </Card>
-
-          {/* Minimalist AI study tip */}
-          <div className="p-4 rounded-xl bg-white border border-[#E2EDF7] shadow-[0_1px_3px_rgba(20,40,70,0.02)] space-y-2">
-            <div className="flex items-center gap-1.5 text-xs font-semibold text-slate-800">
-              <TrendingUp className="w-3.5 h-3.5 text-sky-600" />
-              <span>Gợi ý học tập Mentorai</span>
+        </details>
+        <form onSubmit={importCurriculum} className="mt-5 space-y-3">
+          <label className="block text-sm font-medium text-slate-700">Tệp Niên giám (.xlsx, .xls, .csv hoặc .json)
+            <input required type="file" accept=".xlsx,.xls,.csv,.json" onChange={event => setCurriculumFile(event.target.files?.[0] || null)} className="mt-1 block w-full rounded-lg border border-slate-200 p-2 text-sm" />
+          </label>
+          <details className="rounded-lg bg-slate-50 px-4 py-3">
+            <summary className="cursor-pointer text-sm font-medium text-slate-700">Thông tin chương trình (không bắt buộc)</summary>
+            <div className="mt-3 grid gap-3 sm:grid-cols-2">
+              <input aria-label="Tên Niên giám" value={metadata.name} onChange={event => setMetadata(current => ({ ...current, name: event.target.value }))} placeholder="Tên chương trình" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+              <input aria-label="Trường đại học" value={metadata.university} onChange={event => setMetadata(current => ({ ...current, university: event.target.value }))} placeholder="Trường đại học" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+              <input aria-label="Ngành học" value={metadata.major} onChange={event => setMetadata(current => ({ ...current, major: event.target.value }))} placeholder="Ngành học" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
+              <input aria-label="Khóa học" value={metadata.cohort} onChange={event => setMetadata(current => ({ ...current, cohort: event.target.value }))} placeholder="Khóa học, ví dụ 2024" className="rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm" />
             </div>
-            <p className="text-xs text-slate-600 leading-relaxed font-normal">
-              Bạn có 3 giờ trống vào chiều mai. Nếu hoàn thành trước bài đọc lúc 14:00, bạn sẽ có trọn vẹn cuối tuần thư giãn mà không lo áp lực bài vở.
-            </p>
-          </div>
-        </div>
-      </div>
-    </div>
-  );
+          </details>
+          {importError && <p role="alert" className="rounded-lg bg-red-50 p-3 text-sm text-red-700">{importError}</p>}
+          {importMessage && <p role="status" className="rounded-lg bg-emerald-50 p-3 text-sm text-emerald-800">{importMessage}</p>}
+          <button type="submit" disabled={!curriculumFile || importing} className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-medium text-white disabled:cursor-not-allowed disabled:opacity-50">{importing ? 'Đang nhập…' : 'Thêm Niên giám'}</button>
+        </form>
+      </section>}
+    </>}
+  </div>;
 };
+
+const Stat = ({label, value, suffix = ''}: {label: string; value: string | number; suffix?: string}) => <div className="rounded-xl border bg-white p-5"><p className="text-sm text-slate-500">{label}</p><p className="mt-2 text-2xl font-semibold text-slate-900">{value}{suffix}</p></div>;

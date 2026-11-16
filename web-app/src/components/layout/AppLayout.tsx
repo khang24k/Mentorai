@@ -29,6 +29,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   const navigate = useNavigate();
   const location = useLocation();
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
+  const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
   const [currentTime, setCurrentTime] = useState<string>(() => {
     return new Date().toLocaleTimeString('vi-VN', {
@@ -53,9 +55,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     return () => clearInterval(timer);
   }, []);
 
-  const handleLogout = () => {
-    logout();
-    navigate('/login');
+  const handleLogout = async () => {
+    setIsLoggingOut(true);
+    try {
+      await logout();
+      navigate('/login', { replace: true });
+    } finally {
+      setIsLoggingOut(false);
+      setIsLogoutDialogOpen(false);
+    }
   };
 
   const navItems = [
@@ -88,8 +96,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       icon: BookOpen,
     },
     {
-      name: 'Kế hoạch',
-      vietnameseName: 'Kế hoạch học tập',
+      name: 'Học kỳ',
+      vietnameseName: 'Học kỳ',
       href: '/plans',
       viewKey: 'plans',
       icon: CheckSquare,
@@ -117,13 +125,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     },
   ];
 
-  const subjects = [
-    { name: 'Kỹ thuật phần mềm & Web', dotColor: 'bg-emerald-500', progress: 62 },
-    { name: 'Cơ sở dữ liệu nâng cao', dotColor: 'bg-sky-500', progress: 40 },
-    { name: 'Hệ thống phân tán & Cloud', dotColor: 'bg-amber-500', progress: 28 },
-    { name: 'Đồ án chuyên ngành', dotColor: 'bg-purple-500', progress: 85 },
-  ];
-
   // Determine current active view title
   const currentView = location.pathname === '/subjects'
     ? 'Môn học'
@@ -137,8 +138,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     ? 'Lịch'
     : location.pathname === '/ai-chat'
     ? 'Trợ lý AI'
-    : location.pathname === '/design-system'
-    ? 'Design System'
     : location.search.includes('dashboard')
     ? 'Dashboard'
     : location.search.includes('timetable')
@@ -155,7 +154,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
     'Nhiệm vụ': 'Danh sách công việc & hạn nộp bài tập',
     'Lịch': 'Lịch học và thời hạn công việc theo tuần/tháng',
     'Trợ lý AI': 'Cố vấn học tập thông minh',
-    'Design System': 'Design tokens & UI components showcase',
   };
 
   const displayName = user?.fullName || 'Người dùng';
@@ -169,6 +167,29 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   return (
     <div className="flex h-screen bg-[#F0F5FA] text-slate-800 antialiased overflow-hidden font-sans selection:bg-sky-100">
+      {isLogoutDialogOpen && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/35 px-4 py-6 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !isLoggingOut) setIsLogoutDialogOpen(false);
+          }}
+        >
+          <section role="dialog" aria-modal="true" aria-labelledby="logout-title" className="w-full max-w-sm rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl shadow-slate-950/15">
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
+              <LogOut aria-hidden="true" className="h-5 w-5" />
+            </div>
+            <h2 id="logout-title" className="text-lg font-bold tracking-tight text-slate-900">Đăng xuất khỏi Mentorai?</h2>
+            <p className="mt-2 text-sm leading-6 text-slate-500">Bạn có thể đăng nhập lại bất cứ lúc nào để tiếp tục kế hoạch học tập.</p>
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button type="button" disabled={isLoggingOut} onClick={() => setIsLogoutDialogOpen(false)} className="min-h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">Ở lại</button>
+              <button type="button" disabled={isLoggingOut} onClick={handleLogout} className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-sky-800 px-4 text-sm font-semibold text-white transition hover:bg-sky-900 disabled:cursor-wait disabled:opacity-70">
+                {isLoggingOut && <span aria-hidden="true" className="h-4 w-4 animate-spin rounded-full border-2 border-white/40 border-t-white" />}
+                {isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
       {/* Mobile sidebar overlay */}
       {isSidebarOpen && (
         <div
@@ -239,30 +260,6 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
               })}
             </div>
 
-            {/* Subjects / Course Progress Section */}
-            <div className="pt-2">
-              <div className="px-3 pb-2 text-[12px] font-semibold text-slate-400 uppercase tracking-widest">
-                SUBJECTS
-              </div>
-              <div className="space-y-1">
-                {subjects.map((subject, idx) => (
-                  <Link
-                    key={idx}
-                    to="/subjects"
-                    onClick={() => setIsSidebarOpen(false)}
-                    className="flex items-center justify-between px-3 py-1.5 rounded-lg text-xs text-slate-600 hover:text-slate-900 hover:bg-[#EEF5FB] transition-colors group"
-                  >
-                    <div className="flex items-center gap-2.5 min-w-0 pr-2">
-                      <span className={`w-2 h-2 rounded-full shrink-0 ${subject.dotColor}`} />
-                      <span className="truncate text-[14px]">{subject.name}</span>
-                    </div>
-                    <span className="text-[13px] font-mono text-slate-400 shrink-0 tabular-nums">
-                      {subject.progress}%
-                    </span>
-                  </Link>
-                ))}
-              </div>
-            </div>
           </div>
         </div>
 
@@ -296,7 +293,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
                 <Settings className="w-3.5 h-3.5" />
               </Link>
               <button
-                onClick={handleLogout}
+                onClick={() => setIsLogoutDialogOpen(true)}
                 title="Đăng xuất"
                 className="p-1.5 text-slate-400 hover:text-rose-600 rounded-md hover:bg-rose-50 transition-colors cursor-pointer"
               >

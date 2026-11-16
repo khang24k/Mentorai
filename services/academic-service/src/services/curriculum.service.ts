@@ -916,11 +916,9 @@ export class CurriculumService {
     });
 
     if (!curriculum) {
-      throw new AppError(
-        404,
-        'ERR_ACAD_NO_CURRICULUM',
-        'Bạn chưa khởi tạo khung Niên giám. Vui lòng khởi tạo Niên giám trước khi xem tiến độ.'
-      );
+      // A student may not have a curriculum yet (new account, unsupported
+      // university/major, or not imported). This is an empty state, not an error.
+      return null;
     }
 
     const userCourses = await prisma.course.findMany({
