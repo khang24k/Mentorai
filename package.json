@@ -1,26 +1,22 @@
 {
-  "name": "mentorai-monorepo",
+  "name": "learning-system-monorepo",
   "version": "1.0.0",
   "private": true,
-  "description": "MentorAI Microservices & Web Platform Monorepo Launcher",
-  "workspaces": [
-    "services/*",
-    "apps/*"
-  ],
+  "description": "Microservices & Web Platform Monorepo Launcher",
   "scripts": {
-    "dev": "concurrently -k -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,WEB\" -c \"cyan.bold,green.bold,yellow.bold,magenta.bold\" \"npm run dev --prefix services/api-gateway\" \"npm run dev --prefix services/auth-user-service\" \"npm run dev --prefix services/academic-service\" \"npm run dev --prefix web-app\"",
-    "dev:backend": "concurrently -k -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC\" -c \"cyan.bold,green.bold,yellow.bold\" \"npm run dev --prefix services/api-gateway\" \"npm run dev --prefix services/auth-user-service\" \"npm run dev --prefix services/academic-service\"",
+    "dev": "npx -y concurrently -k -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,TASK,AI,WEB\" -c \"cyan.bold,green.bold,yellow.bold,blue.bold,white.bold,magenta.bold\" \"npm run dev --prefix services/api-gateway\" \"npm run dev --prefix services/auth-user-service\" \"npm run dev --prefix services/academic-service\" \"npm run dev --prefix services/task-service\" \"npm run dev --prefix services/ai-assistant-service\" \"npm run dev --prefix web-app\"",
+    "dev:backend": "npx -y concurrently -k -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,TASK,AI\" -c \"cyan.bold,green.bold,yellow.bold,blue.bold,white.bold\" \"npm run dev --prefix services/api-gateway\" \"npm run dev --prefix services/auth-user-service\" \"npm run dev --prefix services/academic-service\" \"npm run dev --prefix services/task-service\" \"npm run dev --prefix services/ai-assistant-service\"",
     "dev:gateway": "npm run dev --prefix services/api-gateway",
     "dev:auth": "npm run dev --prefix services/auth-user-service",
     "dev:academic": "npm run dev --prefix services/academic-service",
+    "dev:task": "npm run dev --prefix services/task-service",
+    "dev:ai": "npm run dev --prefix services/ai-assistant-service",
     "dev:web": "npm run dev --prefix web-app",
-    "build": "concurrently --kill-others-on-fail -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,WEB\" -c \"cyan.bold,green.bold,yellow.bold,magenta.bold\" \"npm run build --prefix services/api-gateway\" \"npm run build --prefix services/auth-user-service\" \"npm run build --prefix services/academic-service\" \"npm run build --prefix web-app\"",
-    "install:all": "npm install && npm install --prefix services/api-gateway && npm install --prefix services/auth-user-service && npm install --prefix services/academic-service && npm install --prefix web-app",
-    "db:generate": "npm run prisma:generate --prefix services/auth-user-service && npm run prisma:generate --prefix services/academic-service",
-    "db:migrate": "npm run prisma:migrate --prefix services/auth-user-service && npm run prisma:migrate --prefix services/academic-service",
+    "build": "npx -y concurrently --kill-others-on-fail -p \"[{name}]\" -n \"GATEWAY,AUTH,ACADEMIC,TASK,AI,WEB\" -c \"cyan.bold,green.bold,yellow.bold,blue.bold,white.bold,magenta.bold\" \"npm run build --prefix services/api-gateway\" \"npm run build --prefix services/auth-user-service\" \"npm run build --prefix services/academic-service\" \"npm run build --prefix services/task-service\" \"npm run build --prefix services/ai-assistant-service\" \"npm run build --prefix web-app\"",
+    "install:all": "npm install --prefix services/api-gateway && npm install --prefix services/auth-user-service && npm install --prefix services/academic-service && npm install --prefix services/task-service && npm install --prefix services/ai-assistant-service && npm install --prefix web-app",
+    "db:generate": "npm run prisma:generate --prefix services/auth-user-service && npm run prisma:generate --prefix services/academic-service && npm run prisma:generate --prefix services/task-service && npm run prisma:generate --prefix services/ai-assistant-service",
+    "db:migrate": "npm run prisma:migrate --prefix services/auth-user-service && npm run prisma:migrate --prefix services/academic-service && npm run prisma:migrate --prefix services/task-service && npm run prisma:migrate --prefix services/ai-assistant-service",
+    "db:push": "npm run prisma:push --prefix services/auth-user-service && npm run prisma:push --prefix services/academic-service && npm run prisma:push --prefix services/task-service && npm run prisma:push --prefix services/ai-assistant-service",
     "db:studio": "npx --prefix services/auth-user-service prisma studio"
-  },
-  "devDependencies": {
-    "concurrently": "^8.2.2"
   }
 }

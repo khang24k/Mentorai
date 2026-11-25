@@ -1,24 +1,20 @@
 {
-  "name": "@mentorai/academic-service",
+  "name": "academic-service",
   "version": "1.0.0",
-  "description": "Academic Service for MentorAI (Curriculum, Semesters, Courses, Schedules, Materials, Grades & Analytics)",
+  "description": "Academic Service (Curriculum, Semesters, Courses, Schedules, Materials, Grades & Analytics)",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "node --use-system-ca ../../node_modules/ts-node-dev/lib/bin.js --respawn --transpile-only src/index.ts",
+    "dev": "ts-node-dev --respawn --transpile-only --watch .env src/index.ts",
     "build": "tsc && node -e \"const fs=require('fs');if(fs.existsSync('src/generated'))fs.cpSync('src/generated','dist/generated',{recursive:true})\"",
     "start": "node --use-system-ca dist/index.js",
-    "prisma:generate": "node --use-system-ca ../../node_modules/prisma/build/index.js generate",
-    "prisma:migrate": "node --use-system-ca ../../node_modules/prisma/build/index.js migrate dev",
-    "prisma:deploy": "node --use-system-ca ../../node_modules/prisma/build/index.js migrate deploy",
-    "prisma:push": "node --use-system-ca ../../node_modules/prisma/build/index.js db push",
-    "prisma:seed": "node --use-system-ca ../../node_modules/prisma/build/index.js db seed",
-    "prisma:seed:ui-demo": "node --use-system-ca ../../node_modules/ts-node/dist/bin.js prisma/seed-ui-demo.ts"
-  },
-  "prisma": {
-    "seed": "ts-node prisma/seed.ts"
+    "postinstall": "prisma generate",
+    "prisma:generate": "prisma generate",
+    "prisma:migrate": "prisma migrate dev",
+    "prisma:deploy": "prisma migrate deploy",
+    "prisma:push": "prisma db push",
+    "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@faker-js/faker": "^10.6.0",
     "@prisma/client": "^5.22.0",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
@@ -41,7 +37,6 @@
     "@types/node": "^20.10.0",
     "@types/pdf-parse": "^1.1.4",
     "prisma": "^5.22.0",
-    "ts-node": "^10.9.1",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.3.2"
   }

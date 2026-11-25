@@ -1,8 +1,8 @@
 import { Response } from 'express';
 import Joi from 'joi';
 import path from 'path';
-import { parseBigIntParam } from '../middlewares/auth.middleware';
 import { AppError, asyncHandler } from '../middlewares/error.middleware';
+import { parseBigIntParam } from '../middlewares/validation.middleware';
 import { parseExcelToCurriculumPayload } from '../services/curriculum-import.service';
 import { curriculumService } from '../services/curriculum.service';
 import { ApiResponse, AuthRequest, CurriculumImportPayload } from '../types';
@@ -119,6 +119,72 @@ export class CurriculumController {
       data: curriculum,
     });
   });
+
+  /**
+   * POST /api/v1/academic/curriculum/import-preview
+   * Đọc file Niên giám (.xlsx, .xls, .csv, .json) hoặc templateCode để trả về cấu trúc cho phép chỉnh sửa trước khi lưu (không ghi DB)
+   */
+  previewImportCurriculum = asyncHandler(
+    async (req: AuthRequest, res: Response<ApiResponse>) => {
+      if (req.file) {
+        const ext = path.extname(req.file.originalname).toLowerCase();
+        let payload: CurriculumImportPayload;
+
+        if (ext === '.json') {
+          let parsedJson: any;
+          try {
+            parsedJson = JSON.parse(req.file.buffer.toString('utf-8'));
+          } catch (_e) {
+            throw new AppError(400, 'ERR_ACAD_INVALID_JSON', 'Tệp JSON không đúng cú pháp.');
+          }
+          const { error, value } = importPayloadSchema.validate(parsedJson, {
+            abortEarly: false,
+            stripUnknown: true,
+          });
+          if (error) {
+            throw new AppError(
+              400,
+              'ERR_VALIDATION',
+              'Cấu trúc tệp JSON Niên giám không hợp lệ.',
+              error.details
+            );
+          }
+          payload = value;
+        } else {
+          payload = parseExcelToCurriculumPayload(req.file.buffer, {
+            name: req.body?.name,
+            university: req.body?.university,
+            major: req.body?.major,
+            cohort: req.body?.cohort,
+          });
+        }
+
+        return res.status(200).json({
+          success: true,
+          message:
+            'Đã đọc dữ liệu Niên giám. Vui lòng kiểm tra, chỉnh sửa nếu cần và nhấn Lưu để xác nhận.',
+          data: payload,
+        });
+      }
+
+      if (req.body?.templateCode) {
+        const payload = await curriculumService.getTemplatePayload(
+          String(req.body.templateCode).trim()
+        );
+        return res.status(200).json({
+          success: true,
+          message: 'Đã tải Template mẫu để kiểm tra và chỉnh sửa.',
+          data: payload,
+        });
+      }
+
+      throw new AppError(
+        400,
+        'ERR_VALIDATION',
+        'Vui lòng tải lên tệp Niên giám (.xlsx, .xls, .csv, .json) hoặc chọn mã Template mẫu.'
+      );
+    }
+  );
 
   /**
    * POST /api/v1/academic/curriculum
@@ -252,12 +318,7 @@ export class CurriculumController {
   updateCurriculumCourse = asyncHandler(
     async (req: AuthRequest, res: Response<ApiResponse>) => {
       const userId = req.user!.userId;
-      let courseId: bigint;
-      try {
-        courseId = parseBigIntParam(req.params.curriculumCourseId, 'curriculumCourseId');
-      } catch (_e) {
-        throw new AppError(400, 'ERR_VALIDATION', 'curriculumCourseId không hợp lệ.');
-      }
+      const courseId = parseBigIntParam(req.params.curriculumCourseId, 'curriculumCourseId');
 
       const result = await curriculumService.updateCurriculumCourse(userId, courseId, req.body);
       return res.status(200).json({
@@ -274,12 +335,7 @@ export class CurriculumController {
   deleteCurriculumCourse = asyncHandler(
     async (req: AuthRequest, res: Response<ApiResponse>) => {
       const userId = req.user!.userId;
-      let courseId: bigint;
-      try {
-        courseId = parseBigIntParam(req.params.curriculumCourseId, 'curriculumCourseId');
-      } catch (_e) {
-        throw new AppError(400, 'ERR_VALIDATION', 'curriculumCourseId không hợp lệ.');
-      }
+      const courseId = parseBigIntParam(req.params.curriculumCourseId, 'curriculumCourseId');
 
       await curriculumService.deleteCurriculumCourse(userId, courseId);
       return res.status(200).json({

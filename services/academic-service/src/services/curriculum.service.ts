@@ -266,6 +266,33 @@ export class CurriculumService {
   }
 
   /**
+   * Lấy payload Template Niên giám mẫu để người dùng xem trước & chỉnh sửa trước khi lưu
+   */
+  async getTemplatePayload(templateCode: string): Promise<CurriculumImportPayload> {
+    await this.listTemplates(); // Đảm bảo template mặc định đã được nạp
+
+    const tpl = await prisma.curriculumTemplate.findUnique({
+      where: { code: templateCode },
+    });
+
+    if (!tpl) {
+      throw new AppError(
+        404,
+        'ERR_ACAD_TEMPLATE_NOT_FOUND',
+        `Không tìm thấy Template Niên giám với mã "${templateCode}".`
+      );
+    }
+
+    const rawPayload = JSON.parse(JSON.stringify(tpl.template_data)) as CurriculumImportPayload;
+    return {
+      ...rawPayload,
+      sourceTemplateCode: tpl.code,
+      gradingScale: (tpl.grading_scale as unknown as GradingScaleRule[]) || IUH_GRADING_SCALE,
+      periodConfig: (tpl.period_config as any) || IUH_PERIOD_CONFIG,
+    };
+  }
+
+  /**
    * Khởi tạo Niên giám từ mã Template mẫu (VD: "IUH_KTPM")
    */
   async initFromTemplate(userId: bigint, templateCode: string, replaceExisting = true) {

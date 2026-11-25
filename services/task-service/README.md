@@ -1,9 +1,9 @@
 # Task Service (`task-service`)
 
 ## 1. Tổng quan
-`task-service` chịu trách nhiệm quản lý công việc học tập hằng ngày (Tasks), theo dõi hạn chót (Deadlines), cài đặt nhắc nhở (Reminders), bấm giờ học tập trung (Pomodoro Timer), lịch biểu tổng hợp (Calendar) và thống kê hiệu suất làm việc của sinh viên trong hệ thống **MentorAI (PLMS-AI)**.
+`task-service` chịu trách nhiệm quản lý công việc học tập hằng ngày (Tasks), theo dõi hạn chót (Deadlines), cài đặt nhắc nhở (Reminders), lịch biểu tổng hợp (Calendar) và thống kê hiệu suất hoàn thành công việc của sinh viên trong hệ thống.
 
-- **Base Path qua Gateway**: `/api/v1/tasks`, `/api/v1/pomodoro`, `/api/v1/calendar`
+- **Base Path qua Gateway**: `/api/v1/tasks`, `/api/v1/calendar`
 - **Xác thực**: Nhận thông tin định danh sinh viên qua header `X-User-Id` được chuyển tiếp từ `api-gateway`.
 
 ---
@@ -35,24 +35,13 @@ Phục vụ các tác vụ: *Quản lý Deadline & Thiết lập nhắc nhở*.
 
 ---
 
-### 2.3. Nhóm API Bấm giờ học tập trung (`/api/v1/pomodoro`)
-Phục vụ tác vụ: *Bấm giờ học tập trung (Pomodoro Timer)*.
-
-| Phương thức | Endpoint | Mô tả chức năng |
-| :--- | :--- | :--- |
-| `POST` | `/api/v1/pomodoro/sessions/start` | Bắt đầu một phiên học tập trung (gắn với `taskId` hoặc `courseId`, thiết lập thời lượng 25p/50p). |
-| `PATCH` | `/api/v1/pomodoro/sessions/{sessionId}/complete` | Kết thúc/hoàn thành phiên Pomodoro và ghi nhận số phút thực tế đã học. |
-| `GET` | `/api/v1/pomodoro/sessions/history` | Xem lịch sử các phiên bấm giờ học tập trong ngày/tuần. |
-
----
-
-### 2.4. Nhóm API Lịch biểu & Thống kê hiệu suất (`/api/v1/calendar`, `/api/v1/tasks/analytics`)
-Phục vụ các tác vụ: *Xem lịch biểu tổng hợp*, *Xem thống kê giờ học & Tỷ lệ hoàn thành Task*.
+### 2.3. Nhóm API Lịch biểu & Thống kê hiệu suất (`/api/v1/calendar`, `/api/v1/tasks/analytics`)
+Phục vụ các tác vụ: *Xem lịch biểu tổng hợp*, *Xem thống kê tỷ lệ hoàn thành Task*.
 
 | Phương thức | Endpoint | Mô tả chức năng |
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/calendar/events` | **(Xem lịch biểu tổng hợp)** Lấy toàn bộ sự kiện trong khoảng thời gian (`startDate`, `endDate`), tự động gộp cả Thời khóa biểu môn học (gọi từ `academic-service`), các mốc Deadline và lịch tự học. |
-| `GET` | `/api/v1/tasks/analytics/productivity` | **(Phục vụ Dashboard)** Trả về tổng số giờ học Pomodoro theo môn/tuần và tỷ lệ hoàn thành Task đúng hạn vs trễ hạn. |
+| `GET` | `/api/v1/tasks/analytics/productivity` | **(Phục vụ thống kê)** Trả về tỷ lệ hoàn thành Task đúng hạn vs trễ hạn, theo môn học và theo ngày. |
 
 ---
 
@@ -63,7 +52,7 @@ Các API nội bộ chỉ giao tiếp trong mạng Docker/Kubernetes giữa các
 
 | Phương thức & Endpoint nội bộ | Service gọi | Mục đích sử dụng |
 | :--- | :--- | :--- |
-| `GET /internal/tasks/users/{userId}/workload` | `ai-assistant-service` | Lấy danh sách các task chưa hoàn thành, các deadline sắp tới và thống kê giờ học Pomodoro để AI tối ưu lịch học. |
+| `GET /internal/tasks/users/{userId}/workload` | `ai-assistant-service` | Lấy danh sách các task chưa hoàn thành, các deadline sắp tới và lịch tự học để AI tối ưu lịch học. |
 | `POST /internal/tasks/bulk-create` | `ai-assistant-service` | Tạo hàng loạt task mới khi sinh viên bấm áp dụng kết quả từ tính năng `AI Task Breakdown` hoặc `Gợi ý lịch tự học`. |
 
 ### 3.2. Internal APIs mà `task-service` gọi sang service khác (Outbound)
@@ -71,4 +60,44 @@ Các API nội bộ chỉ giao tiếp trong mạng Docker/Kubernetes giữa các
 | Service đích | Phương thức & Endpoint nội bộ | Mục đích sử dụng |
 | :--- | :--- | :--- |
 | `academic-service` | `GET /internal/academic/users/{userId}/schedule` | Lấy lịch học cố định trên trường của sinh viên để gộp vào API Lịch biểu tổng hợp (`GET /api/v1/calendar/events`). |
+
+---
+
+## 4. Cấu trúc Thư mục & Cấu hình Chạy
+```text
+services/task-service/
+├── prisma/
+│   ├── migrations/
+│   └── schema.prisma
+├── src/
+│   ├── config/          # env, database
+│   ├── controllers/     # task, calendar, internal
+│   ├── middlewares/     # auth, validation, error
+│   ├── routes/          # task.routes, calendar.routes, internal.routes
+│   ├── services/        # task, calendar, academic-client, internal
+│   ├── types/
+│   ├── utils/           # logger, date.util
+│   └── index.ts
+├── .env.example
+├── package.json
+├── README.md
+└── tsconfig.json
+```
+
+### Biến môi trường (`.env`)
+Sao chép `.env.example` thành `.env` và điền `DATABASE_URL` từ Neon (`?sslmode=require&schema=task_service`) cùng `JWT_ACCESS_SECRET` khớp với `api-gateway` và `auth-user-service`:
+```bash
+cp .env.example .env
+```
+
+### Lệnh thường dùng
+```bash
+npm install
+npm run prisma:generate
+npm run prisma:deploy   # hoặc npm run prisma:push nếu đồng bộ nhanh schema lên Neon
+npm run dev             # chạy development trên cổng 8003
+npm run typecheck       # kiểm tra kiểu TypeScript
+npm run build           # biên dịch dist/ và copy dist/generated
+npm start               # chạy production (node --use-system-ca dist/index.js)
+```
 

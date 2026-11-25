@@ -5,6 +5,7 @@ import { AuthLayout } from '../components/layout/AuthLayout';
 import { Input } from '../components/common/Input';
 import { Button } from '../components/common/Button';
 import { useAuthStore } from '../stores/authStore';
+import { getApiErrorMessage } from '../utils/errorHandler';
 
 export const LoginPage: React.FC = () => {
   const navigate = useNavigate();
@@ -15,20 +16,18 @@ export const LoginPage: React.FC = () => {
   const validate = () => {
     let isValid = true;
     const newErrors = { email: '', password: '' };
+    const trimmedEmail = formData.email.trim();
 
-    if (!formData.email) {
+    if (!trimmedEmail) {
       newErrors.email = 'Vui lòng nhập email';
       isValid = false;
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       newErrors.email = 'Email không hợp lệ';
       isValid = false;
     }
 
     if (!formData.password) {
       newErrors.password = 'Vui lòng nhập mật khẩu';
-      isValid = false;
-    } else if (formData.password.length < 8) {
-      newErrors.password = 'Mật khẩu phải có ít nhất 8 ký tự';
       isValid = false;
     }
 
@@ -49,16 +48,19 @@ export const LoginPage: React.FC = () => {
     if (!validate()) return;
 
     try {
-      await login(formData);
+      await login({
+        email: formData.email.trim(),
+        password: formData.password,
+      });
       toast.success('Đăng nhập thành công!');
       navigate('/dashboard');
-    } catch (error: any) {
-      toast.error(error.response?.data?.error?.message || 'Email hoặc mật khẩu không chính xác');
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, 'Email hoặc mật khẩu không chính xác.'));
     }
   };
 
   return (
-    <AuthLayout title="Đăng nhập" description="Tiếp tục hành trình học tập của bạn trên Mentorai.">
+    <AuthLayout title="Đăng nhập" description="Tiếp tục hành trình học tập của bạn.">
       <form className="space-y-1" onSubmit={handleSubmit}>
         <Input
           label="Email"

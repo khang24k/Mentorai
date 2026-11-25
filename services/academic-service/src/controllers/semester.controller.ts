@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import Joi from 'joi';
-import { parseBigIntParam } from '../middlewares/auth.middleware';
-import { AppError, asyncHandler } from '../middlewares/error.middleware';
+import { asyncHandler } from '../middlewares/error.middleware';
+import { parseBigIntParam } from '../middlewares/validation.middleware';
 import { EnrollCourseItemInput, semesterService } from '../services/semester.service';
 import { ApiResponse, AuthRequest } from '../types';
 
@@ -92,12 +92,7 @@ export class SemesterController {
    */
   updateSemester = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let semesterId: bigint;
-    try {
-      semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'semesterId không hợp lệ.');
-    }
+    const semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
 
     const updated = await semesterService.updateSemester(userId, semesterId, req.body);
     return res.status(200).json({
@@ -112,12 +107,7 @@ export class SemesterController {
    */
   deleteSemester = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let semesterId: bigint;
-    try {
-      semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'semesterId không hợp lệ.');
-    }
+    const semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
 
     await semesterService.deleteSemester(userId, semesterId);
     return res.status(200).json({
@@ -131,12 +121,7 @@ export class SemesterController {
    */
   enrollCourses = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let semesterId: bigint;
-    try {
-      semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'semesterId không hợp lệ.');
-    }
+    const semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
 
     const body = req.body;
     const items: EnrollCourseItemInput[] = Array.isArray(body.courses)

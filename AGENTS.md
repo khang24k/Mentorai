@@ -1,14 +1,14 @@
-# MentorAI (PLMS-AI) — Kiến trúc Microservices & Quy tắc Phát triển
+# Kiến trúc Microservices & Quy tắc Phát triển Hệ thống
 
 ## 1. Tổng quan Kiến trúc Hệ thống
-Hệ thống **MentorAI** được thiết kế theo kiến trúc Microservices gồm **1 API Gateway** và **4 Core Services** nằm trong thư mục `services/`, cùng ứng dụng Frontend tại `web-app/`:
+Hệ thống được thiết kế theo kiến trúc Microservices gồm **1 API Gateway** và **4 Core Services** nằm trong thư mục `services/`, cùng ứng dụng Frontend tại `web-app/`:
 
 | Service | Thư mục | Base Path (Public qua Gateway) | Trách nhiệm chính |
 | :--- | :--- | :--- | :--- |
 | **`api-gateway`** | `services/api-gateway` | Entry Point (`:8000`) | Xác thực JWT Token tập trung, gắn header `X-User-Id`, reverse proxy, rate-limit, hỗ trợ SSE (`X-Accel-Buffering: no`), chặn truy cập `/internal/*` từ bên ngoài. |
-| **`auth-user-service`** | `services/auth-user-service` | `/api/v1/auth`<br>`/api/v1/users` | Đăng ký, đăng nhập, refresh token, đăng xuất, quên/đặt lại mật khẩu; quản lý hồ sơ sinh viên, avatar, GPA mục tiêu, đổi mật khẩu. |
+| **`auth-user-service`** | `services/auth-user-service` | `/api/v1/auth`<br>`/api/v1/users` | Đăng ký, đăng nhập, refresh token, đăng xuất, quên/đặt lại mật khẩu; quản lý hồ sơ sinh viên, đổi mật khẩu. |
 | **`academic-service`** | `services/academic-service` | `/api/v1/academic` | Quản lý khung chương trình đào tạo (Niên giám), tiến độ tín chỉ & môn tiên quyết, học kỳ, môn học & lịch học trên trường, tài liệu môn học, điểm thành phần & thống kê GPA/CPA. |
-| **`task-service`** | `services/task-service` | `/api/v1/tasks`<br>`/api/v1/pomodoro`<br>`/api/v1/calendar` | Quản lý Task hằng ngày (Kanban/filter), Deadline & nhắc nhở, bấm giờ Pomodoro, lịch biểu tổng hợp (gộp thời khóa biểu từ `academic-service`) & thống kê hiệu suất. |
+| **`task-service`** | `services/task-service` | `/api/v1/tasks`<br>`/api/v1/calendar` | Quản lý Task hằng ngày (Kanban/filter), Deadline & nhắc nhở, lịch biểu tổng hợp (gộp thời khóa biểu từ `academic-service`) & thống kê hiệu suất. |
 | **`ai-assistant-service`** | `services/ai-assistant-service` | `/api/v1/ai` | Hội thoại hỏi đáp AI (SSE Streaming), chia nhỏ mục tiêu (`task-breakdown`), tối ưu lịch tự học (`schedule-optimizer`), cố vấn học tập (`academic-advisor`), tóm tắt tài liệu (`summarize`) & tạo câu hỏi ôn tập (`quizzes`). |
 
 > **Quy tắc quan trọng**:
@@ -41,7 +41,7 @@ Các API bắt đầu bằng tiền tố `/internal/*` chỉ dùng cho giao ti�
 | `academic-service` | `GET /internal/academic/users/{userId}/schedule` | `task-service`, `ai-assistant-service` | Lấy lịch học cố định trên trường để gộp vào `Calendar` hoặc để AI tìm khung giờ trống. |
 | `academic-service` | `GET /internal/academic/users/{userId}/performance-summary` | `ai-assistant-service` | Lấy GPA các kỳ, môn đang học và điểm thành phần để AI phân tích đưa lời khuyên. |
 | `academic-service` | `GET /internal/academic/materials/{materialId}/content` | `ai-assistant-service` | Lấy đường dẫn file hoặc nội dung văn bản tài liệu môn học để AI tóm tắt và tạo quiz. |
-| `task-service` | `GET /internal/tasks/users/{userId}/workload` | `ai-assistant-service` | Lấy danh sách task tồn đọng, deadline sắp tới và giờ học Pomodoro để AI tối ưu lịch học. |
+| `task-service` | `GET /internal/tasks/users/{userId}/workload` | `ai-assistant-service` | Lấy danh sách task tồn đọng, deadline sắp tới và lịch tự học để AI tối ưu lịch học. |
 | `task-service` | `POST /internal/tasks/bulk-create` | `ai-assistant-service` | Tạo hàng loạt task mới khi sinh viên áp dụng kết quả từ `AI Task Breakdown` hoặc `Gợi ý lịch tự học`. |
 
 ---

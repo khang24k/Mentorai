@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { academicApi, AcademicCourse } from '../api/academicApi';
+import { getApiErrorMessage } from '../utils/errorHandler';
 
 interface AcademicCourseState {
   courses: AcademicCourse[];
@@ -17,8 +18,8 @@ export const useSubjectStore = create<AcademicCourseState>((set) => ({
     try {
       const response = await academicApi.getCourses();
       set({ courses: response.data || [], error: null });
-    } catch (error: any) {
-      set({ error: error.response?.data?.error?.message || error.message || 'Không tải được môn học.' });
+    } catch (error: unknown) {
+      set({ error: getApiErrorMessage(error, 'Không tải được môn học.') });
     } finally {
       set({ isLoading: false });
     }

@@ -2,8 +2,8 @@ import fs from 'fs';
 import { Response } from 'express';
 import Joi from 'joi';
 import { CourseStatus, MaterialType } from '../generated/client';
-import { parseBigIntParam } from '../middlewares/auth.middleware';
 import { AppError, asyncHandler } from '../middlewares/error.middleware';
+import { parseBigIntParam } from '../middlewares/validation.middleware';
 import { courseService } from '../services/course.service';
 import { materialService } from '../services/material.service';
 import { ApiResponse, AuthRequest } from '../types';
@@ -40,6 +40,9 @@ const scheduleItemSchema = Joi.object({
 });
 
 export const updateCourseSchema = Joi.object({
+  semesterId: Joi.alternatives()
+    .try(Joi.string().pattern(/^\d+$/), Joi.number().integer().positive())
+    .optional(),
   subjectCode: Joi.string().trim().max(50).allow('', null).optional(),
   classCode: Joi.string().trim().max(80).allow('', null).optional(),
   name: Joi.string().trim().max(255).optional(),
@@ -69,14 +72,10 @@ export class CourseController {
   listCourses = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
 
-    let semesterId: bigint | undefined;
-    if (req.query.semesterId !== undefined && String(req.query.semesterId).trim() !== '') {
-      try {
-        semesterId = parseBigIntParam(String(req.query.semesterId), 'semesterId');
-      } catch (_e) {
-        throw new AppError(400, 'ERR_VALIDATION', 'semesterId không hợp lệ.');
-      }
-    }
+    const semesterId =
+      req.query.semesterId !== undefined && String(req.query.semesterId).trim() !== ''
+        ? parseBigIntParam(String(req.query.semesterId), 'semesterId')
+        : undefined;
 
     let statuses: CourseStatus[] | undefined;
     if (req.query.status) {
@@ -124,12 +123,7 @@ export class CourseController {
    */
   getCourseDetail = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let courseId: bigint;
-    try {
-      courseId = parseBigIntParam(req.params.courseId, 'courseId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'courseId không hợp lệ.');
-    }
+    const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
     const course = await courseService.getCourseDetail(userId, courseId);
     return res.status(200).json({
@@ -143,12 +137,7 @@ export class CourseController {
    */
   updateCourse = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let courseId: bigint;
-    try {
-      courseId = parseBigIntParam(req.params.courseId, 'courseId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'courseId không hợp lệ.');
-    }
+    const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
     const result = await courseService.updateCourse(userId, courseId, req.body);
     return res.status(200).json({
@@ -166,12 +155,7 @@ export class CourseController {
    */
   deleteCourse = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let courseId: bigint;
-    try {
-      courseId = parseBigIntParam(req.params.courseId, 'courseId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'courseId không hợp lệ.');
-    }
+    const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
     await courseService.deleteCourse(userId, courseId);
     return res.status(200).json({
@@ -186,12 +170,7 @@ export class CourseController {
   listCourseMaterials = asyncHandler(
     async (req: AuthRequest, res: Response<ApiResponse>) => {
       const userId = req.user!.userId;
-      let courseId: bigint;
-      try {
-        courseId = parseBigIntParam(req.params.courseId, 'courseId');
-      } catch (_e) {
-        throw new AppError(400, 'ERR_VALIDATION', 'courseId không hợp lệ.');
-      }
+      const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
       let materialType: MaterialType | undefined;
       if (req.query.materialType) {
@@ -225,12 +204,7 @@ export class CourseController {
   createCourseMaterial = asyncHandler(
     async (req: AuthRequest, res: Response<ApiResponse>) => {
       const userId = req.user!.userId;
-      let courseId: bigint;
-      try {
-        courseId = parseBigIntParam(req.params.courseId, 'courseId');
-      } catch (_e) {
-        throw new AppError(400, 'ERR_VALIDATION', 'courseId không hợp lệ.');
-      }
+      const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
       const rawType = req.body?.materialType
         ? String(req.body.materialType).trim().toUpperCase()
@@ -266,12 +240,7 @@ export class CourseController {
    */
   downloadOrViewMaterial = asyncHandler(async (req: AuthRequest, res: Response) => {
     const userId = req.user!.userId;
-    let materialId: bigint;
-    try {
-      materialId = parseBigIntParam(req.params.materialId, 'materialId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'materialId không hợp lệ.');
-    }
+    const materialId = parseBigIntParam(req.params.materialId, 'materialId');
 
     const result = await materialService.getMaterialForDownload(userId, materialId);
     if (result.isFileDownload) {
@@ -297,12 +266,7 @@ export class CourseController {
    */
   deleteMaterial = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let materialId: bigint;
-    try {
-      materialId = parseBigIntParam(req.params.materialId, 'materialId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'materialId không hợp lệ.');
-    }
+    const materialId = parseBigIntParam(req.params.materialId, 'materialId');
 
     await materialService.deleteMaterial(userId, materialId);
     return res.status(200).json({

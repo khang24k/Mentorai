@@ -1,5 +1,6 @@
 import { Request, Response, NextFunction, RequestHandler } from 'express';
 import multer from 'multer';
+import { env } from '../config/env';
 import { ApiResponse } from '../types';
 import { logger } from '../utils/logger';
 
@@ -23,13 +24,27 @@ export const asyncHandler = (
   };
 };
 
+export const notFoundHandler = (req: Request, res: Response<ApiResponse>) => {
+  return res.status(404).json({
+    success: false,
+    error: {
+      code: 'ERR_NOT_FOUND',
+      message: `Route ${req.method} ${req.originalUrl} not found`,
+    },
+  });
+};
+
 export const errorMiddleware = (
   err: any,
   req: Request,
   res: Response<ApiResponse>,
-  _next: NextFunction
+  next: NextFunction
 ) => {
   logger.error(`Error on ${req.method} ${req.originalUrl}:`, err);
+
+  if (res.headersSent) {
+    return next(err);
+  }
 
   if (err instanceof AppError) {
     return res.status(err.statusCode).json({
@@ -52,14 +67,13 @@ export const errorMiddleware = (
     });
   }
 
-  // Xử lý lỗi Prisma phổ biến
   if (err?.code === 'P2002') {
     return res.status(409).json({
       success: false,
       error: {
         code: 'ERR_ACAD_DUPLICATE',
         message: 'Dữ liệu bị trùng lặp với bản ghi đã tồn tại.',
-        details: err.meta,
+        details: env.NODE_ENV === 'production' ? undefined : err.meta,
       },
     });
   }
@@ -82,4 +96,3 @@ export const errorMiddleware = (
     },
   });
 };
-

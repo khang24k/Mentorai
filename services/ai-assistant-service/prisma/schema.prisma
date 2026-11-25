@@ -1,0 +1,145 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum MessageRole {
+  USER
+  ASSISTANT
+  SYSTEM
+  TOOL
+}
+
+enum ArtifactType {
+  SUMMARY
+  QUIZ
+}
+
+enum ProposalType {
+  TASK_BREAKDOWN
+  SCHEDULE_OPTIMIZER
+}
+
+enum ProposalStatus {
+  PENDING
+  APPLIED
+  DISCARDED
+}
+
+// ==========================================
+// 1. HỘI THOẠI & BỘ NHỚ (CONVERSATIONS)
+// ==========================================
+
+model AiConversation {
+  id              BigInt    @id @default(autoincrement())
+  user_id         BigInt
+  course_id       BigInt?
+  course_name     String?   @db.VarChar(255)
+  title           String    @db.VarChar(255)
+  rolling_summary String?   @db.Text
+  last_message_at DateTime  @default(now())
+  created_at      DateTime  @default(now())
+  updated_at      DateTime  @updatedAt
+
+  messages AiMessage[]
+
+  @@index([user_id, last_message_at])
+  @@index([user_id, course_id])
+  @@map("ai_conversations")
+}
+
+model AiMessage {
+  id                BigInt      @id @default(autoincrement())
+  conversation_id   BigInt
+  user_id           BigInt
+  role              MessageRole
+  content           String      @db.Text
+  citations         Json?
+  tool_calls        Json?
+  model_used        String?     @db.VarChar(120)
+  prompt_tokens     Int?
+  completion_tokens Int?
+  created_at        DateTime    @default(now())
+
+  conversation AiConversation @relation(fields: [conversation_id], references: [id], onDelete: Cascade)
+
+  @@index([conversation_id, created_at])
+  @@index([user_id])
+  @@map("ai_messages")
+}
+
+// ==========================================
+// 2. KHO CHỈ MỤC HYBRID RAG (DOCUMENT CHUNKS)
+// ==========================================
+
+model AiDocumentChunk {
+  id              BigInt   @id @default(autoincrement())
+  user_id         BigInt
+  course_id       BigInt
+  material_id     BigInt
+  content_hash    String   @db.VarChar(64)
+  chunk_index     Int
+  chunk_text      String   @db.Text
+  contextual_text String   @db.Text
+  embedding_json  Json?
+  metadata        Json?
+  created_at      DateTime @default(now())
+  updated_at      DateTime @updatedAt
+
+  @@unique([material_id, chunk_index])
+  @@index([user_id, course_id])
+  @@index([material_id, content_hash])
+  @@map("ai_document_chunks")
+}
+
+// ==========================================
+// 3. CACHE TÓM TẮT & QUIZ TÀI LIỆU
+// ==========================================
+
+model AiMaterialArtifact {
+  id            BigInt       @id @default(autoincrement())
+  user_id       BigInt
+  material_id   BigInt
+  artifact_type ArtifactType
+  content_hash  String       @db.VarChar(64)
+  config_hash   String       @db.VarChar(64)
+  payload       Json
+  model_used    String?      @db.VarChar(120)
+  created_at    DateTime     @default(now())
+  updated_at    DateTime     @updatedAt
+
+  @@unique([material_id, artifact_type, content_hash, config_hash])
+  @@index([user_id, material_id])
+  @@map("ai_material_artifacts")
+}
+
+// ==========================================
+// 4. BẢN NHÁP LẬP KẾ HOẠCH (TASK BREAKDOWN / SCHEDULE)
+// ==========================================
+
+model AiPlanProposal {
+  id             BigInt         @id @default(autoincrement())
+  user_id        BigInt
+  proposal_type  ProposalType
+  course_id      BigInt?
+  input_params   Json
+  proposed_tasks Json
+  summary        String?        @db.Text
+  status         ProposalStatus @default(PENDING)
+  applied_at     DateTime?
+  created_at     DateTime       @default(now())
+  updated_at     DateTime       @updatedAt
+
+  @@index([user_id, proposal_type, created_at])
+  @@index([user_id, status])
+  @@map("ai_plan_proposals")
+}

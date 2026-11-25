@@ -17,13 +17,6 @@ export class UserController {
     } catch (error) { next(error); }
   }
 
-  static async updateAvatar(req: AuthRequest, res: Response, next: NextFunction) {
-    try {
-      const profile = await AuthService.updateAvatar(req.user!.userId, req.body.avatarUrl);
-      res.json({ success: true, data: profile });
-    } catch (error) { next(error); }
-  }
-
   static async changePassword(req: AuthRequest, res: Response, next: NextFunction) {
     try {
       const result = await AuthService.changePassword(req.user!.userId, req.body);

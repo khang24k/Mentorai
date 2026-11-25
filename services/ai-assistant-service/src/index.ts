@@ -1,0 +1,91 @@
+import express, { Express, Request, Response } from 'express';
+import cors from 'cors';
+import helmet from 'helmet';
+import morgan from 'morgan';
+import { env } from './config/env';
+import prisma from './config/database';
+import { errorMiddleware, notFoundHandler } from './middlewares/error.middleware';
+import aiRoutes from './routes/ai.routes';
+import { openRouterService } from './services/openrouter.service';
+import { logger } from './utils/logger';
+
+// Hỗ trợ tuần tự hóa BigInt sang JSON an toàn
+(BigInt.prototype as any).toJSON = function () {
+  return this.toString();
+};
+
+export const app: Express = express();
+
+app.use(helmet());
+app.use(cors());
+app.use(express.json({ limit: '5mb' }));
+app.use(express.urlencoded({ extended: true }));
+app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
+
+app.get('/health', async (_req: Request, res: Response) => {
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json({
+      status: 'ok',
+      service: 'ai-assistant-service',
+      database: 'connected',
+      openrouterConfigured: openRouterService.isConfigured(),
+      models: {
+        chat: env.AI_MODEL_CHAT,
+        reasoning: env.AI_MODEL_REASONING,
+        embedding: env.AI_MODEL_EMBEDDING,
+      },
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    logger.error('Health check failed - Database unreachable:', error);
+    res.status(503).json({
+      status: 'degraded',
+      service: 'ai-assistant-service',
+      database: 'disconnected',
+      timestamp: new Date().toISOString(),
+    });
+  }
+});
+
+// Public AI Assistant APIs (qua api-gateway)
+app.use('/api/v1/ai', aiRoutes);
+
+app.use(notFoundHandler);
+app.use(errorMiddleware);
+
+let server: ReturnType<Express['listen']> | undefined;
+
+const startServer = () => {
+  server = app.listen(env.PORT, () => {
+    logger.info(`AI Assistant Service is running on port ${env.PORT}`);
+    logger.info(`Environment: ${env.NODE_ENV}`);
+    logger.info(
+      `OpenRouter configured: ${openRouterService.isConfigured() ? 'YES' : 'NO (Grounded Fallback Mode)'}`
+    );
+  });
+};
+
+const shutdown = async (signal: string) => {
+  logger.info(`Received ${signal}. Shutting down gracefully...`);
+  if (server) {
+    server.close(async () => {
+      logger.info('HTTP server closed.');
+      await prisma.$disconnect();
+      logger.info('Database connection closed.');
+      process.exit(0);
+    });
+  } else {
+    await prisma.$disconnect();
+    process.exit(0);
+  }
+};
+
+process.on('SIGTERM', () => shutdown('SIGTERM'));
+process.on('SIGINT', () => shutdown('SIGINT'));
+
+if (require.main === module) {
+  startServer();
+}
+
+export default app;

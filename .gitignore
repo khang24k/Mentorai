@@ -34,5 +34,4 @@ Thumbs.db
 generated/
 
 # Uploaded files (local storage)
-uploads/*
-!uploads/.gitkeep
+uploads/

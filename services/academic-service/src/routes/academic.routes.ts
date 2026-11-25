@@ -32,6 +32,11 @@ router.use(authMiddleware);
 router.get('/curriculum/templates', curriculumController.getTemplates);
 router.get('/curriculum', curriculumController.getCurriculum);
 router.post(
+  '/curriculum/import-preview',
+  curriculumUpload.single('file'),
+  curriculumController.previewImportCurriculum
+);
+router.post(
   '/curriculum',
   curriculumUpload.single('file'),
   curriculumController.createOrImportCurriculum

@@ -37,6 +37,7 @@ export interface CourseScheduleInput {
 }
 
 export interface UpdateCourseInput {
+  semesterId?: string | number;
   subjectCode?: string | null;
   classCode?: string | null;
   name?: string;
@@ -300,6 +301,40 @@ export class CourseService {
       throw new AppError(404, 'ERR_ACAD_COURSE_NOT_FOUND', 'Không tìm thấy môn học.');
     }
 
+    let targetSemester = existing.semester;
+    if (input.semesterId !== undefined && input.semesterId !== null) {
+      const targetSemesterId = BigInt(String(input.semesterId));
+      if (targetSemesterId !== existing.semester_id) {
+        const destSemester = await prisma.semester.findUnique({
+          where: { id: targetSemesterId },
+        });
+        if (!destSemester || destSemester.user_id !== userId) {
+          throw new AppError(404, 'ERR_ACAD_SEMESTER_NOT_FOUND', 'Không tìm thấy học kỳ đích.');
+        }
+
+        if (existing.curriculum_course_id !== null) {
+          const duplicateInDest = await prisma.course.findFirst({
+            where: {
+              user_id: userId,
+              semester_id: targetSemesterId,
+              curriculum_course_id: existing.curriculum_course_id,
+              status: { not: CourseStatus.WITHDRAWN },
+              id: { not: courseId },
+            },
+          });
+          if (duplicateInDest) {
+            throw new AppError(
+              409,
+              'ERR_ACAD_ALREADY_ENROLLED_IN_SEMESTER',
+              `Môn "${existing.name}" đã có trong học kỳ "${destSemester.name}".`
+            );
+          }
+        }
+
+        targetSemester = destSemester;
+      }
+    }
+
     const curriculum = await prisma.curriculum.findUnique({
       where: { user_id: userId },
     });
@@ -320,8 +355,8 @@ export class CourseService {
                 input.instructorName !== undefined
                   ? input.instructorName
                   : existing.instructor_name,
-              semesterStartDate: existing.semester.start_date,
-              semesterEndDate: existing.semester.end_date,
+              semesterStartDate: targetSemester.start_date,
+              semesterEndDate: targetSemester.end_date,
             })
           )
         : undefined;
@@ -354,6 +389,7 @@ export class CourseService {
       await tx.course.update({
         where: { id: courseId },
         data: {
+          semester_id: targetSemester.id !== existing.semester_id ? targetSemester.id : undefined,
           subject_code:
             input.subjectCode !== undefined
               ? input.subjectCode?.trim() || null
@@ -415,7 +451,7 @@ export class CourseService {
       normalizedSchedules !== undefined && normalizedSchedules.length > 0
         ? await this.detectSemesterScheduleConflicts(
             userId,
-            existing.semester_id,
+            targetSemester.id,
             courseId,
             normalizedSchedules
           )

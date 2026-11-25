@@ -25,6 +25,8 @@
 
   html {
     font-size: 18px; /* Tăng kích thước chữ cơ sở lên 2 đơn vị (từ 16px -> 18px) */
+    touch-action: pan-x pan-y;
+    -webkit-text-size-adjust: 100%;
   }
 
   body {
@@ -32,6 +34,7 @@
     font-size: 1rem;
     color: #1e293b;
     background-color: #f0f5fa;
+    touch-action: pan-x pan-y;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
   }

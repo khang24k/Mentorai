@@ -1,44 +1,64 @@
 import { Router } from 'express';
-import { createProxyMiddleware, fixRequestBody } from 'http-proxy-middleware';
-import { proxyConfigs } from '../config/proxy.config';
-import { logger } from '../utils/logger';
+import { createProxyMiddleware } from 'http-proxy-middleware';
+import { env } from '../config/env';
+import { matchesRoutePrefix, proxyConfigs } from '../config/proxy.config';
 import { ApiResponse } from '../types';
+import { logger } from '../utils/logger';
 
 export const proxyRoutes = Router();
 
-proxyConfigs.forEach(config => {
+proxyConfigs.forEach((config) => {
   proxyRoutes.use(
     createProxyMiddleware({
       target: config.target,
       changeOrigin: true,
-      pathFilter: config.context,
-      pathRewrite: config.pathRewrite,
+      pathFilter: (pathname) => matchesRoutePrefix(pathname, config.context),
       on: {
-        proxyReq: (proxyReq, req: any, res) => {
-          logger.info(`Proxying request: ${req.method} ${req.url} -> ${config.target}${req.url}`);
-          // Fix body parser issues if bodyParser was used before proxy
-          fixRequestBody(proxyReq, req);
+        proxyReq: (proxyReq, req) => {
+          const userIdHeader = req.headers['x-user-id'];
+          const userId = Array.isArray(userIdHeader) ? userIdHeader[0] : userIdHeader;
+
+          if (typeof userId === 'string' && userId.trim()) {
+            proxyReq.setHeader('X-User-Id', userId.trim());
+          } else {
+            proxyReq.removeHeader('x-user-id');
+          }
+
+          if (env.NODE_ENV !== 'production') {
+            logger.info(`Proxying ${req.method} ${req.url} -> ${config.target}${req.url}`);
+          }
         },
-        proxyRes: (proxyRes, req, res) => {
+        proxyRes: (proxyRes, _req, res) => {
           if (config.isSSE) {
+            proxyRes.headers['x-accel-buffering'] = 'no';
             res.setHeader('X-Accel-Buffering', 'no');
+            if (!proxyRes.headers['cache-control']) {
+              proxyRes.headers['cache-control'] = 'no-cache';
+              res.setHeader('Cache-Control', 'no-cache');
+            }
           }
         },
-        error: (err, req, res: any) => {
-          logger.error(`Proxy Error on ${config.context}: ${err.message}`);
-          if (!res.headersSent) {
-            const response: ApiResponse = {
-              success: false,
-              error: {
-                code: 'ERR_SYS_503',
-                message: 'Service Unavailable',
-                details: err.message,
-              }
-            };
+        error: (err, _req, res: any) => {
+          logger.error(`Proxy error on ${config.context}: ${err.message}`);
+          if (res.headersSent) return;
+
+          const response: ApiResponse = {
+            success: false,
+            error: {
+              code: 'ERR_SYS_503',
+              message: 'Service Unavailable',
+              ...(env.NODE_ENV !== 'production' ? { details: err.message } : {}),
+            },
+          };
+
+          if (typeof res.status === 'function') {
             res.status(503).json(response);
+          } else if (typeof res.writeHead === 'function') {
+            res.writeHead(503, { 'Content-Type': 'application/json' });
+            res.end(JSON.stringify(response));
           }
-        }
-      }
+        },
+      },
     })
   );
 });

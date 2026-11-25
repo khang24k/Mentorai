@@ -8,3 +8,8 @@ export interface ApiResponse<T = any> {
     details?: any;
   };
 }
+
+export interface JwtPayload {
+  userId?: string | number;
+  email?: string;
+}

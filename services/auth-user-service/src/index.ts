@@ -7,23 +7,22 @@ import prisma from './config/database';
 import { errorMiddleware } from './middlewares/error.middleware';
 import authRoutes from './routes/auth.routes';
 import userRoutes from './routes/user.routes';
+import { ApiResponse } from './types';
 import { logger } from './utils/logger';
 
-// BigInt JSON serialization fix
+// Serialize BigInt values as strings in JSON responses
 (BigInt.prototype as any).toJSON = function () {
   return this.toString();
 };
 
-const app: Express = express();
+export const app: Express = express();
 
-// Middlewares
 app.use(helmet());
 app.use(cors());
 app.use(express.json());
 app.use(morgan('dev'));
 
-// Health check endpoint (xác thực cả kết nối Database thực tế)
-app.get('/health', async (req: Request, res: Response) => {
+app.get('/health', async (_req: Request, res: Response) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
     res.status(200).json({
@@ -43,27 +42,29 @@ app.get('/health', async (req: Request, res: Response) => {
   }
 });
 
-// Routes
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', userRoutes);
 
-// Error handling
+app.use((req: Request, res: Response<ApiResponse>) => {
+  res.status(404).json({
+    success: false,
+    error: {
+      code: 'ERR_NOT_FOUND',
+      message: `Route ${req.method} ${req.originalUrl} not found`,
+    },
+  });
+});
+
 app.use(errorMiddleware);
 
-let server: any;
+let server: ReturnType<Express['listen']> | undefined;
 
 const startServer = () => {
-  try {
-    server = app.listen(env.PORT, () => {
-      logger.info(`Auth User Service is running on port ${env.PORT}`);
-    });
-  } catch (error) {
-    logger.error('Failed to start server:', error);
-    process.exit(1);
-  }
+  server = app.listen(env.PORT, () => {
+    logger.info(`Auth User Service is running on port ${env.PORT}`);
+  });
 };
 
-// Graceful shutdown handling
 const shutdown = async (signal: string) => {
   logger.info(`Received ${signal}. Shutting down gracefully...`);
   if (server) {
@@ -74,6 +75,7 @@ const shutdown = async (signal: string) => {
       process.exit(0);
     });
   } else {
+    await prisma.$disconnect();
     process.exit(0);
   }
 };
@@ -81,4 +83,8 @@ const shutdown = async (signal: string) => {
 process.on('SIGTERM', () => shutdown('SIGTERM'));
 process.on('SIGINT', () => shutdown('SIGINT'));
 
-startServer();
+if (require.main === module) {
+  startServer();
+}
+
+export default app;

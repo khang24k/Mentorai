@@ -1,42 +1,70 @@
 import { Response, NextFunction } from 'express';
+import jwt from 'jsonwebtoken';
 import { ApiResponse, AuthRequest } from '../types';
 import { verifyAccessToken } from '../utils/jwt';
 
-export const authMiddleware = (req: AuthRequest, res: Response<ApiResponse>, next: NextFunction) => {
+const parsePositiveBigInt = (value: string): bigint | null => {
+  const trimmed = value.trim();
+  if (!/^\d+$/.test(trimmed)) return null;
+  const parsed = BigInt(trimmed);
+  return parsed > 0n ? parsed : null;
+};
+
+const extractEmailFromBearer = (authHeader?: string): string | undefined => {
+  if (!authHeader?.startsWith('Bearer ')) return undefined;
+  const token = authHeader.slice(7).trim();
+  if (!token) return undefined;
+  const decoded = jwt.decode(token) as { email?: unknown } | null;
+  return typeof decoded?.email === 'string' ? decoded.email : undefined;
+};
+
+const unauthorized = (res: Response<ApiResponse>, message: string) => {
+  return res.status(401).json({
+    success: false,
+    error: { code: 'ERR_AUTH_002', message },
+  });
+};
+
+export const authMiddleware = (
+  req: AuthRequest,
+  res: Response<ApiResponse>,
+  next: NextFunction
+) => {
   try {
-    // The gateway forwards the original bearer token with its verified user id.
-    const gatewayUserId = req.headers['x-user-id'] as string;
+    const rawHeader = req.headers['x-user-id'];
+    const gatewayHeader = (Array.isArray(rawHeader) ? rawHeader[0] : rawHeader)?.trim();
     const authHeader = req.headers.authorization;
-    if (!authHeader || !authHeader.startsWith('Bearer ')) {
-      return res.status(401).json({
-        success: false,
-        error: {
-          code: 'ERR_AUTH_002',
-          message: 'Missing or invalid token',
-        },
-      });
+
+    if (gatewayHeader) {
+      const gatewayUserId = parsePositiveBigInt(gatewayHeader);
+      if (!gatewayUserId) {
+        return unauthorized(res, 'Invalid X-User-Id header');
+      }
+
+      const email = extractEmailFromBearer(authHeader);
+      req.user = email ? { userId: gatewayUserId, email } : { userId: gatewayUserId };
+      return next();
     }
 
-    const token = authHeader.split(' ')[1];
-    const decoded = verifyAccessToken(token);
+    if (authHeader) {
+      if (!authHeader.startsWith('Bearer ')) {
+        return unauthorized(res, 'Missing or invalid authorization header');
+      }
 
-    if (!decoded.userId || !decoded.email || (gatewayUserId && gatewayUserId !== decoded.userId)) {
-      throw new Error('Invalid token payload');
+      const token = authHeader.slice(7).trim();
+      const decoded = verifyAccessToken(token);
+      const tokenUserId = decoded?.userId ? parsePositiveBigInt(String(decoded.userId)) : null;
+
+      if (!tokenUserId) {
+        return unauthorized(res, 'Invalid token payload');
+      }
+
+      req.user = { userId: tokenUserId, email: decoded.email };
+      return next();
     }
 
-    req.user = {
-      userId: BigInt(decoded.userId),
-      email: decoded.email,
-    };
-
-    next();
-  } catch (error) {
-    return res.status(401).json({
-      success: false,
-      error: {
-        code: 'ERR_AUTH_002',
-        message: 'Token expired or invalid',
-      },
-    });
+    return unauthorized(res, 'Missing or invalid token');
+  } catch {
+    return unauthorized(res, 'Token expired or invalid');
   }
 };

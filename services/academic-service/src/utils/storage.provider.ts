@@ -34,9 +34,6 @@ export class LocalDiskStorageProvider implements IStorageProvider {
 
   constructor(rootDir: string = env.UPLOAD_DIR) {
     this.rootDir = path.resolve(rootDir);
-    if (!fs.existsSync(this.rootDir)) {
-      fs.mkdirSync(this.rootDir, { recursive: true });
-    }
   }
 
   async saveFile(params: SaveFileParams): Promise<StoredFileResult> {

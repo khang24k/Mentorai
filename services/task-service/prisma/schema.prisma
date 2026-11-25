@@ -1,0 +1,95 @@
+generator client {
+  provider = "prisma-client-js"
+  output   = "../src/generated/client"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ==========================================
+// ENUMS
+// ==========================================
+
+enum TaskStatus {
+  TODO
+  IN_PROGRESS
+  DONE
+}
+
+enum TaskPriority {
+  LOW
+  MEDIUM
+  HIGH
+}
+
+enum TaskSource {
+  MANUAL
+  AI_BREAKDOWN
+  AI_SCHEDULE
+}
+
+enum ReminderChannel {
+  IN_APP
+  EMAIL
+  PUSH
+}
+
+// ==========================================
+// 1. CÔNG VIỆC HỌC TẬP (TASKS & DEADLINES)
+// ==========================================
+
+model Task {
+  id                BigInt       @id @default(autoincrement())
+  user_id           BigInt
+  course_id         BigInt?      // Tham chiếu logic sang academic-service Course.id
+  course_name       String?      @db.VarChar(255)
+  title             String       @db.VarChar(255)
+  description       String?      @db.Text
+  status            TaskStatus   @default(TODO)
+  priority          TaskPriority @default(MEDIUM)
+  due_date          DateTime?
+  scheduled_start   DateTime?
+  scheduled_end     DateTime?
+  estimated_minutes Int?
+  completed_at      DateTime?
+  source            TaskSource   @default(MANUAL)
+  sort_order        Int          @default(0)
+  created_at        DateTime     @default(now())
+  updated_at        DateTime     @updatedAt
+
+  reminders         TaskReminder[]
+
+  @@index([user_id, status])
+  @@index([user_id, due_date])
+  @@index([user_id, course_id])
+  @@index([user_id, priority])
+  @@index([user_id, scheduled_start])
+  @@map("tasks")
+}
+
+// ==========================================
+// 2. NHẮC NHỞ DEADLINE (TASK REMINDERS)
+// ==========================================
+
+model TaskReminder {
+  id             BigInt          @id @default(autoincrement())
+  task_id        BigInt
+  user_id        BigInt
+  remind_at      DateTime
+  offset_minutes Int?            // Số phút nhắc trước due_date (VD: 1440 = 1 ngày, 120 = 2 giờ)
+  channel        ReminderChannel @default(IN_APP)
+  message        String?         @db.VarChar(255)
+  is_enabled     Boolean         @default(true)
+  is_sent        Boolean         @default(false)
+  sent_at        DateTime?
+  created_at     DateTime        @default(now())
+  updated_at     DateTime        @updatedAt
+
+  task Task @relation(fields: [task_id], references: [id], onDelete: Cascade)
+
+  @@index([task_id])
+  @@index([user_id, is_enabled, remind_at])
+  @@map("task_reminders")
+}

@@ -3,22 +3,29 @@ import { useAuthStore } from '../../stores/authStore';
 import { useNavigate, useLocation, Link } from 'react-router-dom';
 import {
   Sun,
-  LayoutGrid,
-  Calendar,
   Search,
   Bell,
   Moon,
   Settings,
   LogOut,
-  Menu,
-  X,
   BookOpen,
-  CheckSquare,
+  GraduationCap,
   ListTodo,
   CalendarDays,
-  Bot,
+  Sparkles,
 } from 'lucide-react';
-import { LogoIcon } from '../ui/Logo';
+import { LogoIcon } from '../common/Logo';
+import { AiChatBubble } from '../ai/AiChatBubble';
+
+const WEEKDAYS_VI = [
+  'Chủ nhật',
+  'Thứ Hai',
+  'Thứ Ba',
+  'Thứ Tư',
+  'Thứ Năm',
+  'Thứ Sáu',
+  'Thứ Bảy',
+] as const;
 
 interface AppLayoutProps {
   children: React.ReactNode;
@@ -28,32 +35,38 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
   const { user, logout } = useAuthStore();
   const navigate = useNavigate();
   const location = useLocation();
-  const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
+  const [isDesktopMenuOpen, setIsDesktopMenuOpen] = useState(true);
   const [isLogoutDialogOpen, setIsLogoutDialogOpen] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
-  const [currentTime, setCurrentTime] = useState<string>(() => {
-    return new Date().toLocaleTimeString('vi-VN', {
-      hour: '2-digit',
-      minute: '2-digit',
-      second: '2-digit',
-      hour12: false,
-    });
-  });
+  const [now, setNow] = useState<Date>(() => new Date());
+
+  const toggleMenu = () => {
+    if (typeof window !== 'undefined' && window.innerWidth >= 1024) {
+      setIsDesktopMenuOpen((prev) => !prev);
+    } else {
+      setIsMobileMenuOpen((prev) => !prev);
+    }
+  };
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setCurrentTime(
-        new Date().toLocaleTimeString('vi-VN', {
-          hour: '2-digit',
-          minute: '2-digit',
-          second: '2-digit',
-          hour12: false,
-        })
-      );
+      setNow(new Date());
     }, 1000);
     return () => clearInterval(timer);
   }, []);
+
+  const currentTime = now.toLocaleTimeString('vi-VN', {
+    hour: '2-digit',
+    minute: '2-digit',
+    second: '2-digit',
+    hour12: false,
+  });
+
+  const day = String(now.getDate()).padStart(2, '0');
+  const month = String(now.getMonth() + 1).padStart(2, '0');
+  const currentDate = `${WEEKDAYS_VI[now.getDay()]}, ${day}/${month}/${now.getFullYear()}`;
 
   const handleLogout = async () => {
     setIsLoggingOut(true);
@@ -68,102 +81,38 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
   const navItems = [
     {
-      name: 'Today',
-      vietnameseName: 'Hôm nay',
-      href: '/dashboard?view=today',
-      viewKey: 'today',
+      name: 'Hôm nay',
+      href: '/dashboard',
       icon: Sun,
     },
     {
-      name: 'Dashboard',
-      vietnameseName: 'Bảng điều khiển',
-      href: '/dashboard?view=dashboard',
-      viewKey: 'dashboard',
-      icon: LayoutGrid,
-    },
-    {
-      name: 'Schedule',
-      vietnameseName: 'Thời khóa biểu & Lịch học',
-      href: '/dashboard?view=timetable',
-      viewKey: 'timetable',
-      icon: Calendar,
-    },
-    {
-      name: 'Môn học',
-      vietnameseName: 'Môn học',
-      href: '/subjects',
-      viewKey: 'subjects',
-      icon: BookOpen,
-    },
-    {
-      name: 'Học kỳ',
-      vietnameseName: 'Học kỳ',
-      href: '/plans',
-      viewKey: 'plans',
-      icon: CheckSquare,
-    },
-    {
-      name: 'Nhiệm vụ',
-      vietnameseName: 'Nhiệm vụ',
-      href: '/tasks',
-      viewKey: 'tasks',
-      icon: ListTodo,
-    },
-    {
-      name: 'Lịch',
-      vietnameseName: 'Lịch học',
+      name: 'Lịch học',
       href: '/calendar',
-      viewKey: 'calendar',
       icon: CalendarDays,
     },
     {
+      name: 'Nhiệm vụ',
+      href: '/tasks',
+      icon: ListTodo,
+    },
+    {
+      name: 'Môn học',
+      href: '/subjects',
+      icon: BookOpen,
+    },
+    {
+      name: 'Chương trình học',
+      href: '/curriculum',
+      icon: GraduationCap,
+    },
+    {
       name: 'Trợ lý AI',
-      vietnameseName: 'Trợ lý AI',
       href: '/ai-chat',
-      viewKey: 'ai-chat',
-      icon: Bot,
+      icon: Sparkles,
     },
   ];
 
-  // Determine current active view title
-  const currentView = location.pathname === '/subjects'
-    ? 'Môn học'
-    : location.pathname.startsWith('/subjects/')
-    ? 'Chi tiết Môn học'
-    : location.pathname === '/plans'
-    ? 'Kế hoạch học tập'
-    : location.pathname === '/tasks'
-    ? 'Nhiệm vụ'
-    : location.pathname === '/calendar'
-    ? 'Lịch'
-    : location.pathname === '/ai-chat'
-    ? 'Trợ lý AI'
-    : location.search.includes('dashboard')
-    ? 'Dashboard'
-    : location.search.includes('timetable')
-    ? 'Schedule'
-    : 'Today';
-
-  const viewSubtitles: Record<string, string> = {
-    Today: 'Your focus for the day • Trọng tâm học tập trong ngày',
-    Dashboard: 'Academic progress & performance • Toàn cảnh học tập & điểm số',
-    Schedule: 'Weekly timetable & classes • Thời khóa biểu & lịch học tuần',
-    'Môn học': 'Danh sách & Tiến độ các môn học',
-    'Chi tiết Môn học': 'Thông tin chi tiết môn học',
-    'Kế hoạch học tập': 'Quản lý các kế hoạch học tập cá nhân',
-    'Nhiệm vụ': 'Danh sách công việc & hạn nộp bài tập',
-    'Lịch': 'Lịch học và thời hạn công việc theo tuần/tháng',
-    'Trợ lý AI': 'Cố vấn học tập thông minh',
-  };
-
   const displayName = user?.fullName || 'Người dùng';
-  const initials = displayName
-    .split(' ')
-    .filter(Boolean)
-    .slice(-2)
-    .map((n) => n[0])
-    .join('')
-    .toUpperCase() || 'ME';
 
   return (
     <div className="flex h-screen bg-[#F0F5FA] text-slate-800 antialiased overflow-hidden font-sans selection:bg-sky-100">
@@ -178,7 +127,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl bg-slate-100 text-slate-700">
               <LogOut aria-hidden="true" className="h-5 w-5" />
             </div>
-            <h2 id="logout-title" className="text-lg font-bold tracking-tight text-slate-900">Đăng xuất khỏi Mentorai?</h2>
+            <h2 id="logout-title" className="text-lg font-bold tracking-tight text-slate-900">Đăng xuất khỏi hệ thống?</h2>
             <p className="mt-2 text-sm leading-6 text-slate-500">Bạn có thể đăng nhập lại bất cứ lúc nào để tiếp tục kế hoạch học tập.</p>
             <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
               <button type="button" disabled={isLoggingOut} onClick={() => setIsLogoutDialogOpen(false)} className="min-h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50">Ở lại</button>
@@ -191,40 +140,38 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
         </div>
       )}
       {/* Mobile sidebar overlay */}
-      {isSidebarOpen && (
+      {isMobileMenuOpen && (
         <div
           className="fixed inset-0 z-40 bg-slate-900/20 backdrop-blur-xs lg:hidden transition-opacity"
-          onClick={() => setIsSidebarOpen(false)}
+          onClick={() => setIsMobileMenuOpen(false)}
         />
       )}
 
       {/* Minimalist Sidebar */}
       <aside
-        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#F8FAFC] border-r border-[#E2EDF7] flex flex-col justify-between transform transition-transform duration-200 ease-in-out lg:static lg:translate-x-0 ${
-          isSidebarOpen ? 'translate-x-0' : '-translate-x-full'
+        className={`fixed inset-y-0 left-0 z-50 w-64 bg-[#F8FAFC] border-r border-[#E2EDF7] flex flex-col justify-between transition-all duration-200 ease-in-out lg:static lg:translate-x-0 ${
+          isMobileMenuOpen ? 'translate-x-0' : '-translate-x-full'
+        } ${
+          isDesktopMenuOpen
+            ? 'lg:w-64'
+            : 'lg:w-0 lg:border-r-0 lg:overflow-hidden lg:opacity-0 lg:pointer-events-none'
         }`}
       >
         <div className="flex flex-col flex-1 min-h-0">
           {/* Brand header */}
-          <div className="px-5 py-5 flex items-center justify-between border-b border-[#EBF2F8]">
-            <Link to="/dashboard" className="flex items-center gap-2.5 group">
-              <LogoIcon className="w-8 h-8 rounded-lg shadow-2xs border border-[#DFECF7]" />
-              <div className="flex items-baseline gap-1">
-                <span className="font-serif text-xl font-bold tracking-tight text-slate-900">
-                  Mentorai
-                </span>
-                <span className="text-[11px] font-mono uppercase text-sky-600 font-semibold px-1 rounded bg-sky-50">
-                  PLMS
-                </span>
-              </div>
-            </Link>
-
+          <div className="h-16 px-5 flex items-center gap-3 border-b border-[#EBF2F8] shrink-0">
             <button
-              onClick={() => setIsSidebarOpen(false)}
-              className="lg:hidden p-1 rounded-md text-slate-400 hover:text-slate-600"
+              type="button"
+              onClick={toggleMenu}
+              aria-label="Đóng/mở menu"
+              title="Đóng/mở menu"
+              className="flex items-center gap-2.5 group rounded-lg focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 cursor-pointer shrink-0"
             >
-              <X className="w-4 h-4" />
+              <LogoIcon className="w-8 h-8 rounded-lg shadow-2xs border border-[#DFECF7] transition group-hover:scale-95" />
             </button>
+            <span className="text-[13px] sm:text-sm font-semibold text-slate-800 tracking-tight whitespace-nowrap tabular-nums">
+              {currentDate}
+            </span>
           </div>
 
           {/* Navigation Menu */}
@@ -233,16 +180,15 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             <div className="space-y-1">
               {navItems.map((item) => {
                 const Icon = item.icon;
-                const isActive = item.href.startsWith('/dashboard?')
-                  ? ((location.pathname === '/dashboard' && !location.search && item.viewKey === 'today') ||
-                     (location.pathname === '/dashboard' && location.search.includes(item.viewKey)))
-                  : (location.pathname === item.href || location.pathname.startsWith(`${item.href}/`));
+                const isActive =
+                  location.pathname === item.href ||
+                  location.pathname.startsWith(`${item.href}/`);
 
                 return (
                   <Link
                     key={item.name}
                     to={item.href}
-                    onClick={() => setIsSidebarOpen(false)}
+                    onClick={() => setIsMobileMenuOpen(false)}
                     className={`flex items-center gap-2.5 px-3 py-2 rounded-lg text-xs font-medium transition-all ${
                       isActive
                         ? 'bg-[#E2EFFB] text-[#162E4A] font-semibold shadow-2xs'
@@ -265,24 +211,10 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
         {/* User profile & footer */}
         <div className="p-3 border-t border-[#E2EDF7] bg-[#F4F8FC]/60">
-          <div className="flex items-center justify-between p-2 rounded-lg bg-white border border-[#E2EDF7] shadow-2xs">
-            <div className="flex items-center gap-2.5 min-w-0">
-              {user?.avatarUrl ? (
-                <img src={user.avatarUrl} alt="Ảnh đại diện" className="w-8 h-8 rounded-full object-cover shrink-0 border border-[#D5E6F6]" />
-              ) : (
-                <div className="w-8 h-8 rounded-full bg-[#E2EFFB] text-[#162E4A] flex items-center justify-center font-bold text-xs shrink-0 border border-[#D5E6F6]">
-                  {initials}
-                </div>
-              )}
-              <div className="min-w-0">
-                <p className="text-xs font-semibold text-slate-800 truncate leading-snug">
-                  {displayName}
-                </p>
-                <p className="text-[12px] text-slate-400 truncate">
-                  Focused plan
-                </p>
-              </div>
-            </div>
+          <div className="flex items-center justify-between gap-2 px-3 py-2.5 rounded-lg bg-white border border-[#E2EDF7] shadow-2xs">
+            <p className="text-xs font-semibold text-slate-800 truncate min-w-0">
+              {displayName}
+            </p>
 
             <div className="flex items-center gap-1 shrink-0">
               <Link
@@ -307,26 +239,28 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
       {/* Main Container */}
       <div className="flex-1 flex flex-col min-w-0 overflow-hidden">
         {/* Top Header Bar */}
-        <header className="h-16 px-4 sm:px-8 bg-transparent flex items-center justify-between gap-4 shrink-0">
-          <div className="flex items-center gap-3">
+        <header className="h-16 px-4 sm:px-8 bg-transparent flex items-center justify-between gap-3 shrink-0">
+          <div
+            className={`flex items-center gap-2.5 min-w-0 ${
+              isDesktopMenuOpen ? 'lg:hidden' : ''
+            }`}
+          >
             <button
-              onClick={() => setIsSidebarOpen(true)}
-              className="p-1.5 rounded-lg text-slate-500 hover:text-slate-800 hover:bg-white lg:hidden border border-[#E2EDF7]"
+              type="button"
+              onClick={toggleMenu}
+              aria-label="Đóng/mở menu"
+              title="Đóng/mở menu"
+              className="rounded-lg transition hover:scale-95 focus:outline-none focus-visible:ring-2 focus-visible:ring-sky-500 cursor-pointer shrink-0"
             >
-              <Menu className="w-4 h-4" />
+              <LogoIcon className="w-8 h-8 rounded-lg shadow-2xs border border-[#DFECF7]" />
             </button>
-            <div>
-              <h2 className="text-base sm:text-lg font-bold text-slate-900 tracking-tight leading-none">
-                {currentView}
-              </h2>
-              <p className="text-[13px] text-slate-400 mt-0.5">
-                {viewSubtitles[currentView] || 'Your focus for the day'}
-              </p>
-            </div>
+            <span className="text-[13px] sm:text-sm font-semibold text-slate-800 tracking-tight whitespace-nowrap tabular-nums truncate">
+              {currentDate}
+            </span>
           </div>
 
           {/* Right Header Actions */}
-          <div className="flex items-center gap-2 sm:gap-3">
+          <div className="ml-auto flex items-center gap-2 sm:gap-3 shrink-0">
             {/* Search Input */}
             <div className="relative hidden md:block">
               <Search className="w-3.5 h-3.5 absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
@@ -357,7 +291,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
 
             {/* Live Clock Display */}
             <div
-              className="font-mono text-xl sm:text-2xl font-bold tracking-tight text-slate-800 tabular-nums select-none pl-2"
+              className="font-mono text-base sm:text-xl font-bold tracking-tight text-slate-800 tabular-nums select-none pl-1 sm:pl-2"
               title="Thời gian hiện tại"
             >
               {currentTime}
@@ -370,6 +304,8 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
           {children}
         </main>
       </div>
+
+      <AiChatBubble />
     </div>
   );
 };

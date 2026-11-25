@@ -11,18 +11,57 @@ import { DashboardPage } from './pages/DashboardPage';
 import { SubjectsPage } from './pages/SubjectsPage';
 import { SubjectDetailPage } from './pages/SubjectDetailPage';
 import { TasksPage } from './pages/TasksPage';
-import { StudyPlansPage } from './pages/StudyPlansPage';
+import { AcademicProgramPage } from './pages/AcademicProgramPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { AiChatPage } from './pages/AiChatPage';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
 import { useAuthStore } from './stores/authStore';
 
 const App: React.FC = () => {
-  const { isAuthenticated, loadFromStorage } = useAuthStore();
+  const { isAuthenticated, loadFromStorage, fetchProfile } = useAuthStore();
 
   useEffect(() => {
     loadFromStorage();
-  }, [loadFromStorage]);
+
+    if (useAuthStore.getState().isAuthenticated) {
+      void fetchProfile().catch(() => {});
+    }
+
+    const handleStorageChange = (event: StorageEvent) => {
+      if (
+        event.key === null ||
+        event.key === 'accessToken' ||
+        event.key === 'refreshToken' ||
+        event.key === 'user'
+      ) {
+        loadFromStorage();
+      }
+    };
+
+    window.addEventListener('storage', handleStorageChange);
+    return () => window.removeEventListener('storage', handleStorageChange);
+  }, [loadFromStorage, fetchProfile]);
+
+  useEffect(() => {
+    const preventPinchZoom = (event: TouchEvent) => {
+      if (event.touches.length > 1) {
+        event.preventDefault();
+      }
+    };
+    const preventGesture = (event: Event) => {
+      event.preventDefault();
+    };
+
+    document.addEventListener('touchmove', preventPinchZoom, { passive: false });
+    document.addEventListener('gesturestart', preventGesture, { passive: false });
+    document.addEventListener('gesturechange', preventGesture, { passive: false });
+
+    return () => {
+      document.removeEventListener('touchmove', preventPinchZoom);
+      document.removeEventListener('gesturestart', preventGesture);
+      document.removeEventListener('gesturechange', preventGesture);
+    };
+  }, []);
 
   return (
     <>
@@ -71,7 +110,8 @@ const App: React.FC = () => {
           <Route path="/dashboard" element={<DashboardPage />} />
           <Route path="/subjects" element={<SubjectsPage />} />
           <Route path="/subjects/:id" element={<SubjectDetailPage />} />
-          <Route path="/plans" element={<StudyPlansPage />} />
+          <Route path="/curriculum" element={<AcademicProgramPage />} />
+          <Route path="/plans" element={<Navigate to="/curriculum?tab=semesters" replace />} />
           <Route path="/tasks" element={<TasksPage />} />
           <Route path="/calendar" element={<CalendarPage />} />
           <Route path="/ai-chat" element={<AiChatPage />} />

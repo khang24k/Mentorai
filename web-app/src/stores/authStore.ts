@@ -1,44 +1,85 @@
 import { create } from 'zustand';
-import { User, LoginInput, RegisterInput } from '../types';
+import { LoginInput, RegisterInput, User } from '../types';
 import { authApi } from '../api/authApi';
 
-interface AuthState {
+interface StoredAuthSnapshot {
   user: User | null;
   accessToken: string | null;
   refreshToken: string | null;
   isAuthenticated: boolean;
+}
+
+interface AuthState extends StoredAuthSnapshot {
   isLoading: boolean;
   login: (input: LoginInput) => Promise<void>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
+  clearAuth: () => void;
   updateUser: (user: User) => void;
+  fetchProfile: () => Promise<User | null>;
   setTokens: (access: string, refresh: string) => void;
   loadFromStorage: () => void;
 }
 
-export const useAuthStore = create<AuthState>((set) => ({
-  user: null,
-  accessToken: null,
-  refreshToken: null,
-  isAuthenticated: false,
+const clearStorageAuth = () => {
+  localStorage.removeItem('accessToken');
+  localStorage.removeItem('refreshToken');
+  localStorage.removeItem('user');
+};
+
+const readStoredAuth = (): StoredAuthSnapshot => {
+  try {
+    const accessToken = localStorage.getItem('accessToken');
+    const refreshToken = localStorage.getItem('refreshToken');
+    const userStr = localStorage.getItem('user');
+
+    if (accessToken && refreshToken && userStr) {
+      const parsedUser = JSON.parse(userStr) as User;
+      return {
+        user: parsedUser,
+        accessToken,
+        refreshToken,
+        isAuthenticated: true,
+      };
+    }
+  } catch {
+    clearStorageAuth();
+  }
+
+  return {
+    user: null,
+    accessToken: null,
+    refreshToken: null,
+    isAuthenticated: false,
+  };
+};
+
+const initialAuth = readStoredAuth();
+
+export const useAuthStore = create<AuthState>((set, get) => ({
+  ...initialAuth,
   isLoading: false,
 
   login: async (input: LoginInput) => {
     set({ isLoading: true });
     try {
       const response = await authApi.login(input);
-      const { accessToken, refreshToken, user } = response.data!;
-      
+      const authData = response.data;
+      if (!authData?.accessToken || !authData?.refreshToken || !authData?.user) {
+        throw new Error('Phản hồi đăng nhập không hợp lệ.');
+      }
+
+      const { accessToken, refreshToken, user } = authData;
       localStorage.setItem('accessToken', accessToken);
       localStorage.setItem('refreshToken', refreshToken);
       localStorage.setItem('user', JSON.stringify(user));
-      
-      set({ 
-        user, 
-        accessToken, 
-        refreshToken, 
-        isAuthenticated: true, 
-        isLoading: false 
+
+      set({
+        user,
+        accessToken,
+        refreshToken,
+        isAuthenticated: true,
+        isLoading: false,
       });
     } catch (error) {
       set({ isLoading: false });
@@ -50,18 +91,22 @@ export const useAuthStore = create<AuthState>((set) => ({
     set({ isLoading: true });
     try {
       const response = await authApi.register(input);
-      const { accessToken, refreshToken, user } = response.data!;
-      
+      const authData = response.data;
+      if (!authData?.accessToken || !authData?.refreshToken || !authData?.user) {
+        throw new Error('Phản hồi đăng ký không hợp lệ.');
+      }
+
+      const { accessToken, refreshToken, user } = authData;
       localStorage.setItem('accessToken', accessToken);
       localStorage.setItem('refreshToken', refreshToken);
       localStorage.setItem('user', JSON.stringify(user));
-      
-      set({ 
-        user, 
-        accessToken, 
-        refreshToken, 
-        isAuthenticated: true, 
-        isLoading: false 
+
+      set({
+        user,
+        accessToken,
+        refreshToken,
+        isAuthenticated: true,
+        isLoading: false,
       });
     } catch (error) {
       set({ isLoading: false });
@@ -71,23 +116,38 @@ export const useAuthStore = create<AuthState>((set) => ({
 
   logout: async () => {
     try {
-      await authApi.logout().catch(() => {});
+      if (localStorage.getItem('accessToken')) {
+        await authApi.logout().catch(() => {});
+      }
     } finally {
-      localStorage.removeItem('accessToken');
-      localStorage.removeItem('refreshToken');
-      localStorage.removeItem('user');
-      set({ 
-        user: null, 
-        accessToken: null, 
-        refreshToken: null, 
-        isAuthenticated: false 
-      });
+      get().clearAuth();
     }
+  },
+
+  clearAuth: () => {
+    clearStorageAuth();
+    set({
+      user: null,
+      accessToken: null,
+      refreshToken: null,
+      isAuthenticated: false,
+      isLoading: false,
+    });
   },
 
   updateUser: (user: User) => {
     localStorage.setItem('user', JSON.stringify(user));
     set({ user });
+  },
+
+  fetchProfile: async () => {
+    const response = await authApi.getProfile();
+    if (response.data) {
+      localStorage.setItem('user', JSON.stringify(response.data));
+      set({ user: response.data });
+      return response.data;
+    }
+    return null;
   },
 
   setTokens: (access: string, refresh: string) => {
@@ -97,37 +157,6 @@ export const useAuthStore = create<AuthState>((set) => ({
   },
 
   loadFromStorage: () => {
-    const accessToken = localStorage.getItem('accessToken');
-    const refreshToken = localStorage.getItem('refreshToken');
-    const userStr = localStorage.getItem('user');
-    
-    if (accessToken && refreshToken && userStr) {
-      try {
-        const user = JSON.parse(userStr);
-        set({ 
-          accessToken, 
-          refreshToken, 
-          user, 
-          isAuthenticated: true 
-        });
-      } catch (e) {
-        localStorage.removeItem('accessToken');
-        localStorage.removeItem('refreshToken');
-        localStorage.removeItem('user');
-        set({
-          user: null,
-          accessToken: null,
-          refreshToken: null,
-          isAuthenticated: false,
-        });
-      }
-    } else {
-      set({
-        user: null,
-        accessToken: null,
-        refreshToken: null,
-        isAuthenticated: false,
-      });
-    }
-  }
+    set(readStoredAuth());
+  },
 }));

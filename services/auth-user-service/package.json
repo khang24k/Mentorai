@@ -1,24 +1,21 @@
 {
-  "name": "@mentorai/auth-user-service",
+  "name": "auth-user-service",
   "version": "1.0.0",
-  "description": "Auth User Service for MentorAI",
+  "description": "Auth & User Service",
   "main": "dist/index.js",
   "scripts": {
-    "dev": "node --use-system-ca ./node_modules/ts-node-dev/lib/bin.js --respawn --transpile-only src/index.ts",
-    "build": "tsc",
-    "start": "node dist/index.js",
+    "dev": "ts-node-dev --respawn --transpile-only --watch .env src/index.ts",
+    "build": "tsc && node -e \"const fs=require('fs');if(fs.existsSync('src/generated'))fs.cpSync('src/generated','dist/generated',{recursive:true})\"",
+    "start": "node --use-system-ca dist/index.js",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
-    "prisma:seed": "prisma db seed",
+    "prisma:push": "prisma db push",
     "typecheck": "tsc --noEmit"
   },
-  "prisma": {
-    "seed": "ts-node prisma/seed.ts"
-  },
   "dependencies": {
-    "@prisma/client": "^5.0.0",
+    "@prisma/client": "^5.22.0",
     "bcryptjs": "^2.4.3",
     "cors": "^2.8.5",
     "dotenv": "^16.3.1",
@@ -37,7 +34,7 @@
     "@types/jsonwebtoken": "^9.0.5",
     "@types/morgan": "^1.9.9",
     "@types/node": "^20.10.0",
-    "prisma": "^5.0.0",
+    "prisma": "^5.22.0",
     "ts-node": "^10.9.1",
     "ts-node-dev": "^2.0.0",
     "typescript": "^5.3.2"

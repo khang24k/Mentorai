@@ -5,13 +5,13 @@ import { AuthLayout } from '../components/layout/AuthLayout';
 import { Input } from '../components/common/Input';
 import { Button } from '../components/common/Button';
 import { useAuthStore } from '../stores/authStore';
+import { getApiErrorMessage, getApiFieldErrors } from '../utils/errorHandler';
 
 export const RegisterPage: React.FC = () => {
   const navigate = useNavigate();
   const { register, isLoading } = useAuthStore();
   const [formData, setFormData] = useState({
     fullName: '',
-    username: '',
     email: '',
     password: '',
     confirmPassword: '',
@@ -21,24 +21,18 @@ export const RegisterPage: React.FC = () => {
   const validate = () => {
     let isValid = true;
     const newErrors: Record<string, string> = {};
+    const trimmedFullName = formData.fullName.trim();
+    const trimmedEmail = formData.email.trim();
 
-    if (!formData.fullName.trim() || formData.fullName.length < 2) {
-      newErrors.fullName = 'Họ và tên phải có ít nhất 2 ký tự';
+    if (!trimmedFullName || trimmedFullName.length < 2 || trimmedFullName.length > 255) {
+      newErrors.fullName = 'Họ và tên phải từ 2-255 ký tự';
       isValid = false;
     }
 
-    if (!formData.username.trim() || formData.username.length < 3 || formData.username.length > 50) {
-      newErrors.username = 'Tên đăng nhập phải từ 3-50 ký tự';
-      isValid = false;
-    } else if (!/^[a-zA-Z0-9_]+$/.test(formData.username)) {
-      newErrors.username = 'Tên đăng nhập chỉ chứa chữ, số và dấu gạch dưới';
-      isValid = false;
-    }
-
-    if (!formData.email) {
+    if (!trimmedEmail) {
       newErrors.email = 'Vui lòng nhập email';
       isValid = false;
-    } else if (!/\S+@\S+\.\S+/.test(formData.email)) {
+    } else if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
       newErrors.email = 'Email không hợp lệ';
       isValid = false;
     }
@@ -46,8 +40,8 @@ export const RegisterPage: React.FC = () => {
     if (!formData.password) {
       newErrors.password = 'Vui lòng nhập mật khẩu';
       isValid = false;
-    } else if (formData.password.length < 8) {
-      newErrors.password = 'Mật khẩu phải có ít nhất 8 ký tự';
+    } else if (formData.password.length < 8 || formData.password.length > 128) {
+      newErrors.password = 'Mật khẩu phải từ 8-128 ký tự';
       isValid = false;
     }
 
@@ -73,12 +67,19 @@ export const RegisterPage: React.FC = () => {
     if (!validate()) return;
 
     try {
-      const { confirmPassword, ...registerData } = formData;
-      await register(registerData);
+      await register({
+        fullName: formData.fullName.trim(),
+        email: formData.email.trim(),
+        password: formData.password,
+      });
       toast.success('Đăng ký thành công!');
       navigate('/dashboard');
-    } catch (error: any) {
-      toast.error(error.response?.data?.error?.message || 'Có lỗi xảy ra khi đăng ký. Vui lòng thử lại.');
+    } catch (error: unknown) {
+      const apiFieldErrors = getApiFieldErrors(error);
+      if (Object.keys(apiFieldErrors).length > 0) {
+        setErrors((prev) => ({ ...prev, ...apiFieldErrors }));
+      }
+      toast.error(getApiErrorMessage(error, 'Có lỗi xảy ra khi đăng ký. Vui lòng thử lại.'));
     }
   };
 
@@ -89,6 +90,8 @@ export const RegisterPage: React.FC = () => {
           label="Họ và tên"
           name="fullName"
           type="text"
+          autoComplete="name"
+          maxLength={255}
           placeholder="Nguyễn Văn A"
           value={formData.fullName}
           onChange={handleChange}
@@ -96,19 +99,10 @@ export const RegisterPage: React.FC = () => {
         />
 
         <Input
-          label="Tên đăng nhập"
-          name="username"
-          type="text"
-          placeholder="nguyenvana"
-          value={formData.username}
-          onChange={handleChange}
-          error={errors.username}
-        />
-
-        <Input
           label="Email"
           name="email"
           type="email"
+          autoComplete="email"
           placeholder="nhapemail@example.com"
           value={formData.email}
           onChange={handleChange}
@@ -119,6 +113,8 @@ export const RegisterPage: React.FC = () => {
           label="Mật khẩu"
           name="password"
           type="password"
+          autoComplete="new-password"
+          maxLength={128}
           placeholder="••••••••"
           value={formData.password}
           onChange={handleChange}
@@ -129,6 +125,8 @@ export const RegisterPage: React.FC = () => {
           label="Xác nhận mật khẩu"
           name="confirmPassword"
           type="password"
+          autoComplete="new-password"
+          maxLength={128}
           placeholder="••••••••"
           value={formData.confirmPassword}
           onChange={handleChange}

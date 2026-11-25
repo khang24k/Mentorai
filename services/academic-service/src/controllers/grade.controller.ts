@@ -1,7 +1,7 @@
 import { Response } from 'express';
 import Joi from 'joi';
-import { parseBigIntParam } from '../middlewares/auth.middleware';
 import { AppError, asyncHandler } from '../middlewares/error.middleware';
+import { parseBigIntParam } from '../middlewares/validation.middleware';
 import { gradeService } from '../services/grade.service';
 import { ApiResponse, AuthRequest } from '../types';
 
@@ -35,12 +35,7 @@ export class GradeController {
    */
   getCourseGrades = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let courseId: bigint;
-    try {
-      courseId = parseBigIntParam(req.params.courseId, 'courseId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'courseId không hợp lệ.');
-    }
+    const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
     const data = await gradeService.getCourseGrades(userId, courseId);
     return res.status(200).json({
@@ -54,12 +49,7 @@ export class GradeController {
    */
   updateCourseGrades = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let courseId: bigint;
-    try {
-      courseId = parseBigIntParam(req.params.courseId, 'courseId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'courseId không hợp lệ.');
-    }
+    const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
     const data = await gradeService.updateCourseGrades(userId, courseId, req.body);
     return res.status(200).json({
@@ -75,12 +65,7 @@ export class GradeController {
    */
   getSemesterGpa = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
-    let semesterId: bigint;
-    try {
-      semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
-    } catch (_e) {
-      throw new AppError(400, 'ERR_VALIDATION', 'semesterId không hợp lệ.');
-    }
+    const semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
 
     let targetGpa4Override: number | null | undefined = undefined;
     if (req.query.targetGpa4 !== undefined && String(req.query.targetGpa4).trim() !== '') {

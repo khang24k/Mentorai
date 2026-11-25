@@ -14,40 +14,24 @@ export interface ApiResponse<T = any> {
 export interface AuthRequest extends Request {
   user?: {
     userId: bigint;
-    email: string;
+    email?: string;
   };
 }
 
 export interface RegisterInput {
   email: string;
-  password?: string;
+  password: string;
   fullName: string;
-  username: string;
+  username?: string;
 }
 
 export interface LoginInput {
   email: string;
-  password?: string;
-}
-
-export interface ForgotPasswordInput {
-  email: string;
-}
-
-export interface ResetPasswordInput {
-  token: string;
-  newPassword: string;
+  password: string;
 }
 
 export interface UpdateProfileInput {
-  fullName?: string;
-  university?: string;
-  major?: string;
-  targetGpa?: number;
-}
-
-export interface UpdateAvatarInput {
-  avatarUrl: string;
+  fullName: string;
 }
 
 export interface ChangePasswordInput {
@@ -55,15 +39,11 @@ export interface ChangePasswordInput {
   newPassword: string;
 }
 
-export interface UserProfileResponse {
+export interface UserProfile {
   id: string;
   username: string;
   email: string;
   fullName: string;
-  avatarUrl?: string | null;
-  university?: string | null;
-  major?: string | null;
-  targetGpa?: number | null;
   createdAt: Date;
   updatedAt: Date;
 }

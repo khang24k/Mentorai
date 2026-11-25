@@ -3,17 +3,14 @@ import fs from 'fs';
 import path from 'path';
 
 const serviceEnvPath = path.join(__dirname, '../../.env');
-const rootEnvPath = path.join(__dirname, '../../../../.env');
 
 if (fs.existsSync(serviceEnvPath)) {
-  dotenv.config({ path: serviceEnvPath });
-} else if (fs.existsSync(rootEnvPath)) {
-  dotenv.config({ path: rootEnvPath });
+  dotenv.config({ path: serviceEnvPath, override: true });
 } else {
-  dotenv.config();
+  dotenv.config({ override: true });
 }
 
-// Cho phép cấu hình rõ URL riêng của Academic thay vì âm thầm dùng database local mặc định.
+// Hỗ trợ ACADEMIC_DATABASE_URL như bí danh của DATABASE_URL khi chạy riêng lẻ
 if (!process.env.DATABASE_URL && process.env.ACADEMIC_DATABASE_URL) {
   process.env.DATABASE_URL = process.env.ACADEMIC_DATABASE_URL;
 }
@@ -23,23 +20,23 @@ if (!databaseUrl) {
   throw new Error('Missing required environment variable: DATABASE_URL (or ACADEMIC_DATABASE_URL)');
 }
 
-const directUrl = process.env.DIRECT_URL || process.env.ACADEMIC_DIRECT_URL;
-if (!directUrl) {
-  throw new Error('Missing required environment variable: DIRECT_URL (or ACADEMIC_DIRECT_URL)');
-}
-
-const jwtAccessSecret = process.env.JWT_ACCESS_SECRET;
+const jwtAccessSecret = process.env.JWT_ACCESS_SECRET || process.env.JWT_SECRET;
 if (!jwtAccessSecret) {
   throw new Error('Missing required environment variable: JWT_ACCESS_SECRET');
 }
 
+const parsedPort = Number.parseInt(process.env.ACADEMIC_SERVICE_PORT || process.env.PORT || '', 10);
+const port = Number.isFinite(parsedPort) && parsedPort > 0 ? parsedPort : 8002;
+
+const parsedMaxFileSize = Number.parseInt(process.env.MAX_FILE_SIZE_MB || '', 10);
+const maxFileSizeMb =
+  Number.isFinite(parsedMaxFileSize) && parsedMaxFileSize > 0 ? parsedMaxFileSize : 20;
+
 export const env = {
-  PORT: parseInt(process.env.ACADEMIC_SERVICE_PORT || process.env.PORT || '8002', 10),
+  PORT: port,
   NODE_ENV: process.env.NODE_ENV || 'development',
   DATABASE_URL: databaseUrl,
-  DIRECT_URL: directUrl,
   JWT_ACCESS_SECRET: jwtAccessSecret,
   UPLOAD_DIR: process.env.UPLOAD_DIR || path.join(__dirname, '../../uploads'),
-  MAX_FILE_SIZE_MB: parseInt(process.env.MAX_FILE_SIZE_MB || '20', 10),
+  MAX_FILE_SIZE_MB: maxFileSizeMb,
 };
-

@@ -1,89 +1,94 @@
 # API Gateway (`api-gateway`)
 
 ## 1. Tổng quan
-`api-gateway` là cổng giao tiếp trung tâm (Single Entry Point) của hệ thống Microservices **MentorAI (PLMS-AI)**. Toàn bộ các request từ Client (Frontend) đều đi qua Gateway trước khi được chuyển tiếp (proxy) xuống các microservices bên dưới.
 
-### Trách nhiệm chính:
-- **Xác thực tập trung (JWT Authentication)**: Kiểm tra tính hợp lệ của JWT Token trên các request (ngoại trừ các public endpoints như Đăng nhập, Đăng ký, Khôi phục mật khẩu).
-- **Định danh ngữ cảnh người dùng (Header Forwarding)**: Giải mã token và đính kèm thông tin định danh sinh viên (`X-User-Id`) vào HTTP Header trước khi chuyển tiếp xuống các service đích.
-- **Định tuyến & Reverse Proxy**: Chuyển tiếp request tới đúng microservice phụ trách theo Base Path.
-- **Bảo mật & Kiểm soát lưu lượng**: Cấu hình CORS, Security Headers (`helmet`), Rate Limiting chống spam/brute-force.
-- **Hỗ trợ Streaming (SSE)**: Tắt bộ đệm phản hồi (`X-Accel-Buffering: no`) cho các luồng Server-Sent Events từ `ai-assistant-service`.
-- **Cô lập Internal APIs**: Chặn mọi truy cập từ bên ngoài vào các đường dẫn nội bộ (`/internal/*`) giữa các microservices.
+`api-gateway` là cổng giao tiếp trung tâm (Single Entry Point) của hệ thống Microservices. Toàn bộ request từ Client (`web-app`) đều đi qua Gateway trước khi được chuyển tiếp (reverse proxy) xuống các microservices bên dưới.
+
+### Trách nhiệm chính
+
+- **Xác thực tập trung (JWT HS256)**: Xác thực `Authorization: Bearer <access_token>` cho tất cả `/api/v1/*` routes ngoại trừ các public auth endpoints.
+- **Định danh ngữ cảnh (`X-User-Id`)**: Luôn xóa header `X-User-Id` giả mạo từ client, giải mã `userId` từ JWT hợp lệ và gắn lại `X-User-Id` trước khi proxy xuống microservice đích.
+- **Định tuyến & Reverse Proxy**: Chuyển tiếp theo prefix ranh giới chính xác tới 4 core services (`auth-user-service`, `academic-service`, `task-service`, `ai-assistant-service`).
+- **Bảo mật & Kiểm soát lưu lượng**: `helmet`, `cors`, `rate-limit` (Auth & General), chặn truy cập ngoài vào `/internal/*` với `403 ERR_FORBIDDEN_INTERNAL`.
+- **Hỗ trợ Streaming (SSE)**: Tắt buffering (`X-Accel-Buffering: no`, `Cache-Control: no-cache`) cho `/api/v1/ai`.
 
 ---
 
 ## 2. Bảng định tuyến (Routing Table)
 
-| Base Path qua Gateway | Service đích | Mô tả phạm vi | Ghi chú đặc biệt |
-| :--- | :--- | :--- | :--- |
-| `/api/v1/auth/*` | `auth-user-service` | Đăng ký, đăng nhập, làm mới token, đăng xuất, khôi phục mật khẩu | Bao gồm các public endpoints & rate limiter riêng |
-| `/api/v1/users/*` | `auth-user-service` | Quản lý hồ sơ cá nhân, ảnh đại diện, mục tiêu học tập, đổi mật khẩu | Yêu cầu xác thực JWT (`X-User-Id`) |
-| `/api/v1/academic/*` | `academic-service` | Niên giám, tiến độ tín chỉ, học kỳ, môn học, tài liệu, điểm số & GPA | Yêu cầu xác thực JWT (`X-User-Id`) |
-| `/api/v1/tasks/*` | `task-service` | Quản lý công việc hằng ngày, deadline, nhắc nhở, thống kê năng suất | Yêu cầu xác thực JWT (`X-User-Id`) |
-| `/api/v1/pomodoro/*` | `task-service` | Bấm giờ học tập trung (Pomodoro Timer) & lịch sử phiên học | Yêu cầu xác thực JWT (`X-User-Id`) |
-| `/api/v1/calendar/*` | `task-service` | Lịch biểu tổng hợp (Thời khóa biểu, Deadline, lịch tự học) | Yêu cầu xác thực JWT (`X-User-Id`) |
-| `/api/v1/ai/*` | `ai-assistant-service` | Hội thoại AI, chia nhỏ task, tối ưu lịch học, cố vấn học tập, tóm tắt & quiz | Hỗ trợ SSE (`X-Accel-Buffering: no`) |
+| Base Path qua Gateway  | Service đích           | Mô tả phạm vi                                                                | Ghi chú                                 |
+| :--------------------- | :----------------------- | :------------------------------------------------------------------------------ | :--------------------------------------- |
+| `/api/v1/auth/*`     | `auth-user-service`    | Đăng ký, đăng nhập, làm mới token, đăng xuất, khôi phục mật khẩu | Public auth whitelist & `authLimiter`  |
+| `/api/v1/users/*`    | `auth-user-service`    | Hồ sơ cá nhân, đổi mật khẩu                                                | Yêu cầu JWT (`X-User-Id`)            |
+| `/api/v1/academic/*` | `academic-service`     | Niên giám, học kỳ, môn học, lịch học, tài liệu, điểm số            | Yêu cầu JWT (`X-User-Id`)            |
+| `/api/v1/tasks/*`    | `task-service`         | Công việc hằng ngày, deadline, nhắc nhở, thống kê năng suất           | Yêu cầu JWT (`X-User-Id`)            |
+| `/api/v1/calendar/*` | `task-service`         | Lịch biểu tổng hợp                                                          | Yêu cầu JWT (`X-User-Id`)            |
+| `/api/v1/ai/*`       | `ai-assistant-service` | Hội thoại AI, task breakdown, schedule optimizer, advisor, summarize, quizzes | Hỗ trợ SSE (`X-Accel-Buffering: no`) |
 
-> **Lưu ý bảo mật**: Nhóm đường dẫn `/internal/*` chỉ được phép gọi nội bộ trong mạng Docker/Kubernetes giữa các microservices, **tuyệt đối không** public qua `api-gateway`.
-
----
-
-## 3. Cơ chế Xác thực & Chuyển tiếp Header
-
-1. **Public Endpoints (Không yêu cầu JWT)**:
-   - `POST /api/v1/auth/register`
-   - `POST /api/v1/auth/login`
-   - `POST /api/v1/auth/refresh`
-   - `POST /api/v1/auth/forgot-password`
-   - `POST /api/v1/auth/reset-password`
-2. **Protected Endpoints (Yêu cầu `Authorization: Bearer <access_token>`)**:
-   - Gateway xác thực chữ ký và thời hạn của `access_token`.
-   - Trích xuất `userId` từ payload và gắn vào request header:
-     ```http
-     X-User-Id: <user_id>
-     ```
-   - Chuyển tiếp request xuống microservice tương ứng.
+> **Cô lập nội bộ**: Mọi request từ bên ngoài tới `/internal` hoặc `/internal/*` đều bị Gateway chặn ngay lập tức (`403 ERR_FORBIDDEN_INTERNAL`).
 
 ---
 
-## 4. Cấu trúc thư mục hiện tại
+## 3. Public Auth Endpoints (Không yêu cầu JWT)
+
+- `POST /api/v1/auth/register`
+- `POST /api/v1/auth/login`
+- `POST /api/v1/auth/refresh`
+- `POST /api/v1/auth/refresh-token`
+- `POST /api/v1/auth/forgot-password`
+- `POST /api/v1/auth/verify-reset-otp`
+- `POST /api/v1/auth/reset-password`
+
+Tất cả các endpoint khác dưới `/api/v1/*` (bao gồm `/api/v1/auth/logout` và `/api/v1/auth/profile`) đều yêu cầu `Authorization: Bearer <access_token>`.
+
+---
+
+## 4. Cấu trúc thư mục
 
 ```text
 services/api-gateway/
 ├── src/
 │   ├── config/
-│   │   ├── env.ts                  # Quản lý biến môi trường
-│   │   └── proxy.config.ts         # Cấu hình danh sách route proxy sang các service
+│   │   ├── env.ts                  # Nạp & kiểm tra biến môi trường (fail-fast JWT_ACCESS_SECRET)
+│   │   └── proxy.config.ts         # Cấu hình 6 route prefix sang 4 core services
 │   ├── middlewares/
-│   │   ├── error.middleware.ts     # Xử lý lỗi tập trung
-│   │   └── rate-limit.middleware.ts# Giới hạn tần suất request (General & Auth Limiter)
+│   │   ├── auth.middleware.ts      # Xác thực JWT HS256 & gắn X-User-Id
+│   │   ├── error.middleware.ts     # Chặn /internal/* (403), 404 & Error Handler (500)
+│   │   └── rate-limit.middleware.ts# General Limiter & Auth Limiter
 │   ├── routes/
-│   │   └── proxy.routes.ts         # Khởi tạo http-proxy-middleware & xử lý SSE header
+│   │   └── proxy.routes.ts         # http-proxy-middleware v3 + header X-User-Id & SSE
 │   ├── types/
-│   │   └── index.ts                # Định nghĩa chuẩn ApiResponse
+│   │   └── index.ts                # ApiResponse<T> & JwtPayload
 │   ├── utils/
-│   │   └── logger.ts               # Tiện ích ghi log
-│   └── index.ts                    # Entry point khởi chạy Express Gateway
+│   │   └── logger.ts               # Logger chuẩn ISO timestamp
+│   └── index.ts                    # Entry point Express App (export app)
 ├── .env.example
 ├── package.json
-└── tsconfig.json
+├── tsconfig.json
+└── README.md
 ```
 
 ---
 
 ## 5. Biến môi trường (`.env`)
 
+Sao chép `.env.example` sang `.env` trước khi chạy (đảm bảo `JWT_ACCESS_SECRET` trùng khớp với `auth-user-service` và `academic-service`):
+
 ```env
 PORT=8000
 NODE_ENV=development
 CORS_ORIGIN=*
-JWT_SECRET=your_super_secret_jwt_key_here
+
+JWT_ACCESS_SECRET=your_super_secret_access_jwt_key_min_32_characters_here
 
 AUTH_SERVICE_URL=http://localhost:8001
 ACADEMIC_SERVICE_URL=http://localhost:8002
 TASK_SERVICE_URL=http://localhost:8003
 AI_SERVICE_URL=http://localhost:8004
+
+RATE_LIMIT_WINDOW_MS=900000
+RATE_LIMIT_MAX=1000
+AUTH_RATE_LIMIT_MAX=50
 ```
 
 ---
@@ -94,15 +99,17 @@ AI_SERVICE_URL=http://localhost:8004
 # Cài đặt dependencies
 npm install
 
-# Chạy ở môi trường development (hot-reload)
+# Chạy development (hot-reload)
 npm run dev
 
-# Build sang JavaScript
+# Kiểm tra TypeScript
+npm run typecheck
+
+# Build sang JavaScript (dist/)
 npm run build
 
-# Chạy bản production
+# Chạy production
 npm start
 ```
 
 - **Health Check**: `GET http://localhost:8000/health`
-

@@ -4,7 +4,7 @@ import { AppLayout } from '../components/layout/AppLayout';
 import { TodayView } from '../components/views/TodayView';
 import { DashboardView } from '../components/views/DashboardView';
 import { TimetableView } from '../components/views/TimetableView';
-import { ViewMode } from '../design-system/tokens';
+import { ViewMode } from '../types';
 
 export const DashboardPage: React.FC = () => {
   const [searchParams] = useSearchParams();

@@ -1,26 +1,27 @@
 import rateLimit from 'express-rate-limit';
+import { env } from '../config/env';
 import { ApiResponse } from '../types';
 
-const generateRateLimitResponse = (): ApiResponse => ({
+const createRateLimitResponse = (): ApiResponse => ({
   success: false,
   error: {
     code: 'ERR_SYS_429',
     message: 'Too many requests, please try again later.',
-  }
+  },
 });
 
 export const generalLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000, // 15 minutes
-  limit: 1000, // 1000 requests per 15 minutes for SPA client
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  limit: env.RATE_LIMIT_MAX,
   standardHeaders: true,
   legacyHeaders: false,
-  message: generateRateLimitResponse(),
+  message: createRateLimitResponse(),
 });
 
 export const authLimiter = rateLimit({
-  windowMs: 15 * 60 * 1000,
-  limit: 50, // 50 requests per 15 minutes for auth attempts
+  windowMs: env.RATE_LIMIT_WINDOW_MS,
+  limit: env.AUTH_RATE_LIMIT_MAX,
   standardHeaders: true,
   legacyHeaders: false,
-  message: generateRateLimitResponse(),
+  message: createRateLimitResponse(),
 });
