@@ -33,12 +33,15 @@
 | `POST` | `/api/v1/auth/logout` | JWT / `X-User-Id` | Đăng xuất và xóa toàn bộ refresh token của người dùng. |
 | `GET` | `/api/v1/auth/profile` | JWT / `X-User-Id` | Lấy thông tin tài khoản đang đăng nhập. |
 
-### 3.2. Nhóm Hồ sơ Người dùng (`/api/v1/users`)
+### 3.2. Nhóm Hồ sơ Người dùng & Quản trị (`/api/v1/users`)
 | Phương thức | Endpoint | Xác thực | Mô tả |
 | :--- | :--- | :---: | :--- |
-| `GET` | `/api/v1/users/me` | JWT / `X-User-Id` | Xem hồ sơ cơ bản (họ tên, email, username). |
+| `GET` | `/api/v1/users/me` | JWT / `X-User-Id` | Xem hồ sơ cơ bản (họ tên, email, username, role `USER` \| `ADMIN`). |
 | `PUT` | `/api/v1/users/me` | JWT / `X-User-Id` | Cập nhật `fullName`. |
 | `PUT` | `/api/v1/users/me/password` | JWT / `X-User-Id` | Xác minh mật khẩu cũ, đổi mật khẩu mới và thu hồi refresh token. |
+| `GET` | `/api/v1/users/admin/overview` | JWT / `X-User-Id` (`ADMIN`) | Lấy thống kê tổng quan tài khoản và phiên đăng nhập hoạt động. |
+| `GET` | `/api/v1/users/admin/users` | JWT / `X-User-Id` (`ADMIN`) | Danh sách người dùng có tìm kiếm, lọc vai trò (`ALL`/`USER`/`ADMIN`) và phân trang. |
+| `PATCH` | `/api/v1/users/admin/users/:id/role` | JWT / `X-User-Id` (`ADMIN`) | Đổi vai trò người dùng (`USER` \| `ADMIN`), chặn tự hạ quyền hoặc gỡ admin cuối cùng. |
 
 ### 3.3. Kiểm tra trạng thái (`/health`)
 - `GET /health` thực hiện `SELECT 1` trên Neon PostgreSQL để xác nhận kết nối Database sẵn sàng (`200 ok` / `503 degraded`).
@@ -107,4 +110,9 @@ services/auth-user-service/
    ```bash
    npm run build --prefix services/auth-user-service
    npm start --prefix services/auth-user-service
+   ```
+
+4. Cấp quyền `ADMIN` hoặc hạ về `USER` qua CLI:
+   ```bash
+   npm run user:set-role --prefix services/auth-user-service -- user@example.com ADMIN
    ```

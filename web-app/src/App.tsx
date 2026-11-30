@@ -14,11 +14,15 @@ import { TasksPage } from './pages/TasksPage';
 import { AcademicProgramPage } from './pages/AcademicProgramPage';
 import { CalendarPage } from './pages/CalendarPage';
 import { AiChatPage } from './pages/AiChatPage';
+import { AdminDashboardPage } from './pages/admin/AdminDashboardPage';
+import { AdminUsersPage } from './pages/admin/AdminUsersPage';
 import { ProtectedRoute } from './components/common/ProtectedRoute';
-import { useAuthStore } from './stores/authStore';
+import { AdminRoute } from './components/common/AdminRoute';
+import { getDefaultHomeRoute, useAuthStore } from './stores/authStore';
 
 const App: React.FC = () => {
-  const { isAuthenticated, loadFromStorage, fetchProfile } = useAuthStore();
+  const { isAuthenticated, user, loadFromStorage, fetchProfile } = useAuthStore();
+  const defaultHome = getDefaultHomeRoute(user);
 
   useEffect(() => {
     loadFromStorage();
@@ -96,15 +100,20 @@ const App: React.FC = () => {
       <Routes>
         <Route 
           path="/login" 
-          element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <LoginPage />} 
+          element={isAuthenticated ? <Navigate to={defaultHome} replace /> : <LoginPage />} 
         />
         <Route 
           path="/register" 
-          element={isAuthenticated ? <Navigate to="/dashboard" replace /> : <RegisterPage />} 
+          element={isAuthenticated ? <Navigate to={defaultHome} replace /> : <RegisterPage />} 
         />
         <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route path="/verify-reset-otp" element={<VerifyResetOtpPage />} />
         <Route path="/reset-password" element={<ResetPasswordPage />} />
+
+        <Route element={<AdminRoute />}>
+          <Route path="/admin" element={<AdminDashboardPage />} />
+          <Route path="/admin/users" element={<AdminUsersPage />} />
+        </Route>
 
         <Route element={<ProtectedRoute />}>
           <Route path="/dashboard" element={<DashboardPage />} />
@@ -119,8 +128,8 @@ const App: React.FC = () => {
           {/* Add more protected routes here */}
         </Route>
         
-        <Route path="/" element={<Navigate to="/dashboard" replace />} />
-        <Route path="*" element={<Navigate to="/dashboard" replace />} />
+        <Route path="/" element={<Navigate to={isAuthenticated ? defaultHome : '/login'} replace />} />
+        <Route path="*" element={<Navigate to={isAuthenticated ? defaultHome : '/login'} replace />} />
       </Routes>
     </>
   );

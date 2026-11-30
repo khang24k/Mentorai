@@ -1,5 +1,7 @@
 import { Request } from 'express';
 
+export type UserRole = 'USER' | 'ADMIN';
+
 export interface ApiResponse<T = any> {
   success: boolean;
   message?: string;
@@ -15,6 +17,7 @@ export interface AuthRequest extends Request {
   user?: {
     userId: bigint;
     email?: string;
+    role?: UserRole;
   };
 }
 
@@ -44,6 +47,32 @@ export interface UserProfile {
   username: string;
   email: string;
   fullName: string;
+  role: UserRole;
   createdAt: Date;
   updatedAt: Date;
+}
+
+export interface AdminOverviewStats {
+  totalUsers: number;
+  totalAdmins: number;
+  totalRegularUsers: number;
+  newUsersLast7Days: number;
+  activeRefreshSessions: number;
+}
+
+export interface AdminUserListQuery {
+  search?: string;
+  role?: UserRole | 'ALL';
+  page?: number;
+  limit?: number;
+}
+
+export interface AdminUserListResult {
+  items: UserProfile[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }

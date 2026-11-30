@@ -219,7 +219,7 @@ export const AppLayout: React.FC<AppLayoutProps> = ({ children }) => {
             <div className="flex items-center gap-1 shrink-0">
               <Link
                 to="/profile"
-                title="Hồ sơ tài khoản"
+                title="Cài đặt & Hồ sơ tài khoản"
                 className="p-1.5 text-slate-400 hover:text-slate-700 rounded-md hover:bg-slate-100 transition-colors"
               >
                 <Settings className="w-3.5 h-3.5" />

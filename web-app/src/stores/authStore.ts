@@ -11,7 +11,7 @@ interface StoredAuthSnapshot {
 
 interface AuthState extends StoredAuthSnapshot {
   isLoading: boolean;
-  login: (input: LoginInput) => Promise<void>;
+  login: (input: LoginInput) => Promise<User>;
   register: (input: RegisterInput) => Promise<void>;
   logout: () => Promise<void>;
   clearAuth: () => void;
@@ -20,6 +20,14 @@ interface AuthState extends StoredAuthSnapshot {
   setTokens: (access: string, refresh: string) => void;
   loadFromStorage: () => void;
 }
+
+const normalizeUser = (rawUser: User): User => ({
+  ...rawUser,
+  role: rawUser.role === 'ADMIN' ? 'ADMIN' : 'USER',
+});
+
+export const getDefaultHomeRoute = (user: User | null): string =>
+  user?.role === 'ADMIN' ? '/admin' : '/dashboard';
 
 const clearStorageAuth = () => {
   localStorage.removeItem('accessToken');
@@ -34,7 +42,7 @@ const readStoredAuth = (): StoredAuthSnapshot => {
     const userStr = localStorage.getItem('user');
 
     if (accessToken && refreshToken && userStr) {
-      const parsedUser = JSON.parse(userStr) as User;
+      const parsedUser = normalizeUser(JSON.parse(userStr) as User);
       return {
         user: parsedUser,
         accessToken,
@@ -69,7 +77,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         throw new Error('Phản hồi đăng nhập không hợp lệ.');
       }
 
-      const { accessToken, refreshToken, user } = authData;
+      const accessToken = authData.accessToken;
+      const refreshToken = authData.refreshToken;
+      const user = normalizeUser(authData.user);
       localStorage.setItem('accessToken', accessToken);
       localStorage.setItem('refreshToken', refreshToken);
       localStorage.setItem('user', JSON.stringify(user));
@@ -81,6 +91,8 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         isAuthenticated: true,
         isLoading: false,
       });
+
+      return user;
     } catch (error) {
       set({ isLoading: false });
       throw error;
@@ -96,7 +108,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
         throw new Error('Phản hồi đăng ký không hợp lệ.');
       }
 
-      const { accessToken, refreshToken, user } = authData;
+      const accessToken = authData.accessToken;
+      const refreshToken = authData.refreshToken;
+      const user = normalizeUser(authData.user);
       localStorage.setItem('accessToken', accessToken);
       localStorage.setItem('refreshToken', refreshToken);
       localStorage.setItem('user', JSON.stringify(user));
@@ -136,16 +150,18 @@ export const useAuthStore = create<AuthState>((set, get) => ({
   },
 
   updateUser: (user: User) => {
-    localStorage.setItem('user', JSON.stringify(user));
-    set({ user });
+    const normalized = normalizeUser(user);
+    localStorage.setItem('user', JSON.stringify(normalized));
+    set({ user: normalized });
   },
 
   fetchProfile: async () => {
     const response = await authApi.getProfile();
     if (response.data) {
-      localStorage.setItem('user', JSON.stringify(response.data));
-      set({ user: response.data });
-      return response.data;
+      const normalized = normalizeUser(response.data);
+      localStorage.setItem('user', JSON.stringify(normalized));
+      set({ user: normalized });
+      return normalized;
     }
     return null;
   },

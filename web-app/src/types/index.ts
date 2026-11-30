@@ -18,13 +18,34 @@ export interface ApiResponse<T = unknown> {
   };
 }
 
+export type UserRole = 'USER' | 'ADMIN';
+
 export interface User {
   id: string;
   username: string;
   email: string;
   fullName: string;
+  role: UserRole;
   createdAt: string;
   updatedAt?: string;
+}
+
+export interface AdminOverviewStats {
+  totalUsers: number;
+  totalAdmins: number;
+  totalRegularUsers: number;
+  newUsersLast7Days: number;
+  activeRefreshSessions: number;
+}
+
+export interface AdminUserListResponse {
+  items: User[];
+  pagination: {
+    page: number;
+    limit: number;
+    total: number;
+    totalPages: number;
+  };
 }
 
 export interface LoginInput {

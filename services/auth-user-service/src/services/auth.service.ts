@@ -51,11 +51,12 @@ const keepResetResponseTimingConsistent = async (startedAt: number): Promise<voi
   }
 };
 
-const serializeUser = (user: User): UserProfile => ({
+export const serializeUser = (user: User): UserProfile => ({
   id: user.id.toString(),
   username: user.username,
   email: user.email,
   fullName: user.full_name,
+  role: user.role,
   createdAt: user.created_at,
   updatedAt: user.updated_at,
 });
@@ -120,7 +121,7 @@ export class AuthService {
         },
       });
 
-      const access = generateAccessToken(createdUser.id, createdUser.email);
+      const access = generateAccessToken(createdUser.id, createdUser.email, createdUser.role);
       const refresh = generateRefreshToken(createdUser.id);
 
       await tx.refreshToken.create({
@@ -152,7 +153,7 @@ export class AuthService {
       throw new AppError(401, 'ERR_AUTH_001', 'Invalid email or password');
     }
 
-    const accessToken = generateAccessToken(user.id, user.email);
+    const accessToken = generateAccessToken(user.id, user.email, user.role);
     const refreshToken = generateRefreshToken(user.id);
 
     await prisma.$transaction([
@@ -199,7 +200,7 @@ export class AuthService {
       throw new AppError(401, 'ERR_AUTH_001', 'User account is no longer active');
     }
 
-    const newAccessToken = generateAccessToken(userId, tokenRecord.user.email);
+    const newAccessToken = generateAccessToken(userId, tokenRecord.user.email, tokenRecord.user.role);
     const newRefreshToken = generateRefreshToken(userId);
 
     await prisma.$transaction(async (tx) => {

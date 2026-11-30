@@ -4,7 +4,7 @@ import { toast } from 'react-hot-toast';
 import { AuthLayout } from '../components/layout/AuthLayout';
 import { Input } from '../components/common/Input';
 import { Button } from '../components/common/Button';
-import { useAuthStore } from '../stores/authStore';
+import { getDefaultHomeRoute, useAuthStore } from '../stores/authStore';
 import { getApiErrorMessage } from '../utils/errorHandler';
 
 export const LoginPage: React.FC = () => {
@@ -48,12 +48,12 @@ export const LoginPage: React.FC = () => {
     if (!validate()) return;
 
     try {
-      await login({
+      const loggedInUser = await login({
         email: formData.email.trim(),
         password: formData.password,
       });
       toast.success('Đăng nhập thành công!');
-      navigate('/dashboard');
+      navigate(getDefaultHomeRoute(loggedInUser), { replace: true });
     } catch (error: unknown) {
       toast.error(getApiErrorMessage(error, 'Email hoặc mật khẩu không chính xác.'));
     }

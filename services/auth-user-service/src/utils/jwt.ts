@@ -1,16 +1,22 @@
 import { randomUUID } from 'crypto';
 import jwt from 'jsonwebtoken';
 import { env } from '../config/env';
+import { UserRole } from '../types';
 
 export interface JwtPayload {
   userId: string;
   email?: string;
+  role?: UserRole;
   jti?: string;
 }
 
-export const generateAccessToken = (userId: bigint, email: string): string => {
+export const generateAccessToken = (
+  userId: bigint,
+  email: string,
+  role: UserRole = 'USER'
+): string => {
   return jwt.sign(
-    { userId: userId.toString(), email },
+    { userId: userId.toString(), email, role },
     env.JWT_ACCESS_SECRET,
     { algorithm: 'HS256', expiresIn: env.JWT_ACCESS_EXPIRATION as any }
   );

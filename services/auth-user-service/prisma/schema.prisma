@@ -8,12 +8,18 @@ datasource db {
   url      = env("DATABASE_URL")
 }
 
+enum UserRole {
+  USER
+  ADMIN
+}
+
 model User {
   id            BigInt    @id @default(autoincrement())
   username      String    @unique @db.VarChar(50)
   email         String    @unique @db.VarChar(255)
   password_hash String    @db.VarChar(255)
   full_name     String    @db.VarChar(255)
+  role          UserRole  @default(USER)
   reset_token   String?   @db.VarChar(255)
   reset_expires DateTime?
   created_at    DateTime  @default(now())

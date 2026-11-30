@@ -12,7 +12,8 @@
     "prisma:migrate": "prisma migrate dev",
     "prisma:deploy": "prisma migrate deploy",
     "prisma:push": "prisma db push",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "user:set-role": "ts-node src/scripts/set-role.ts"
   },
   "dependencies": {
     "@prisma/client": "^5.22.0",
