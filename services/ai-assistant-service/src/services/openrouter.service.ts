@@ -24,13 +24,20 @@ export class OpenRouterService {
     return Boolean(key && key.length > 10 && !key.includes('xxxxxxxx'));
   }
 
+  private isOpenRouterGateway(): boolean {
+    return env.OPENROUTER_BASE_URL.toLowerCase().includes('openrouter.ai');
+  }
+
   private getHeaders(): Record<string, string> {
-    return {
+    const headers: Record<string, string> = {
       Authorization: `Bearer ${env.OPENROUTER_API_KEY}`,
       'Content-Type': 'application/json',
-      'HTTP-Referer': env.OPENROUTER_SITE_URL,
-      'X-Title': env.OPENROUTER_APP_NAME,
     };
+    if (this.isOpenRouterGateway()) {
+      headers['HTTP-Referer'] = env.OPENROUTER_SITE_URL;
+      headers['X-Title'] = env.OPENROUTER_APP_NAME;
+    }
+    return headers;
   }
 
   private resolveModels(taskType: AiTaskType): { primary: string; fallbacks: string[] } {
@@ -61,62 +68,76 @@ export class OpenRouterService {
     }
 
     const { primary, fallbacks } = this.resolveModels(options.taskType || 'chat');
-    const body: Record<string, any> = {
-      model: primary,
-      messages: options.messages,
-      temperature: options.temperature ?? 0.3,
-      max_tokens: options.maxTokens ?? 2500,
-    };
+    const modelsToTry = this.isOpenRouterGateway() ? [primary] : [primary, ...fallbacks];
+    let lastError: AppError | null = null;
 
-    if (fallbacks.length > 0) {
-      body.models = [primary, ...fallbacks];
-      body.route = 'fallback';
+    for (let idx = 0; idx < modelsToTry.length; idx++) {
+      const currentModel = modelsToTry[idx];
+      const body: Record<string, any> = {
+        model: currentModel,
+        messages: options.messages,
+        temperature: options.temperature ?? 0.3,
+        max_tokens: options.maxTokens ?? 2500,
+      };
+
+      if (this.isOpenRouterGateway() && fallbacks.length > 0) {
+        body.models = [primary, ...fallbacks];
+        body.route = 'fallback';
+      }
+      if (options.tools && options.tools.length > 0) {
+        body.tools = options.tools;
+        body.tool_choice = options.toolChoice || 'auto';
+      }
+      if (options.responseFormat) {
+        body.response_format = options.responseFormat;
+      }
+
+      const response = await fetch(`${env.OPENROUTER_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(body),
+        signal: AbortSignal.timeout(env.OPENROUTER_TIMEOUT_MS),
+      });
+
+      const text = await response.text().catch(() => '');
+      let data: any = null;
+      try {
+        data = text ? JSON.parse(text) : null;
+      } catch {
+        data = null;
+      }
+
+      if (!response.ok || !data?.choices?.[0]) {
+        const errMsg =
+          data?.error?.message ||
+          (Array.isArray(data) ? data[0]?.error?.message : null) ||
+          `AI API lỗi (HTTP ${response.status}).`;
+        logger.warn(`Chat completion failed on ${currentModel} (HTTP ${response.status}): ${errMsg}`);
+        lastError = new AppError(
+          response.status === 429 ? 429 : 502,
+          'ERR_OPENROUTER_FAILED',
+          errMsg
+        );
+        if (idx < modelsToTry.length - 1 && [404, 429, 500, 502, 503, 504].includes(response.status)) {
+          continue;
+        }
+        throw lastError;
+      }
+
+      const choice = data.choices[0];
+      const message = choice.message || {};
+
+      return {
+        content: typeof message.content === 'string' ? message.content : '',
+        toolCalls: Array.isArray(message.tool_calls) ? message.tool_calls : [],
+        modelUsed: data.model || currentModel,
+        promptTokens: Number(data.usage?.prompt_tokens || 0),
+        completionTokens: Number(data.usage?.completion_tokens || 0),
+        finishReason: choice.finish_reason || null,
+      };
     }
-    if (options.tools && options.tools.length > 0) {
-      body.tools = options.tools;
-      body.tool_choice = options.toolChoice || 'auto';
-    }
-    if (options.responseFormat) {
-      body.response_format = options.responseFormat;
-    }
 
-    const response = await fetch(`${env.OPENROUTER_BASE_URL}/chat/completions`, {
-      method: 'POST',
-      headers: this.getHeaders(),
-      body: JSON.stringify(body),
-      signal: AbortSignal.timeout(env.OPENROUTER_TIMEOUT_MS),
-    });
-
-    const text = await response.text().catch(() => '');
-    let data: any = null;
-    try {
-      data = text ? JSON.parse(text) : null;
-    } catch {
-      data = null;
-    }
-
-    if (!response.ok || !data?.choices?.[0]) {
-      const errMsg =
-        data?.error?.message || `OpenRouter API lỗi (HTTP ${response.status}).`;
-      logger.warn(`OpenRouter chat completion failed: ${errMsg}`);
-      throw new AppError(
-        response.status === 429 ? 429 : 502,
-        'ERR_OPENROUTER_FAILED',
-        errMsg
-      );
-    }
-
-    const choice = data.choices[0];
-    const message = choice.message || {};
-
-    return {
-      content: typeof message.content === 'string' ? message.content : '',
-      toolCalls: Array.isArray(message.tool_calls) ? message.tool_calls : [],
-      modelUsed: data.model || primary,
-      promptTokens: Number(data.usage?.prompt_tokens || 0),
-      completionTokens: Number(data.usage?.completion_tokens || 0),
-      finishReason: choice.finish_reason || null,
-    };
+    throw lastError || new AppError(502, 'ERR_OPENROUTER_FAILED', 'AI API không phản hồi.');
   }
 
   /**
@@ -140,41 +161,71 @@ export class OpenRouterService {
     }
 
     const { primary, fallbacks } = this.resolveModels(options.taskType || 'chat');
-    const body: Record<string, any> = {
-      model: primary,
-      messages: options.messages,
-      temperature: options.temperature ?? 0.35,
-      max_tokens: options.maxTokens ?? 2500,
-      stream: true,
-    };
+    const modelsToTry = this.isOpenRouterGateway() ? [primary] : [primary, ...fallbacks];
+    let response: Response | null = null;
+    let activeModel = primary;
+    let lastStreamErr = '';
 
-    if (fallbacks.length > 0) {
-      body.models = [primary, ...fallbacks];
-      body.route = 'fallback';
-    }
-    if (options.tools && options.tools.length > 0) {
-      body.tools = options.tools;
-      body.tool_choice = 'auto';
-    }
+    for (let idx = 0; idx < modelsToTry.length; idx++) {
+      const currentModel = modelsToTry[idx];
+      const body: Record<string, any> = {
+        model: currentModel,
+        messages: options.messages,
+        temperature: options.temperature ?? 0.35,
+        max_tokens: options.maxTokens ?? 2500,
+        stream: true,
+      };
 
-    const timeoutSignal = AbortSignal.timeout(env.OPENROUTER_TIMEOUT_MS);
-    const combinedSignal = options.signal
-      ? AbortSignal.any([options.signal, timeoutSignal])
-      : timeoutSignal;
+      if (this.isOpenRouterGateway() && fallbacks.length > 0) {
+        body.models = [primary, ...fallbacks];
+        body.route = 'fallback';
+      }
+      if (options.tools && options.tools.length > 0) {
+        body.tools = options.tools;
+        body.tool_choice = 'auto';
+      }
 
-    const response = await fetch(`${env.OPENROUTER_BASE_URL}/chat/completions`, {
-      method: 'POST',
-      headers: this.getHeaders(),
-      body: JSON.stringify(body),
-      signal: combinedSignal,
-    });
+      const timeoutSignal = AbortSignal.timeout(env.OPENROUTER_TIMEOUT_MS);
+      const combinedSignal = options.signal
+        ? AbortSignal.any([options.signal, timeoutSignal])
+        : timeoutSignal;
 
-    if (!response.ok || !response.body) {
-      const errText = await response.text().catch(() => '');
+      const candidate = await fetch(`${env.OPENROUTER_BASE_URL}/chat/completions`, {
+        method: 'POST',
+        headers: this.getHeaders(),
+        body: JSON.stringify(body),
+        signal: combinedSignal,
+      });
+
+      if (candidate.ok && candidate.body) {
+        response = candidate;
+        activeModel = currentModel;
+        break;
+      }
+
+      const errText = await candidate.text().catch(() => '');
+      lastStreamErr = `AI streaming lỗi trên ${currentModel} (HTTP ${candidate.status}): ${errText.slice(0, 200)}`;
+      logger.warn(lastStreamErr);
+
+      if (
+        idx < modelsToTry.length - 1 &&
+        [404, 429, 500, 502, 503, 504].includes(candidate.status)
+      ) {
+        continue;
+      }
+
       throw new AppError(
-        response.status === 429 ? 429 : 502,
+        candidate.status === 429 ? 429 : 502,
         'ERR_OPENROUTER_STREAM_FAILED',
-        `OpenRouter streaming lỗi (HTTP ${response.status}): ${errText.slice(0, 200)}`
+        lastStreamErr
+      );
+    }
+
+    if (!response || !response.body) {
+      throw new AppError(
+        502,
+        'ERR_OPENROUTER_STREAM_FAILED',
+        lastStreamErr || 'AI streaming không phản hồi.'
       );
     }
 
@@ -182,7 +233,7 @@ export class OpenRouterService {
     const decoder = new TextDecoder('utf-8');
     let buffer = '';
     let content = '';
-    let modelUsed = primary;
+    let modelUsed = activeModel;
     let promptTokens = 0;
     let completionTokens = 0;
     let finishReason: string | null = null;

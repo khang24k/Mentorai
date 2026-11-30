@@ -5,7 +5,7 @@
   "main": "dist/index.js",
   "scripts": {
     "dev": "ts-node-dev --respawn --transpile-only --watch .env src/index.ts",
-    "build": "tsc && node -e \"const fs=require('fs');if(fs.existsSync('src/generated'))fs.cpSync('src/generated','dist/generated',{recursive:true})\"",
+    "build": "tsc && node -e \"const fs=require('fs');if(fs.existsSync('src/generated'))fs.cpSync('src/generated','dist/generated',{recursive:true});if(fs.existsSync('src/data'))fs.cpSync('src/data','dist/data',{recursive:true})\"",
     "start": "node --use-system-ca dist/index.js",
     "postinstall": "prisma generate",
     "prisma:generate": "prisma generate",

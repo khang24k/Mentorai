@@ -60,6 +60,12 @@ export const academicApi = {
       { templateCode }
     ),
 
+  applyCurriculumTemplate: (templateCode: string) =>
+    axiosClient.post<unknown, ApiResponse<SaveCurriculumResponse>>('/academic/curriculum', {
+      templateCode,
+      replaceExisting: true,
+    }),
+
   saveCurriculum: (payload: Record<string, unknown>) =>
     axiosClient.post<unknown, ApiResponse<SaveCurriculumResponse>>('/academic/curriculum', {
       ...payload,

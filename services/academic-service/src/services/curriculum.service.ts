@@ -4,7 +4,7 @@ import {
   IUH_GRADING_SCALE,
   IUH_PERIOD_CONFIG,
 } from '../config/grading.config';
-import { DEFAULT_CURRICULUM_TEMPLATES } from '../config/iuh-template.config';
+import { loadCurriculumTemplatesFromFile } from '../config/curriculum-templates.config';
 import {
   CourseStatus,
   CurriculumGroupType,
@@ -27,20 +27,46 @@ import {
 } from './prerequisite.service';
 
 export class CurriculumService {
-  /**
-   * Lấy danh sách Template Niên giám mẫu (tự động khởi tạo mẫu IUH nếu DB chưa seed)
-   */
-  async listTemplates() {
-    let templates = await prisma.curriculumTemplate.findMany({
-      where: { is_active: true },
-      orderBy: { id: 'asc' },
-    });
+  private lastSyncedMtimeMs: number | null = null;
+  private syncInFlight: Promise<void> | null = null;
 
-    if (templates.length === 0) {
-      for (const tpl of DEFAULT_CURRICULUM_TEMPLATES) {
+  /**
+   * Đồng bộ toàn bộ Template Niên giám mẫu từ file JSON lên bảng curriculum_templates
+   * Chỉ chạy upsert khi file JSON thay đổi (theo mtimeMs) để tránh ghi thừa vào DB.
+   */
+  private async syncJsonTemplatesToDb() {
+    const { mtimeMs, templates } = loadCurriculumTemplatesFromFile();
+    if (this.lastSyncedMtimeMs === mtimeMs) {
+      return;
+    }
+
+    if (this.syncInFlight) {
+      await this.syncInFlight;
+      if (this.lastSyncedMtimeMs === mtimeMs) {
+        return;
+      }
+    }
+
+    this.syncInFlight = (async () => {
+      for (const tpl of templates) {
+        const storedTemplateData = {
+          ...tpl.payload,
+          description: tpl.description,
+          tags: tpl.tags,
+        };
         await prisma.curriculumTemplate.upsert({
           where: { code: tpl.code },
-          update: {},
+          update: {
+            name: tpl.name,
+            university: tpl.university,
+            major: tpl.major,
+            cohort: tpl.cohort,
+            total_credits: tpl.totalCredits,
+            grading_scale: tpl.payload.gradingScale as any,
+            period_config: tpl.payload.periodConfig as any,
+            template_data: storedTemplateData as any,
+            is_active: true,
+          },
           create: {
             code: tpl.code,
             name: tpl.name,
@@ -50,26 +76,66 @@ export class CurriculumService {
             total_credits: tpl.totalCredits,
             grading_scale: tpl.payload.gradingScale as any,
             period_config: tpl.payload.periodConfig as any,
-            template_data: tpl.payload as any,
+            template_data: storedTemplateData as any,
             is_active: true,
           },
         });
       }
-      templates = await prisma.curriculumTemplate.findMany({
-        where: { is_active: true },
-        orderBy: { id: 'asc' },
-      });
-    }
+      this.lastSyncedMtimeMs = mtimeMs;
+    })();
 
-    return templates.map((t) => ({
-      id: t.id.toString(),
-      code: t.code,
-      name: t.name,
-      university: t.university,
-      major: t.major,
-      cohort: t.cohort,
-      totalCredits: t.total_credits,
-    }));
+    try {
+      await this.syncInFlight;
+    } finally {
+      this.syncInFlight = null;
+    }
+  }
+
+  /**
+   * Lấy danh sách Template Niên giám mẫu (đồng bộ từ tệp JSON cấu hình)
+   */
+  async listTemplates() {
+    await this.syncJsonTemplatesToDb();
+
+    const templates = await prisma.curriculumTemplate.findMany({
+      where: { is_active: true },
+      orderBy: { id: 'asc' },
+    });
+
+    return templates.map((t) => {
+      const tplData = (t.template_data || {}) as {
+        description?: string;
+        tags?: string[];
+        semesters?: Array<{ groups?: Array<{ courses?: unknown[] }> }>;
+      };
+      const semesters = Array.isArray(tplData.semesters) ? tplData.semesters : [];
+      const semesterCount = semesters.length;
+      const courseCount = semesters.reduce(
+        (sum, sem) =>
+          sum +
+          (Array.isArray(sem.groups)
+            ? sem.groups.reduce(
+                (gSum, grp) => gSum + (Array.isArray(grp.courses) ? grp.courses.length : 0),
+                0
+              )
+            : 0),
+        0
+      );
+
+      return {
+        id: t.id.toString(),
+        code: t.code,
+        name: t.name,
+        university: t.university,
+        major: t.major,
+        cohort: t.cohort,
+        totalCredits: t.total_credits,
+        description: typeof tplData.description === 'string' ? tplData.description : undefined,
+        tags: Array.isArray(tplData.tags) ? tplData.tags : undefined,
+        semesterCount,
+        courseCount,
+      };
+    });
   }
 
   /**
@@ -269,7 +335,7 @@ export class CurriculumService {
    * Lấy payload Template Niên giám mẫu để người dùng xem trước & chỉnh sửa trước khi lưu
    */
   async getTemplatePayload(templateCode: string): Promise<CurriculumImportPayload> {
-    await this.listTemplates(); // Đảm bảo template mặc định đã được nạp
+    await this.syncJsonTemplatesToDb(); // Đảm bảo template từ JSON đã được đồng bộ
 
     const tpl = await prisma.curriculumTemplate.findUnique({
       where: { code: templateCode },
@@ -296,7 +362,7 @@ export class CurriculumService {
    * Khởi tạo Niên giám từ mã Template mẫu (VD: "IUH_KTPM")
    */
   async initFromTemplate(userId: bigint, templateCode: string, replaceExisting = true) {
-    await this.listTemplates(); // Đảm bảo template mặc định đã được nạp
+    await this.syncJsonTemplatesToDb(); // Đảm bảo template từ JSON đã được đồng bộ
 
     const tpl = await prisma.curriculumTemplate.findUnique({
       where: { code: templateCode },
@@ -310,9 +376,13 @@ export class CurriculumService {
       );
     }
 
-    const payload = tpl.template_data as unknown as CurriculumImportPayload;
-    payload.sourceTemplateCode = tpl.code;
-    payload.gradingScale = (tpl.grading_scale as unknown as GradingScaleRule[]) || IUH_GRADING_SCALE;
+    const rawPayload = JSON.parse(JSON.stringify(tpl.template_data)) as CurriculumImportPayload;
+    const payload: CurriculumImportPayload = {
+      ...rawPayload,
+      sourceTemplateCode: tpl.code,
+      gradingScale: (tpl.grading_scale as unknown as GradingScaleRule[]) || IUH_GRADING_SCALE,
+      periodConfig: (tpl.period_config as any) || IUH_PERIOD_CONFIG,
+    };
 
     return this.importCurriculumPayload(userId, payload, replaceExisting);
   }

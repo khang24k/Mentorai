@@ -2,10 +2,13 @@ import React, { useMemo, useState } from 'react';
 import {
   AlertCircle,
   BookOpen,
+  BookTemplate,
+  Check,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
   Clock,
+  Eye,
   FileUp,
   Info,
   Pencil,
@@ -35,6 +38,7 @@ import {
   createEmptyDraftSemester,
   curriculumToDraft,
   draftToSavePayload,
+  importPreviewToDraft,
   normalizeSearchText,
   validateCurriculumDraft,
 } from '../../utils/academicHelpers';
@@ -56,7 +60,10 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
   const [isEditing, setIsEditing] = useState(false);
   const [draft, setDraft] = useState<CurriculumDraft | null>(null);
   const [importedSourceLabel, setImportedSourceLabel] = useState<string | null>(null);
-  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
+  const [importModalTab, setImportModalTab] = useState<'file' | 'template' | null>(null);
+  const [quickLoadingCode, setQuickLoadingCode] = useState<string | null>(null);
+  const [quickApplyingCode, setQuickApplyingCode] = useState<string | null>(null);
+  const [templateGallerySearch, setTemplateGallerySearch] = useState('');
   const [collapsedSemesters, setCollapsedSemesters] = useState<Set<string>>(new Set());
   const [searchQuery, setSearchQuery] = useState('');
   const [validationErrors, setValidationErrors] = useState<string[]>([]);
@@ -106,9 +113,45 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
     setDuplicateOrders(new Set());
     setSaveError('');
     setCollapsedSemesters(new Set());
-    setIsImportModalOpen(false);
+    setImportModalTab(null);
     setIsEditing(true);
     toast.success(`Đã đọc dữ liệu từ ${sourceLabel}. Hãy kiểm tra và nhấn "Lưu niên giám" để xác nhận.`);
+  };
+
+  const handleTemplateApplied = async (template: CurriculumTemplateSummary) => {
+    setImportModalTab(null);
+    setIsEditing(false);
+    setDraft(null);
+    setImportedSourceLabel(null);
+    toast.success(`Đã áp dụng niên giám mẫu "${template.name}".`);
+    await onSaved();
+  };
+
+  const handleQuickPreviewTemplate = async (template: CurriculumTemplateSummary) => {
+    setQuickLoadingCode(template.code);
+    try {
+      const res = await academicApi.previewCurriculumTemplate(template.code);
+      if (!res.data) {
+        throw new Error('Không tải được Template mẫu.');
+      }
+      handleImportPreviewReady(importPreviewToDraft(res.data), `mẫu "${template.name}"`);
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Không thể tải Niên giám mẫu.'));
+    } finally {
+      setQuickLoadingCode(null);
+    }
+  };
+
+  const handleQuickApplyTemplate = async (template: CurriculumTemplateSummary) => {
+    setQuickApplyingCode(template.code);
+    try {
+      await academicApi.applyCurriculumTemplate(template.code);
+      await handleTemplateApplied(template);
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Không thể áp dụng Niên giám mẫu.'));
+    } finally {
+      setQuickApplyingCode(null);
+    }
   };
 
   const cancelEditing = () => {
@@ -357,13 +400,36 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
 
   const normalizedQuery = normalizeSearchText(searchQuery);
 
+  const filteredQuickTemplates = useMemo(() => {
+    const q = normalizeSearchText(templateGallerySearch);
+    if (!q) return templates;
+    return templates.filter((tpl) =>
+      normalizeSearchText(
+        [
+          tpl.code,
+          tpl.name,
+          tpl.university,
+          tpl.major,
+          tpl.cohort || '',
+          tpl.description || '',
+          ...(tpl.tags || []),
+        ].join(' ')
+      ).includes(q)
+    );
+  }, [templates, templateGallerySearch]);
+
+  const isQuickBusy = Boolean(quickLoadingCode) || Boolean(quickApplyingCode);
+
   return (
     <div className="space-y-5">
-      {isImportModalOpen && (
+      {importModalTab && (
         <CurriculumImportModal
           templates={templates}
-          onClose={() => setIsImportModalOpen(false)}
+          initialTab={importModalTab}
+          hasExistingCurriculum={Boolean(curriculum)}
+          onClose={() => setImportModalTab(null)}
           onPreviewReady={handleImportPreviewReady}
+          onTemplateApplied={handleTemplateApplied}
         />
       )}
 
@@ -422,14 +488,25 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() => setImportModalTab('template')}
+                  className="gap-1.5"
+                >
+                  <BookTemplate className="h-3.5 w-3.5" />
+                  Chọn niên giám mẫu
+                </Button>
+                <Button
+                  type="button"
                   variant="secondary"
                   size="sm"
                   disabled={saving}
-                  onClick={() => setIsImportModalOpen(true)}
+                  onClick={() => setImportModalTab('file')}
                   className="gap-1.5"
                 >
                   <FileUp className="h-3.5 w-3.5" />
-                  Import niên giám
+                  Import từ tệp
                 </Button>
                 <Button
                   type="button"
@@ -947,30 +1024,150 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
         </div>
       ) : !curriculum ? (
         /* MODE 2: EMPTY STATE */
-        <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-12 text-center shadow-2xs">
-          <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-50 text-sky-800">
-            <BookOpen className="h-7 w-7" />
-          </div>
-          <h2 className="mt-4 text-lg font-bold text-slate-900">Chưa có Niên giám đào tạo</h2>
-          <p className="mx-auto mt-1.5 max-w-lg text-xs leading-5 text-slate-500">
-            Bạn có thể tạo khung chương trình đào tạo trực tiếp trên giao diện hoặc import nhanh từ tệp Excel/JSON hoặc Template mẫu để kiểm tra lại rồi lưu.
-          </p>
-          <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
-            <Button
-              type="button"
-              variant="secondary"
-              onClick={() => setIsImportModalOpen(true)}
-              className="gap-2"
-            >
-              <FileUp className="h-4 w-4" />
-              Import niên giám
-            </Button>
-            <Button type="button" onClick={startCreateDirect} className="gap-2">
-              <Plus className="h-4 w-4" />
-              Tạo niên giám trực tiếp
-            </Button>
-          </div>
-        </section>
+        <div className="space-y-5">
+          <section className="rounded-2xl border border-dashed border-slate-300 bg-white px-6 py-10 text-center shadow-2xs">
+            <div className="mx-auto flex h-14 w-14 items-center justify-center rounded-2xl bg-sky-50 text-sky-800">
+              <BookOpen className="h-7 w-7" />
+            </div>
+            <h2 className="mt-4 text-lg font-bold text-slate-900">Chưa có Niên giám đào tạo</h2>
+            <p className="mx-auto mt-1.5 max-w-lg text-xs leading-5 text-slate-500">
+              Bạn có thể chọn nhanh một trong các mẫu Niên giám có sẵn bên dưới, tải lên tệp Excel/JSON, hoặc tạo mới trực tiếp trên giao diện.
+            </p>
+            <div className="mt-6 flex flex-wrap items-center justify-center gap-3">
+              <Button
+                type="button"
+                variant="secondary"
+                onClick={() => setImportModalTab('template')}
+                className="gap-2"
+              >
+                <BookTemplate className="h-4 w-4" />
+                Chọn niên giám mẫu ({templates.length})
+              </Button>
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setImportModalTab('file')}
+                className="gap-2"
+              >
+                <FileUp className="h-4 w-4" />
+                Import từ tệp
+              </Button>
+              <Button type="button" onClick={startCreateDirect} className="gap-2">
+                <Plus className="h-4 w-4" />
+                Tạo niên giám trực tiếp
+              </Button>
+            </div>
+          </section>
+
+          {templates.length > 0 && (
+            <section className="rounded-2xl border border-[#E2EDF7] bg-white p-5 shadow-2xs">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div>
+                  <h3 className="text-sm font-bold text-slate-900">
+                    Khởi tạo nhanh từ Niên giám mẫu có sẵn ({templates.length})
+                  </h3>
+                  <p className="mt-0.5 text-xs text-slate-500">
+                    Áp dụng trực tiếp hoặc mở trình chỉnh sửa để tùy biến môn học theo lớp của bạn.
+                  </p>
+                </div>
+                {templates.length > 4 && (
+                  <div className="relative w-full sm:w-72">
+                    <Search className="absolute left-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 text-slate-400" />
+                    <input
+                      value={templateGallerySearch}
+                      onChange={(e) => setTemplateGallerySearch(e.target.value)}
+                      placeholder="Tìm trường, ngành hoặc mã mẫu..."
+                      className="w-full rounded-xl border border-slate-200 bg-slate-50/60 py-1.5 pl-8 pr-3 text-xs text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none"
+                    />
+                  </div>
+                )}
+              </div>
+
+              {filteredQuickTemplates.length === 0 ? (
+                <p className="mt-4 rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
+                  Không tìm thấy mẫu niên giám phù hợp.
+                </p>
+              ) : (
+                <div className="mt-4 grid gap-3.5 md:grid-cols-2">
+                  {filteredQuickTemplates.map((tpl) => {
+                    const statsParts = [
+                      tpl.semesterCount ? `${tpl.semesterCount} học kỳ` : null,
+                      tpl.courseCount ? `${tpl.courseCount} môn học` : null,
+                      `${tpl.totalCredits} tín chỉ`,
+                    ].filter(Boolean);
+
+                    return (
+                      <article
+                        key={tpl.id}
+                        className="flex flex-col justify-between rounded-xl border border-[#E2EDF7] bg-slate-50/40 p-4 transition hover:border-sky-300 hover:bg-sky-50/20"
+                      >
+                        <div>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span className="rounded-md bg-sky-100 px-2 py-0.5 font-mono text-[11px] font-semibold text-sky-900">
+                              {tpl.code}
+                            </span>
+                            {tpl.cohort && (
+                              <span className="rounded-md bg-slate-200/70 px-2 py-0.5 text-[11px] font-medium text-slate-700">
+                                {tpl.cohort}
+                              </span>
+                            )}
+                            {tpl.tags?.map((tag) => (
+                              <span
+                                key={tag}
+                                className="rounded-md bg-white px-2 py-0.5 text-[10px] font-semibold text-slate-600 ring-1 ring-slate-200/80"
+                              >
+                                {tag}
+                              </span>
+                            ))}
+                          </div>
+
+                          <h4 className="mt-2 text-sm font-bold text-slate-900">{tpl.name}</h4>
+                          <p className="mt-0.5 text-xs font-medium text-slate-600">
+                            {tpl.university} · {tpl.major}
+                          </p>
+                          {tpl.description && (
+                            <p className="mt-1.5 text-xs leading-relaxed text-slate-500">
+                              {tpl.description}
+                            </p>
+                          )}
+                          <p className="mt-2 text-[11px] font-semibold text-sky-900 tabular-nums">
+                            {statsParts.join(' · ')}
+                          </p>
+                        </div>
+
+                        <div className="mt-4 flex flex-wrap items-center gap-2 border-t border-slate-200/70 pt-3">
+                          <Button
+                            type="button"
+                            variant="outline"
+                            size="sm"
+                            isLoading={quickLoadingCode === tpl.code}
+                            disabled={isQuickBusy}
+                            onClick={() => void handleQuickPreviewTemplate(tpl)}
+                            className="gap-1.5"
+                          >
+                            <Eye className="h-3.5 w-3.5" />
+                            Xem trước & chỉnh sửa
+                          </Button>
+                          <Button
+                            type="button"
+                            size="sm"
+                            isLoading={quickApplyingCode === tpl.code}
+                            disabled={isQuickBusy}
+                            onClick={() => void handleQuickApplyTemplate(tpl)}
+                            className="gap-1.5"
+                          >
+                            <Check className="h-3.5 w-3.5" />
+                            Áp dụng ngay
+                          </Button>
+                        </div>
+                      </article>
+                    );
+                  })}
+                </div>
+              )}
+            </section>
+          )}
+        </div>
       ) : (
         /* MODE 3: VIEW EXISTING CURRICULUM */
         <div className="space-y-4">
@@ -1009,13 +1206,23 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
               <div className="flex flex-wrap items-center gap-2">
                 <Button
                   type="button"
+                  variant="outline"
+                  size="sm"
+                  onClick={() => setImportModalTab('template')}
+                  className="gap-1.5"
+                >
+                  <BookTemplate className="h-3.5 w-3.5" />
+                  Chọn niên giám mẫu
+                </Button>
+                <Button
+                  type="button"
                   variant="secondary"
                   size="sm"
-                  onClick={() => setIsImportModalOpen(true)}
+                  onClick={() => setImportModalTab('file')}
                   className="gap-1.5"
                 >
                   <FileUp className="h-3.5 w-3.5" />
-                  Import niên giám
+                  Import từ tệp
                 </Button>
                 <Button type="button" size="sm" onClick={startEditExisting} className="gap-1.5">
                   <Pencil className="h-3.5 w-3.5" />

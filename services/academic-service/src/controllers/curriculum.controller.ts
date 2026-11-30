@@ -36,6 +36,7 @@ const importPayloadSchema = Joi.object({
   major: Joi.string().trim().max(255).allow('', null).optional(),
   cohort: Joi.string().trim().max(50).allow('', null).optional(),
   totalRequiredCredits: Joi.number().integer().min(0).optional(),
+  sourceTemplateCode: Joi.string().trim().max(50).allow('', null).optional(),
   replaceExisting: Joi.boolean().default(true),
   gradingScale: Joi.array().optional(),
   periodConfig: Joi.array().optional(),

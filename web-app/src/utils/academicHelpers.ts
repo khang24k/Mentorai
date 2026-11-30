@@ -291,6 +291,7 @@ export const draftToSavePayload = (draft: CurriculumDraft): Record<string, unkno
     major: draft.major.trim() || null,
     cohort: draft.cohort.trim() || null,
     totalRequiredCredits,
+    sourceTemplateCode: draft.sourceTemplateCode || null,
     replaceExisting: true,
     semesters: [...draft.semesters]
       .sort((a, b) => a.semesterOrder - b.semesterOrder)

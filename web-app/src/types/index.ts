@@ -144,6 +144,10 @@ export interface CurriculumTemplateSummary {
   major: string;
   cohort?: string | null;
   totalCredits: number;
+  description?: string;
+  tags?: string[];
+  semesterCount?: number;
+  courseCount?: number;
 }
 
 export interface CurriculumPrerequisiteItem {

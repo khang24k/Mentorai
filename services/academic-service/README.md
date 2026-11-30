@@ -14,7 +14,7 @@
 ### 2.1. Nhóm API Niên giám & Tiến độ tín chỉ
 | Phương thức | Endpoint | Mô tả chức năng |
 | :--- | :--- | :--- |
-| `GET` | `/api/v1/academic/curriculum/templates` | Lấy danh sách Template Niên giám mẫu (tự động nạp `IUH_KTPM` nếu bảng rỗng). |
+| `GET` | `/api/v1/academic/curriculum/templates` | Lấy danh sách Template Niên giám mẫu (tự động đồng bộ từ `src/data/curriculum-templates.json`). |
 | `GET` | `/api/v1/academic/curriculum` | Lấy toàn bộ khung Niên giám của sinh viên kèm trạng thái Đạt & điểm cao nhất. |
 | `POST` | `/api/v1/academic/curriculum` | Khởi tạo từ Template (`templateCode`), import file (`.xlsx`/`.xls`/`.csv`/`.json`), JSON cây Niên giám hoặc thêm lẻ 1 môn (`mode: "ADD_COURSE"`). |
 | `PUT` | `/api/v1/academic/curriculum/courses/{curriculumCourseId}` | Cập nhật thông tin môn học trong Niên giám (tín chỉ, bắt buộc/tự chọn, môn tiên quyết). |
@@ -82,7 +82,8 @@ services/academic-service/
 │   ├── migrations/
 │   └── schema.prisma
 ├── src/
-│   ├── config/          # env, database, grading.config, iuh-template.config
+│   ├── config/          # env, database, grading.config, curriculum-templates.config
+│   ├── data/            # curriculum-templates.json (danh sách nhiều niên giám mẫu)
 │   ├── controllers/     # course, curriculum, grade, semester, internal
 │   ├── middlewares/     # auth, validation, upload, error
 │   ├── routes/          # academic.routes, internal.routes

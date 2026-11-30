@@ -1,0 +1,2740 @@
+{
+  "version": 1,
+  "templates": [
+    {
+      "code": "IUH_KTPM",
+      "name": "Niên giám Kỹ thuật Phần mềm - ĐH Công nghiệp TP.HCM (IUH)",
+      "university": "Đại học Công nghiệp TP.HCM (IUH)",
+      "major": "Kỹ thuật phần mềm",
+      "cohort": "K18-K20",
+      "description": "Khung chương trình chuẩn ngành Kỹ thuật phần mềm IUH gồm các học phần đại cương, cơ sở ngành, chuyên ngành phát triển phần mềm, kiểm thử và đồ án tốt nghiệp.",
+      "tags": ["CNTT", "Phần mềm", "IUH"],
+      "semesters": [
+        {
+          "semesterOrder": 1,
+          "name": "Học kỳ 1",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 11,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "002009",
+                  "courseCode": "4203002009",
+                  "name": "Nhập môn Tin học",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "003192",
+                  "courseCode": "4203003192",
+                  "name": "Kỹ năng làm việc nhóm",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003242",
+                  "courseCode": "4203003242",
+                  "name": "Giáo dục Quốc phòng và An ninh 1",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "003259",
+                  "courseCode": "4203003259",
+                  "name": "Toán cao cấp 1",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "003307",
+                  "courseCode": "4203003307",
+                  "name": "Giáo dục thể chất 1",
+                  "credits": 2,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 60,
+                  "isConditional": true,
+                  "sortOrder": 5
+                },
+                {
+                  "subjectCode": "003848",
+                  "courseCode": "4203003848",
+                  "name": "Nhập môn Lập trình",
+                  "credits": 2,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 60,
+                  "isConditional": false,
+                  "sortOrder": 6
+                },
+                {
+                  "subjectCode": "014164",
+                  "courseCode": "4203014164",
+                  "name": "Triết học Mác - Lênin",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 7
+                },
+                {
+                  "subjectCode": "015216",
+                  "courseCode": "4203015216",
+                  "name": "Chứng chỉ Tiếng Anh",
+                  "credits": 0,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "sortOrder": 8
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 2,
+          "name": "Học kỳ 2",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 9,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "000941",
+                  "courseCode": "4203000941",
+                  "name": "Kỹ thuật lập trình",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "003848(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "002137",
+                  "courseCode": "4203002137",
+                  "name": "Hệ thống Máy tính",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003306",
+                  "courseCode": "4203003306",
+                  "name": "Giáo dục thể chất 2",
+                  "credits": 2,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 60,
+                  "isConditional": true,
+                  "prerequisites": "003307(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "003354",
+                  "courseCode": "4203003354",
+                  "name": "Giáo dục quốc phòng và an ninh 2",
+                  "credits": 4,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 60,
+                  "isConditional": true,
+                  "prerequisites": "003242(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "014165",
+                  "courseCode": "4203014165",
+                  "name": "Kinh tế chính trị Mác - Lênin",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "014164(a)",
+                  "sortOrder": 5
+                },
+                {
+                  "subjectCode": "015253",
+                  "courseCode": "4203015253",
+                  "name": "Tiếng Anh 1",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "sortOrder": 6
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 3,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "003193",
+                  "courseCode": "4203003193",
+                  "name": "Toán ứng dụng",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "003240",
+                  "courseCode": "4203003240",
+                  "name": "Hàm phức và phép biến đổi Laplace",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003320",
+                  "courseCode": "4203003320",
+                  "name": "Phương pháp tính",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "003345",
+                  "courseCode": "4203003345",
+                  "name": "Vật lý đại cương",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "003395",
+                  "courseCode": "4203003395",
+                  "name": "Logic học",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 3,
+          "name": "Học kỳ 3",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 14,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "000942",
+                  "courseCode": "4203000942",
+                  "name": "Cấu trúc dữ liệu và giải thuật",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "000941(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "001993",
+                  "courseCode": "4203001993",
+                  "name": "Lập trình hướng đối tượng",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "003848(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "000945",
+                  "courseCode": "4203000945",
+                  "name": "Hệ cơ sở dữ liệu",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "002009(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "003261",
+                  "courseCode": "4203003261",
+                  "name": "Toán rời rạc",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "003259(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "015254",
+                  "courseCode": "4203015254",
+                  "name": "Tiếng Anh 2",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "prerequisites": "015253(b)",
+                  "sortOrder": 5
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 3,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "003260",
+                  "courseCode": "4203003260",
+                  "name": "Toán cao cấp 2",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "003259(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "003197",
+                  "courseCode": "4203003197",
+                  "name": "Phương pháp luận nghiên cứu khoa học",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 4,
+          "name": "Học kỳ 4",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 17,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "001098",
+                  "courseCode": "4203001098",
+                  "name": "Mạng máy tính",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "002137(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "001549",
+                  "courseCode": "4203001549",
+                  "name": "Hệ thống và Công nghệ Web",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "003848(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "001203",
+                  "courseCode": "4203001203",
+                  "name": "Phân tích và thiết kế hệ thống",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "000945(a), 001993(c)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "001204",
+                  "courseCode": "4203001204",
+                  "name": "Nhập môn Công nghệ phần mềm",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "000945(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "003591",
+                  "courseCode": "4203003591",
+                  "name": "Lập trình hướng sự kiện với công nghệ Java",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001993(b)",
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 5,
+          "name": "Học kỳ 5",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 13,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "001221",
+                  "courseCode": "4203001221",
+                  "name": "Kiến trúc và Thiết kế phần mềm",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001203(b), 001204(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "001356",
+                  "courseCode": "4203001356",
+                  "name": "Đảm bảo chất lượng và Kiểm thử phần mềm",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001204(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003622",
+                  "courseCode": "4203003622",
+                  "name": "Lập trình phân tán với công nghệ Java",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "003591(b), 001098(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "002109",
+                  "courseCode": "4203002109",
+                  "name": "Quản lý dự án Công nghệ thông tin",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "001204(a)",
+                  "sortOrder": 4
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn chuyên ngành",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 6,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "003196",
+                  "courseCode": "4203003196",
+                  "name": "Công nghệ mới trong phát triển ứng dụng CNTT",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001549(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "002325",
+                  "courseCode": "4203002325",
+                  "name": "Lập trình thiết bị di động",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001993(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "001482",
+                  "courseCode": "4203001482",
+                  "name": "Phát triển ứng dụng Web nâng cao",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001549(b)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 6,
+          "name": "Học kỳ 6",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc & Tốt nghiệp",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 13,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "003455",
+                  "courseCode": "4203003455",
+                  "name": "Phát triển ứng dụng hướng dịch vụ và Microservices",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001221(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "003148",
+                  "courseCode": "4203003148",
+                  "name": "Thực tập doanh nghiệp",
+                  "credits": 5,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 150,
+                  "isConditional": false,
+                  "prerequisites": "001221(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003491",
+                  "courseCode": "4203003491",
+                  "name": "Khóa luận tốt nghiệp Kỹ thuật phần mềm",
+                  "credits": 5,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 150,
+                  "isConditional": false,
+                  "prerequisites": "001221(b), 001356(b)",
+                  "sortOrder": 3
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn nâng cao",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 3,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "003456",
+                  "courseCode": "4203003456",
+                  "name": "DevOps và Điện toán đám mây",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001098(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "003457",
+                  "courseCode": "4203003457",
+                  "name": "An toàn và Bảo mật phần mềm",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001098(a)",
+                  "sortOrder": 2
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "IUH_KHMT",
+      "name": "Niên giám Khoa học Máy tính (AI & Dữ liệu) - ĐH Công nghiệp TP.HCM (IUH)",
+      "university": "Đại học Công nghiệp TP.HCM (IUH)",
+      "major": "Khoa học máy tính",
+      "cohort": "K19-K20",
+      "description": "Chương trình đào tạo Khoa học máy tính IUH định hướng Trí tuệ nhân tạo, Học máy, Khai phá dữ liệu và Thị giác máy tính.",
+      "tags": ["CNTT", "AI & Data", "IUH"],
+      "semesters": [
+        {
+          "semesterOrder": 1,
+          "name": "Học kỳ 1",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 11,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "CS1001",
+                  "courseCode": "4203101001",
+                  "name": "Nhập môn Khoa học máy tính",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "CS1002",
+                  "courseCode": "4203101002",
+                  "name": "Nhập môn Lập trình Python",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "CS1003",
+                  "courseCode": "4203101003",
+                  "name": "Giải tích 1",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "CS1004",
+                  "courseCode": "4203101004",
+                  "name": "Đại số tuyến tính",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "GD1001",
+                  "courseCode": "4203101005",
+                  "name": "Giáo dục thể chất 1",
+                  "credits": 2,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 60,
+                  "isConditional": true,
+                  "sortOrder": 5
+                },
+                {
+                  "subjectCode": "GD1002",
+                  "courseCode": "4203101006",
+                  "name": "Giáo dục Quốc phòng và An ninh",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "sortOrder": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 2,
+          "name": "Học kỳ 2",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "CS2001",
+                  "courseCode": "4203102001",
+                  "name": "Kỹ thuật lập trình nâng cao",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS1002(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "CS2002",
+                  "courseCode": "4203102002",
+                  "name": "Xác suất thống kê cho Khoa học dữ liệu",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "CS1003(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "CS2003",
+                  "courseCode": "4203102003",
+                  "name": "Toán rời rạc và Lý thuyết đồ thị",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "CS1004(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "CS2004",
+                  "courseCode": "4203102004",
+                  "name": "Kiến trúc máy tính và Hệ điều hành",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "CS1001(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "EN1001",
+                  "courseCode": "4203102005",
+                  "name": "Tiếng Anh học thuật 1",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "sortOrder": 5
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 3,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "CS2011",
+                  "courseCode": "4203102011",
+                  "name": "Giải tích 2",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "CS1003(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "CS2012",
+                  "courseCode": "4203102012",
+                  "name": "Tư duy phản biện và Đổi mới sáng tạo",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 3,
+          "name": "Học kỳ 3",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 14,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "CS3001",
+                  "courseCode": "4203103001",
+                  "name": "Cấu trúc dữ liệu và Giải thuật",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS2001(b)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "CS3002",
+                  "courseCode": "4203103002",
+                  "name": "Hệ cơ sở dữ liệu",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS1001(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "CS3003",
+                  "courseCode": "4203103003",
+                  "name": "Lập trình hướng đối tượng",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS2001(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "CS3004",
+                  "courseCode": "4203103004",
+                  "name": "Trí tuệ nhân tạo",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS2003(a), CS3001(c)",
+                  "sortOrder": 4
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 3,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "CS3011",
+                  "courseCode": "4203103011",
+                  "name": "Lập trình R cho Phân tích dữ liệu",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS2002(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "CS3012",
+                  "courseCode": "4203103012",
+                  "name": "Phân tích và Thiết kế giải thuật",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "CS3001(c)",
+                  "sortOrder": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 4,
+          "name": "Học kỳ 4",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 13,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "CS4001",
+                  "courseCode": "4203104001",
+                  "name": "Học máy (Machine Learning)",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS2002(b), CS3004(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "CS4002",
+                  "courseCode": "4203104002",
+                  "name": "Khai phá dữ liệu (Data Mining)",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS3002(a), CS4001(c)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "CS4003",
+                  "courseCode": "4203104003",
+                  "name": "Mạng máy tính và An toàn dữ liệu",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "CS2004(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "CS4004",
+                  "courseCode": "4203104004",
+                  "name": "Trực quan hóa dữ liệu",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS2002(a)",
+                  "sortOrder": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 5,
+          "name": "Học kỳ 5",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 10,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "CS5001",
+                  "courseCode": "4203105001",
+                  "name": "Học sâu (Deep Learning)",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS4001(b)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "CS5002",
+                  "courseCode": "4203105002",
+                  "name": "Xử lý ngôn ngữ tự nhiên (NLP)",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS4001(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "CS5003",
+                  "courseCode": "4203105003",
+                  "name": "Dữ liệu lớn (Big Data)",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS3002(a), CS4002(a)",
+                  "sortOrder": 3
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn chuyên sâu AI",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 6,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "CS5011",
+                  "courseCode": "4203105011",
+                  "name": "Thị giác máy tính (Computer Vision)",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS5001(c)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "CS5012",
+                  "courseCode": "4203105012",
+                  "name": "AI Tạo sinh và Mô hình Ngôn ngữ Lớn (LLM)",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS5002(c)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "CS5013",
+                  "courseCode": "4203105013",
+                  "name": "MLOps và Triển khai hệ thống AI",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "CS4001(a)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 6,
+          "name": "Học kỳ 6",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc & Tốt nghiệp",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "CS6001",
+                  "courseCode": "4203106001",
+                  "name": "Đồ án chuyên ngành Khoa học máy tính",
+                  "credits": 3,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 90,
+                  "isConditional": false,
+                  "prerequisites": "CS5001(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "CS6002",
+                  "courseCode": "4203106002",
+                  "name": "Thực tập doanh nghiệp AI & Data",
+                  "credits": 4,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 120,
+                  "isConditional": false,
+                  "prerequisites": "CS4001(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "CS6003",
+                  "courseCode": "4203106003",
+                  "name": "Khóa luận tốt nghiệp Khoa học máy tính",
+                  "credits": 5,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 150,
+                  "isConditional": false,
+                  "prerequisites": "CS5001(b), CS6001(c)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "UIT_CNTT",
+      "name": "Niên giám Công nghệ Thông tin - ĐH Công nghệ Thông tin ĐHQG-HCM (UIT)",
+      "university": "Đại học Công nghệ Thông tin - ĐHQG TP.HCM (UIT)",
+      "major": "Công nghệ thông tin",
+      "cohort": "K18-K20",
+      "description": "Khung đào tạo chuẩn ngành Công nghệ thông tin UIT (mã môn IT001-IT007, MA003-MA006, SE104, IE103...) cân bằng giữa nền tảng khoa học máy tính và ứng dụng doanh nghiệp.",
+      "tags": ["CNTT", "ĐHQG-HCM", "UIT"],
+      "semesters": [
+        {
+          "semesterOrder": 1,
+          "name": "Học kỳ 1",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 13,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "IT001",
+                  "courseCode": "IT001.O11",
+                  "name": "Nhập môn lập trình",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "MA006",
+                  "courseCode": "MA006.O11",
+                  "name": "Giải tích",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "MA003",
+                  "courseCode": "MA003.O11",
+                  "name": "Đại số tuyến tính",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "SS003",
+                  "courseCode": "SS003.O11",
+                  "name": "Tư tưởng Hồ Chí Minh",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "PE001",
+                  "courseCode": "PE001.O11",
+                  "name": "Giáo dục thể chất 1",
+                  "credits": 1,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 30,
+                  "isConditional": true,
+                  "sortOrder": 5
+                },
+                {
+                  "subjectCode": "EN001",
+                  "courseCode": "EN001.O11",
+                  "name": "Anh văn 1",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "sortOrder": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 2,
+          "name": "Học kỳ 2",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 15,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "IT002",
+                  "courseCode": "IT002.O21",
+                  "name": "Lập trình hướng đối tượng",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT001(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IT003",
+                  "courseCode": "IT003.O21",
+                  "name": "Cấu trúc dữ liệu và giải thuật",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT001(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "MA004",
+                  "courseCode": "MA004.O21",
+                  "name": "Cấu trúc rời rạc",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "MA003(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "MA005",
+                  "courseCode": "MA005.O21",
+                  "name": "Xác suất thống kê",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "MA006(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "EN002",
+                  "courseCode": "EN002.O21",
+                  "name": "Anh văn 2",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "prerequisites": "EN001(b)",
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 3,
+          "name": "Học kỳ 3",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 16,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "IT004",
+                  "courseCode": "IT004.P11",
+                  "name": "Cơ sở dữ liệu",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT003(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IT005",
+                  "courseCode": "IT005.P11",
+                  "name": "Nhập môn mạng máy tính",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IT006",
+                  "courseCode": "IT006.P11",
+                  "name": "Kiến trúc máy tính",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "IT007",
+                  "courseCode": "IT007.P11",
+                  "name": "Hệ điều hành",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT006(c)",
+                  "sortOrder": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 4,
+          "name": "Học kỳ 4",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "SE104",
+                  "courseCode": "SE104.P21",
+                  "name": "Nhập môn Công nghệ phần mềm",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT002(a), IT004(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IE103",
+                  "courseCode": "IE103.P21",
+                  "name": "Quản lý thông tin",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT004(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IE104",
+                  "courseCode": "IE104.P21",
+                  "name": "Internet và công nghệ Web",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT005(a)",
+                  "sortOrder": 3
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn cơ sở ngành",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 4,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "CS112",
+                  "courseCode": "CS112.P21",
+                  "name": "Phân tích và thiết kế thuật toán",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT003(b)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "NT106",
+                  "courseCode": "NT106.P21",
+                  "name": "Lập trình mạng căn bản",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT005(a)",
+                  "sortOrder": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 5,
+          "name": "Học kỳ 5",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 11,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "IE105",
+                  "courseCode": "IE105.Q11",
+                  "name": "Nhập môn bảo đảm và an ninh thông tin",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT005(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IE106",
+                  "courseCode": "IE106.Q11",
+                  "name": "Thiết kế giao diện người dùng",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "SE104(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IE108",
+                  "courseCode": "IE108.Q11",
+                  "name": "Phân tích thiết kế phần mềm hướng đối tượng",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT002(b), SE104(a)",
+                  "sortOrder": 3
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn chuyên ngành",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 4,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "IE204",
+                  "courseCode": "IE204.Q11",
+                  "name": "Tối ưu hóa công cụ tìm kiếm (SEO) và Tiếp thị số",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IE104(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IE207",
+                  "courseCode": "IE207.Q11",
+                  "name": "Đồ án Công nghệ thông tin",
+                  "credits": 4,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 120,
+                  "isConditional": false,
+                  "prerequisites": "IE103(a), IE104(a)",
+                  "sortOrder": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 6,
+          "name": "Học kỳ 6",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc & Tốt nghiệp",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 14,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "IE213",
+                  "courseCode": "IE213.Q21",
+                  "name": "Kỹ thuật phát triển hệ thống Web",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IE104(b)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IE501",
+                  "courseCode": "IE501.Q21",
+                  "name": "Thực tập doanh nghiệp UIT",
+                  "credits": 4,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 120,
+                  "isConditional": false,
+                  "prerequisites": "SE104(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IE505",
+                  "courseCode": "IE505.Q21",
+                  "name": "Khóa luận tốt nghiệp Công nghệ thông tin",
+                  "credits": 6,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 180,
+                  "isConditional": false,
+                  "prerequisites": "SE104(b), IE103(b)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "HUST_KHMT",
+      "name": "Niên giám Khoa học Máy tính (IT1) - ĐH Bách khoa Hà Nội (HUST)",
+      "university": "Đại học Bách khoa Hà Nội (HUST)",
+      "major": "Khoa học máy tính (IT1)",
+      "cohort": "K68-K69",
+      "description": "Khung đào tạo Kỹ sư/Cử nhân Khoa học máy tính HUST (mã môn MI1111, IT1110, IT3011, IT3070, IT3080, IT3090, IT4409...) chú trọng toán nền tảng, hệ thống và thuật toán.",
+      "tags": ["CNTT", "Kỹ thuật", "HUST"],
+      "semesters": [
+        {
+          "semesterOrder": 1,
+          "name": "Học kỳ 1",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 14,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "MI1111",
+                  "courseCode": "MI1111",
+                  "name": "Giải tích I",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "MI1141",
+                  "courseCode": "MI1141",
+                  "name": "Đại số",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IT1110",
+                  "courseCode": "IT1110",
+                  "name": "Tin học đại cương",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "SSH1111",
+                  "courseCode": "SSH1111",
+                  "name": "Triết học Mác - Lênin",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "PE1014",
+                  "courseCode": "PE1014",
+                  "name": "Lý luận thể dục thể thao",
+                  "credits": 1,
+                  "theoryPeriods": 15,
+                  "practicePeriods": 15,
+                  "isConditional": true,
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 2,
+          "name": "Học kỳ 2",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 14,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "MI1121",
+                  "courseCode": "MI1121",
+                  "name": "Giải tích II",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "MI1111(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "PH1110",
+                  "courseCode": "PH1110",
+                  "name": "Vật lý đại cương I",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IT3011",
+                  "courseCode": "IT3011",
+                  "name": "Cấu trúc dữ liệu và thuật toán",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT1110(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "IT3020",
+                  "courseCode": "IT3020",
+                  "name": "Toán rời rạc",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "MI1141(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "MIL1110",
+                  "courseCode": "MIL1110",
+                  "name": "Giáo dục quốc phòng - An ninh",
+                  "credits": 4,
+                  "theoryPeriods": 60,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 3,
+          "name": "Học kỳ 3",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 13,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "MI2020",
+                  "courseCode": "MI2020",
+                  "name": "Xác suất thống kê",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "MI1121(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IT3030",
+                  "courseCode": "IT3030",
+                  "name": "Kiến trúc máy tính",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "IT1110(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IT3100",
+                  "courseCode": "IT3100",
+                  "name": "Lập trình hướng đối tượng",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT3011(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "IT3090",
+                  "courseCode": "IT3090",
+                  "name": "Cơ sở dữ liệu",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT3011(a)",
+                  "sortOrder": 4
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn Toán - Tin",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 3,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "MI1131",
+                  "courseCode": "MI1131",
+                  "name": "Giải tích III",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "MI1121(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IT3040",
+                  "courseCode": "IT3040",
+                  "name": "Kỹ thuật lập trình",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT1110(a)",
+                  "sortOrder": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 4,
+          "name": "Học kỳ 4",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 13,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "IT3070",
+                  "courseCode": "IT3070",
+                  "name": "Nguyên lý hệ điều hành",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "IT3030(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IT3080",
+                  "courseCode": "IT3080",
+                  "name": "Mạng máy tính",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "IT3030(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IT3160",
+                  "courseCode": "IT3160",
+                  "name": "Nhập môn Trí tuệ nhân tạo",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT3011(a), IT3020(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "IT3170",
+                  "courseCode": "IT3170",
+                  "name": "Thuật toán ứng dụng",
+                  "credits": 2,
+                  "theoryPeriods": 15,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT3011(b)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "IT3180",
+                  "courseCode": "IT3180",
+                  "name": "Nhập môn Công nghệ phần mềm",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "IT3100(a), IT3090(a)",
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 5,
+          "name": "Học kỳ 5",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 9,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "IT3190",
+                  "courseCode": "IT3190",
+                  "name": "Nhập môn Học máy và Khai phá dữ liệu",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "MI2020(a), IT3160(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IT4045",
+                  "courseCode": "IT4045",
+                  "name": "Thiết kế và đánh giá thuật toán",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "IT3170(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IT4409",
+                  "courseCode": "IT4409",
+                  "name": "Công nghệ Web và dịch vụ trực tuyến",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT3080(a), IT3090(a)",
+                  "sortOrder": 3
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn định hướng",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 6,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "IT4651",
+                  "courseCode": "IT4651",
+                  "name": "Thiết kế mạng máy tính",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT3080(b)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IT4785",
+                  "courseCode": "IT4785",
+                  "name": "Phát triển ứng dụng cho thiết bị di động",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT3100(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IT4930",
+                  "courseCode": "IT4930",
+                  "name": "Nhập môn Khoa học dữ liệu",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "IT3190(c)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 6,
+          "name": "Học kỳ 6",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc & Tốt nghiệp",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "IT4501",
+                  "courseCode": "IT4501",
+                  "name": "Đồ án chuyên ngành Khoa học máy tính",
+                  "credits": 3,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 90,
+                  "isConditional": false,
+                  "prerequisites": "IT3180(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "IT4991",
+                  "courseCode": "IT4991",
+                  "name": "Thực tập kỹ thuật",
+                  "credits": 3,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 90,
+                  "isConditional": false,
+                  "prerequisites": "IT3180(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "IT4995",
+                  "courseCode": "IT4995",
+                  "name": "Đồ án tốt nghiệp Cử nhân",
+                  "credits": 6,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 180,
+                  "isConditional": false,
+                  "prerequisites": "IT4501(b)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "UEH_QTKD",
+      "name": "Niên giám Quản trị Kinh doanh - ĐH Kinh tế TP.HCM (UEH)",
+      "university": "Đại học Kinh tế TP.HCM (UEH)",
+      "major": "Quản trị kinh doanh",
+      "cohort": "K49-K50",
+      "description": "Chương trình đào tạo ngành Quản trị kinh doanh UEH gồm kinh tế học, kế toán - tài chính, marketing, nhân sự, quản trị vận hành và chiến lược doanh nghiệp.",
+      "tags": ["Kinh tế", "Quản trị", "UEH"],
+      "semesters": [
+        {
+          "semesterOrder": 1,
+          "name": "Học kỳ 1",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "ECO501001",
+                  "courseCode": "ECO501001",
+                  "name": "Kinh tế vi mô",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "MAT508001",
+                  "courseCode": "MAT508001",
+                  "name": "Toán cao cấp cho Kinh tế",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "BUS503001",
+                  "courseCode": "BUS503001",
+                  "name": "Quản trị học",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "LAW511001",
+                  "courseCode": "LAW511001",
+                  "name": "Pháp luật đại cương",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "PHY500001",
+                  "courseCode": "PHY500001",
+                  "name": "Giáo dục thể chất 1",
+                  "credits": 1,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 30,
+                  "isConditional": true,
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 2,
+          "name": "Học kỳ 2",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "ECO501002",
+                  "courseCode": "ECO501002",
+                  "name": "Kinh tế vĩ mô",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "ECO501001(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "STA508002",
+                  "courseCode": "STA508002",
+                  "name": "Thống kê ứng dụng trong Kinh doanh",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "MAT508001(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "ACC507001",
+                  "courseCode": "ACC507001",
+                  "name": "Nguyên lý kế toán",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "MAR503001",
+                  "courseCode": "MAR503001",
+                  "name": "Nguyên lý Marketing",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "BUS503001(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "ENG513001",
+                  "courseCode": "ENG513001",
+                  "name": "Tiếng Anh thương mại 1",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 3,
+          "name": "Học kỳ 3",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "FIN505001",
+                  "courseCode": "FIN505001",
+                  "name": "Tài chính doanh nghiệp",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "ACC507001(a), ECO501001(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "BUS503020",
+                  "courseCode": "BUS503020",
+                  "name": "Hành vi tổ chức",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "BUS503001(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "LAW511015",
+                  "courseCode": "LAW511015",
+                  "name": "Luật kinh doanh",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "LAW511001(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "ACC507012",
+                  "courseCode": "ACC507012",
+                  "name": "Kế toán quản trị",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "ACC507001(b)",
+                  "sortOrder": 4
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 3,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "BUS503025",
+                  "courseCode": "BUS503025",
+                  "name": "Nghệ thuật lãnh đạo và Giao tiếp kinh doanh",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "INF509005",
+                  "courseCode": "INF509005",
+                  "name": "Hệ thống thông tin quản lý",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 4,
+          "name": "Học kỳ 4",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "BUS503030",
+                  "courseCode": "BUS503030",
+                  "name": "Quản trị nguồn nhân lực",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "BUS503020(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "BUS503032",
+                  "courseCode": "BUS503032",
+                  "name": "Quản trị vận hành",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "STA508002(a), BUS503001(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "MAR503018",
+                  "courseCode": "MAR503018",
+                  "name": "Nghiên cứu Marketing",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "MAR503001(a), STA508002(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "BUS503035",
+                  "courseCode": "BUS503035",
+                  "name": "Phương pháp nghiên cứu trong Kinh doanh",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "STA508002(a)",
+                  "sortOrder": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 5,
+          "name": "Học kỳ 5",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 9,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "BUS503050",
+                  "courseCode": "BUS503050",
+                  "name": "Quản trị chiến lược",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "FIN505001(a), MAR503001(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "BUS503052",
+                  "courseCode": "BUS503052",
+                  "name": "Quản trị chuỗi cung ứng",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "BUS503032(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "BUS503055",
+                  "courseCode": "BUS503055",
+                  "name": "Quản trị dự án kinh doanh",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "BUS503032(a)",
+                  "sortOrder": 3
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn chuyên ngành",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 6,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "BUS503061",
+                  "courseCode": "BUS503061",
+                  "name": "Khởi nghiệp kinh doanh",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "BUS503050(c)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "BUS503062",
+                  "courseCode": "BUS503062",
+                  "name": "Quản trị sự thay đổi và Đổi mới",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "BUS503020(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "MAR503065",
+                  "courseCode": "MAR503065",
+                  "name": "Digital Marketing & Thương mại điện tử",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "MAR503001(a)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 6,
+          "name": "Học kỳ 6",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc & Tốt nghiệp",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 11,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "BUS503080",
+                  "courseCode": "BUS503080",
+                  "name": "Mô phỏng kinh doanh (Business Simulation)",
+                  "credits": 3,
+                  "theoryPeriods": 15,
+                  "practicePeriods": 60,
+                  "isConditional": false,
+                  "prerequisites": "BUS503050(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "BUS503090",
+                  "courseCode": "BUS503090",
+                  "name": "Học kỳ doanh nghiệp (Thực tập tốt nghiệp)",
+                  "credits": 4,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 120,
+                  "isConditional": false,
+                  "prerequisites": "BUS503050(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "BUS503095",
+                  "courseCode": "BUS503095",
+                  "name": "Khóa luận tốt nghiệp Quản trị kinh doanh",
+                  "credits": 4,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 120,
+                  "isConditional": false,
+                  "prerequisites": "BUS503035(b), BUS503050(b)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "code": "NEU_TCNH",
+      "name": "Niên giám Tài chính - Ngân hàng - ĐH Kinh tế Quốc dân (NEU)",
+      "university": "Đại học Kinh tế Quốc dân (NEU)",
+      "major": "Tài chính - Ngân hàng",
+      "cohort": "K65-K66",
+      "description": "Khung đào tạo chuẩn ngành Tài chính - Ngân hàng NEU bao gồm kinh tế lượng, tài chính doanh nghiệp, thị trường chứng khoán, nghiệp vụ ngân hàng, quản trị rủi ro và FinTech.",
+      "tags": ["Kinh tế", "Tài chính", "NEU"],
+      "semesters": [
+        {
+          "semesterOrder": 1,
+          "name": "Học kỳ 1",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "KHMI1101",
+                  "courseCode": "KHMI1101",
+                  "name": "Kinh tế vi mô 1",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "TOCB1101",
+                  "courseCode": "TOCB1101",
+                  "name": "Toán cho các nhà kinh tế",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "LLNL1105",
+                  "courseCode": "LLNL1105",
+                  "name": "Triết học Mác - Lênin",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "LUCS1129",
+                  "courseCode": "LUCS1129",
+                  "name": "Pháp luật đại cương",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "GDTC1101",
+                  "courseCode": "GDTC1101",
+                  "name": "Giáo dục thể chất 1",
+                  "credits": 1,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 30,
+                  "isConditional": true,
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 2,
+          "name": "Học kỳ 2",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "KHMA1101",
+                  "courseCode": "KHMA1101",
+                  "name": "Kinh tế vĩ mô 1",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "KHMI1101(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "TKTK1101",
+                  "courseCode": "TKTK1101",
+                  "name": "Lý thuyết xác suất và Thống kê toán",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "TOCB1101(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "KTKE1101",
+                  "courseCode": "KTKE1101",
+                  "name": "Nguyên lý kế toán",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "NHTT1101",
+                  "courseCode": "NHTT1101",
+                  "name": "Lý thuyết tài chính - tiền tệ",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "KHMI1101(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "NNTA1101",
+                  "courseCode": "NNTA1101",
+                  "name": "Tiếng Anh tài chính 1",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": true,
+                  "sortOrder": 5
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 3,
+          "name": "Học kỳ 3",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "TOKT1104",
+                  "courseCode": "TOKT1104",
+                  "name": "Kinh tế lượng",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "TKTK1101(b)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "NHTC1102",
+                  "courseCode": "NHTC1102",
+                  "name": "Tài chính doanh nghiệp 1",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "KTKE1101(a), NHTT1101(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "KTKE1105",
+                  "courseCode": "KTKE1105",
+                  "name": "Kế toán tài chính",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "KTKE1101(b)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "NHCK1101",
+                  "courseCode": "NHCK1101",
+                  "name": "Thị trường chứng khoán",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "NHTT1101(a)",
+                  "sortOrder": 4
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 3,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "NHQT1101",
+                  "courseCode": "NHQT1101",
+                  "name": "Tài chính công",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "NHTT1101(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "NHBH1101",
+                  "courseCode": "NHBH1101",
+                  "name": "Bảo hiểm thương mại",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 4,
+          "name": "Học kỳ 4",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 12,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "NHNH1102",
+                  "courseCode": "NHNH1102",
+                  "name": "Nghiệp vụ ngân hàng thương mại",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "NHTT1101(b)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "NHTC1106",
+                  "courseCode": "NHTC1106",
+                  "name": "Tài chính quốc tế",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "KHMA1101(a), NHTT1101(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "NHTC1108",
+                  "courseCode": "NHTC1108",
+                  "name": "Định giá tài sản và Thẩm định dự án đầu tư",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "NHTC1102(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "NHNH1105",
+                  "courseCode": "NHNH1105",
+                  "name": "Ngân hàng trung ương và Chính sách tiền tệ",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "NHTT1101(a)",
+                  "sortOrder": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 5,
+          "name": "Học kỳ 5",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 9,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "NHRR1101",
+                  "courseCode": "NHRR1101",
+                  "name": "Quản trị rủi ro tài chính",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "NHTC1102(b), TOKT1104(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "NHCK1105",
+                  "courseCode": "NHCK1105",
+                  "name": "Phân tích và đầu tư chứng khoán",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "NHCK1101(b), NHTC1102(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "NHNH1109",
+                  "courseCode": "NHNH1109",
+                  "name": "Quản trị ngân hàng thương mại",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "NHNH1102(b)",
+                  "sortOrder": 3
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn chuyên sâu",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 6,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "NHFT1101",
+                  "courseCode": "NHFT1101",
+                  "name": "Công nghệ tài chính (FinTech)",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "NHTT1101(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "NHCK1108",
+                  "courseCode": "NHCK1108",
+                  "name": "Công cụ tài chính phái sinh",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "NHCK1101(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "NHTC1112",
+                  "courseCode": "NHTC1112",
+                  "name": "Mua bán và Sáp nhập doanh nghiệp (M&A)",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "NHTC1108(a)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 6,
+          "name": "Học kỳ 6",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc & Tốt nghiệp",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 11,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "NHTC1190",
+                  "courseCode": "NHTC1190",
+                  "name": "Phân tích báo cáo tài chính chuyên sâu",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "KTKE1105(a), NHTC1102(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "NHCD1195",
+                  "courseCode": "NHCD1195",
+                  "name": "Chuyên đề thực tập Tài chính - Ngân hàng",
+                  "credits": 3,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 90,
+                  "isConditional": false,
+                  "prerequisites": "NHNH1102(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "NHKL1199",
+                  "courseCode": "NHKL1199",
+                  "name": "Khóa luận tốt nghiệp Tài chính - Ngân hàng",
+                  "credits": 5,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 150,
+                  "isConditional": false,
+                  "prerequisites": "TOKT1104(b), NHRR1101(c)",
+                  "sortOrder": 3
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
