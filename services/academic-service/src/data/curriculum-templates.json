@@ -143,7 +143,6 @@
                   "theoryPeriods": 0,
                   "practicePeriods": 60,
                   "isConditional": true,
-                  "prerequisites": "003307(a)",
                   "sortOrder": 3
                 },
                 {
@@ -154,7 +153,6 @@
                   "theoryPeriods": 30,
                   "practicePeriods": 60,
                   "isConditional": true,
-                  "prerequisites": "003242(a)",
                   "sortOrder": 4
                 },
                 {
@@ -165,7 +163,6 @@
                   "theoryPeriods": 30,
                   "practicePeriods": 0,
                   "isConditional": false,
-                  "prerequisites": "014164(a)",
                   "sortOrder": 5
                 },
                 {
@@ -247,9 +244,19 @@
             {
               "name": "Học phần bắt buộc",
               "groupType": "COMPULSORY",
-              "requiredCredits": 14,
+              "requiredCredits": 16,
               "sortOrder": 1,
               "courses": [
+                {
+                  "subjectCode": "000901",
+                  "courseCode": "4203000901",
+                  "name": "Cấu trúc rời rạc",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
                 {
                   "subjectCode": "000942",
                   "courseCode": "4203000942",
@@ -258,23 +265,12 @@
                   "theoryPeriods": 45,
                   "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "000941(a)",
-                  "sortOrder": 1
-                },
-                {
-                  "subjectCode": "001993",
-                  "courseCode": "4203001993",
-                  "name": "Lập trình hướng đối tượng",
-                  "credits": 3,
-                  "theoryPeriods": 30,
-                  "practicePeriods": 30,
-                  "isConditional": false,
                   "prerequisites": "003848(a)",
                   "sortOrder": 2
                 },
                 {
-                  "subjectCode": "000945",
-                  "courseCode": "4203000945",
+                  "subjectCode": "001146",
+                  "courseCode": "4203001146",
                   "name": "Hệ cơ sở dữ liệu",
                   "credits": 4,
                   "theoryPeriods": 45,
@@ -284,15 +280,25 @@
                   "sortOrder": 3
                 },
                 {
-                  "subjectCode": "003261",
-                  "courseCode": "4203003261",
-                  "name": "Toán rời rạc",
-                  "credits": 3,
-                  "theoryPeriods": 45,
+                  "subjectCode": "003288",
+                  "courseCode": "4203003288",
+                  "name": "Toán cao cấp 2",
+                  "credits": 2,
+                  "theoryPeriods": 30,
                   "practicePeriods": 0,
                   "isConditional": false,
-                  "prerequisites": "003259(a)",
                   "sortOrder": 4
+                },
+                {
+                  "subjectCode": "003591",
+                  "courseCode": "4203003591",
+                  "name": "Lập trình hướng đối tượng",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "003848(a)",
+                  "sortOrder": 5
                 },
                 {
                   "subjectCode": "015254",
@@ -302,8 +308,7 @@
                   "theoryPeriods": 45,
                   "practicePeriods": 0,
                   "isConditional": true,
-                  "prerequisites": "015253(b)",
-                  "sortOrder": 5
+                  "sortOrder": 6
                 }
               ]
             },
@@ -314,25 +319,64 @@
               "sortOrder": 2,
               "courses": [
                 {
-                  "subjectCode": "003260",
-                  "courseCode": "4203003260",
-                  "name": "Toán cao cấp 2",
+                  "subjectCode": "001103",
+                  "courseCode": "4203001103",
+                  "name": "Địa lý kinh tế",
                   "credits": 3,
                   "theoryPeriods": 45,
                   "practicePeriods": 0,
                   "isConditional": false,
-                  "prerequisites": "003259(a)",
                   "sortOrder": 1
                 },
                 {
                   "subjectCode": "003197",
                   "courseCode": "4203003197",
-                  "name": "Phương pháp luận nghiên cứu khoa học",
+                  "name": "Kỹ năng xây dựng kế hoạch",
                   "credits": 3,
                   "theoryPeriods": 45,
                   "practicePeriods": 0,
                   "isConditional": false,
                   "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003206",
+                  "courseCode": "4203003206",
+                  "name": "Môi trường và con người",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "015296",
+                  "courseCode": "4203015296",
+                  "name": "Công nghệ thông tin trong chuyển đổi số",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "015299",
+                  "courseCode": "4203015299",
+                  "name": "Ứng dụng hóa học trong Công nghiệp",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 5
+                },
+                {
+                  "subjectCode": "015300",
+                  "courseCode": "4203015300",
+                  "name": "Ứng dụng 5S và Kaizen trong sản xuất",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 6
                 }
               ]
             }
@@ -345,13 +389,63 @@
             {
               "name": "Học phần bắt buộc",
               "groupType": "COMPULSORY",
-              "requiredCredits": 17,
+              "requiredCredits": 12,
               "sortOrder": 1,
               "courses": [
                 {
-                  "subjectCode": "001098",
-                  "courseCode": "4203001098",
+                  "subjectCode": "001058",
+                  "courseCode": "4203001058",
                   "name": "Mạng máy tính",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "002145",
+                  "courseCode": "4203002145",
+                  "name": "Hệ thống và Công nghệ Web",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003753",
+                  "courseCode": "4203003753",
+                  "name": "Phân tích thiết kế hệ thống",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001146(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "014166",
+                  "courseCode": "4203014166",
+                  "name": "Hệ quản trị cơ sở dữ liệu NoSQL MongoDB",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001146(a)",
+                  "sortOrder": 4
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 7,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "001076",
+                  "courseCode": "4203001076",
+                  "name": "Tương tác người máy",
                   "credits": 3,
                   "theoryPeriods": 45,
                   "practicePeriods": 0,
@@ -360,48 +454,58 @@
                   "sortOrder": 1
                 },
                 {
-                  "subjectCode": "001549",
-                  "courseCode": "4203001549",
-                  "name": "Hệ thống và Công nghệ Web",
+                  "subjectCode": "001207",
+                  "courseCode": "4203001207",
+                  "name": "Hệ quản trị cơ sở dữ liệu",
                   "credits": 3,
                   "theoryPeriods": 30,
                   "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "003848(a)",
+                  "prerequisites": "001146(a)",
                   "sortOrder": 2
                 },
                 {
-                  "subjectCode": "001203",
-                  "courseCode": "4203001203",
-                  "name": "Phân tích và thiết kế hệ thống",
+                  "subjectCode": "002044",
+                  "courseCode": "4203002044",
+                  "name": "Lập trình hướng sự kiện với công nghệ .NET",
                   "credits": 4,
                   "theoryPeriods": 45,
                   "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "000945(a), 001993(c)",
+                  "prerequisites": "003591(a)",
                   "sortOrder": 3
                 },
                 {
-                  "subjectCode": "001204",
-                  "courseCode": "4203001204",
-                  "name": "Nhập môn Công nghệ phần mềm",
+                  "subjectCode": "002070",
+                  "courseCode": "4203002070",
+                  "name": "Lập trình hướng sự kiện với công nghệ Java",
                   "credits": 4,
                   "theoryPeriods": 45,
                   "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "000945(a)",
+                  "prerequisites": "003591(a)",
                   "sortOrder": 4
                 },
                 {
-                  "subjectCode": "003591",
-                  "courseCode": "4203003591",
-                  "name": "Lập trình hướng sự kiện với công nghệ Java",
+                  "subjectCode": "003436",
+                  "courseCode": "4203003436",
+                  "name": "Thương mại điện tử",
                   "credits": 3,
                   "theoryPeriods": 30,
                   "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "001993(b)",
                   "sortOrder": 5
+                },
+                {
+                  "subjectCode": "003442",
+                  "courseCode": "4203003442",
+                  "name": "Lập trình GUI với Qt Framework",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "003848(a)",
+                  "sortOrder": 6
                 }
               ]
             }
@@ -414,93 +518,149 @@
             {
               "name": "Học phần bắt buộc",
               "groupType": "COMPULSORY",
-              "requiredCredits": 13,
+              "requiredCredits": 16,
               "sortOrder": 1,
               "courses": [
                 {
-                  "subjectCode": "001221",
-                  "courseCode": "4203001221",
-                  "name": "Kiến trúc và Thiết kế phần mềm",
-                  "credits": 4,
-                  "theoryPeriods": 45,
-                  "practicePeriods": 30,
-                  "isConditional": false,
-                  "prerequisites": "001203(b), 001204(a)",
-                  "sortOrder": 1
-                },
-                {
-                  "subjectCode": "001356",
-                  "courseCode": "4203001356",
-                  "name": "Đảm bảo chất lượng và Kiểm thử phần mềm",
-                  "credits": 3,
-                  "theoryPeriods": 30,
-                  "practicePeriods": 30,
-                  "isConditional": false,
-                  "prerequisites": "001204(a)",
-                  "sortOrder": 2
-                },
-                {
-                  "subjectCode": "003622",
-                  "courseCode": "4203003622",
-                  "name": "Lập trình phân tán với công nghệ Java",
-                  "credits": 3,
-                  "theoryPeriods": 30,
-                  "practicePeriods": 30,
-                  "isConditional": false,
-                  "prerequisites": "003591(b), 001098(a)",
-                  "sortOrder": 3
-                },
-                {
-                  "subjectCode": "002109",
-                  "courseCode": "4203002109",
-                  "name": "Quản lý dự án Công nghệ thông tin",
+                  "subjectCode": "000908",
+                  "courseCode": "4203000908",
+                  "name": "Lý thuyết đồ thị",
                   "credits": 3,
                   "theoryPeriods": 45,
                   "practicePeriods": 0,
                   "isConditional": false,
-                  "prerequisites": "001204(a)",
+                  "prerequisites": "000901(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "003198",
+                  "courseCode": "4203003198",
+                  "name": "Phương pháp luận nghiên cứu khoa học",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003501",
+                  "courseCode": "4203003501",
+                  "name": "Phát triển ứng dụng",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "014167",
+                  "courseCode": "4203014167",
+                  "name": "Chủ nghĩa xã hội khoa học",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
                   "sortOrder": 4
+                },
+                {
+                  "subjectCode": "014168",
+                  "courseCode": "4203014168",
+                  "name": "Mô hình hóa dữ liệu NoSQL MongoDB",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "014166(a)",
+                  "sortOrder": 5
+                },
+                {
+                  "subjectCode": "015414",
+                  "courseCode": "4203015414",
+                  "name": "Tư duy thiết kế và Trải nghiệm người dùng",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "002145(a)",
+                  "sortOrder": 6
                 }
               ]
             },
             {
-              "name": "Học phần tự chọn chuyên ngành",
+              "name": "Học phần tự chọn",
               "groupType": "ELECTIVE",
-              "requiredCredits": 6,
+              "requiredCredits": 3,
               "sortOrder": 2,
               "courses": [
                 {
-                  "subjectCode": "003196",
-                  "courseCode": "4203003196",
-                  "name": "Công nghệ mới trong phát triển ứng dụng CNTT",
+                  "subjectCode": "003194",
+                  "courseCode": "4203003194",
+                  "name": "Hội họa",
                   "credits": 3,
-                  "theoryPeriods": 30,
-                  "practicePeriods": 30,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
                   "isConditional": false,
-                  "prerequisites": "001549(a)",
                   "sortOrder": 1
                 },
                 {
-                  "subjectCode": "002325",
-                  "courseCode": "4203002325",
-                  "name": "Lập trình thiết bị di động",
+                  "subjectCode": "003195",
+                  "courseCode": "4203003195",
+                  "name": "Xã hội học",
                   "credits": 3,
-                  "theoryPeriods": 30,
-                  "practicePeriods": 30,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
                   "isConditional": false,
-                  "prerequisites": "001993(a)",
                   "sortOrder": 2
                 },
                 {
-                  "subjectCode": "001482",
-                  "courseCode": "4203001482",
-                  "name": "Phát triển ứng dụng Web nâng cao",
+                  "subjectCode": "003203",
+                  "courseCode": "4203003203",
+                  "name": "Âm nhạc – Nhạc lý và Guitar căn bản",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "003245",
+                  "courseCode": "4203003245",
+                  "name": "Tiếng Việt thực hành",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "003325",
+                  "courseCode": "4203003325",
+                  "name": "Tâm lý học đại cương",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 5
+                },
+                {
+                  "subjectCode": "010665",
+                  "courseCode": "4203010665",
+                  "name": "Cơ sở văn hóa Việt Nam",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 6
+                },
+                {
+                  "subjectCode": "014193",
+                  "courseCode": "4203014193",
+                  "name": "Kỹ năng sử dụng bàn phím và thiết bị văn phòng",
                   "credits": 3,
                   "theoryPeriods": 30,
                   "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "001549(b)",
-                  "sortOrder": 3
+                  "sortOrder": 7
                 }
               ]
             }
@@ -511,72 +671,403 @@
           "name": "Học kỳ 6",
           "groups": [
             {
-              "name": "Học phần bắt buộc & Tốt nghiệp",
+              "name": "Học phần bắt buộc",
               "groupType": "COMPULSORY",
-              "requiredCredits": 13,
+              "requiredCredits": 15,
               "sortOrder": 1,
               "courses": [
                 {
-                  "subjectCode": "003455",
-                  "courseCode": "4203003455",
-                  "name": "Phát triển ứng dụng hướng dịch vụ và Microservices",
+                  "subjectCode": "001004",
+                  "courseCode": "4203001004",
+                  "name": "Nhập môn an toàn thông tin",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "002137(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "001111",
+                  "courseCode": "4203001111",
+                  "name": "Công nghệ phần mềm",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "prerequisites": "003591(a), 001146(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003347",
+                  "courseCode": "4203003347",
+                  "name": "Những vấn đề xã hội và đạo đức nghề nghiệp",
+                  "credits": 3,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "003451",
+                  "courseCode": "4203003451",
+                  "name": "Thống kê máy tính và ứng dụng",
                   "credits": 3,
                   "theoryPeriods": 30,
                   "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "001221(a)",
+                  "prerequisites": "000941(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "015413",
+                  "courseCode": "4203015413",
+                  "name": "Phát triển giao diện ứng dụng",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "002145(a)",
+                  "sortOrder": 5
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 6,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "000868",
+                  "courseCode": "4203000868",
+                  "name": "Kỹ thuật điện tử",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
                   "sortOrder": 1
                 },
                 {
-                  "subjectCode": "003148",
-                  "courseCode": "4203003148",
-                  "name": "Thực tập doanh nghiệp",
-                  "credits": 5,
-                  "theoryPeriods": 0,
-                  "practicePeriods": 150,
+                  "subjectCode": "002031",
+                  "courseCode": "4203002031",
+                  "name": "Lập trình phân tích dữ liệu 1",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "001221(a)",
+                  "prerequisites": "000941(a)",
                   "sortOrder": 2
                 },
                 {
-                  "subjectCode": "003491",
-                  "courseCode": "4203003491",
-                  "name": "Khóa luận tốt nghiệp Kỹ thuật phần mềm",
-                  "credits": 5,
-                  "theoryPeriods": 0,
-                  "practicePeriods": 150,
+                  "subjectCode": "002146",
+                  "courseCode": "4203002146",
+                  "name": "Lập trình phân tán với công nghệ Java",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "001221(b), 001356(b)",
+                  "prerequisites": "002070(a), 014166(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "002349",
+                  "courseCode": "4203002349",
+                  "name": "Lập trình phân tán với công nghệ .NET",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "002044(a), 014166(a)",
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "003443",
+                  "courseCode": "4203003443",
+                  "name": "Khai thác dữ liệu và ứng dụng",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001146(a)",
+                  "sortOrder": 5
+                },
+                {
+                  "subjectCode": "003773",
+                  "courseCode": "4203003773",
+                  "name": "Lập trình mạng với Qt Framework",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "003442(a)",
+                  "sortOrder": 6
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 7,
+          "name": "Học kỳ 7",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 11,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "001432",
+                  "courseCode": "4203001432",
+                  "name": "Lập trình cho thiết bị di động",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "002422",
+                  "courseCode": "4203002422",
+                  "name": "Pháp luật đại cương",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003592",
+                  "courseCode": "4203003592",
+                  "name": "Đảm bảo chất lượng và Kiểm thử phần mềm",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001111(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "014169",
+                  "courseCode": "4203014169",
+                  "name": "Lịch sử Đảng Cộng sản Việt Nam",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 4
+                }
+              ]
+            },
+            {
+              "name": "Học phần tự chọn",
+              "groupType": "ELECTIVE",
+              "requiredCredits": 4,
+              "sortOrder": 2,
+              "courses": [
+                {
+                  "subjectCode": "003621",
+                  "courseCode": "4203003621",
+                  "name": "Lập trình WWW (Java)",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "002145(a), 002146(a)",
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "003774",
+                  "courseCode": "4203003774",
+                  "name": "Phát triển ứng dụng Web với Qt Engine",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "003773(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "004147",
+                  "courseCode": "4203004147",
+                  "name": "Lập trình WWW (.NET)",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "002145(a), 002349(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "004323",
+                  "courseCode": "4203004323",
+                  "name": "Lập trình IoTs",
+                  "credits": 4,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 60,
+                  "isConditional": false,
+                  "sortOrder": 4
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 8,
+          "name": "Học kỳ 8",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 9,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "000664",
+                  "courseCode": "4203000664",
+                  "name": "Tư tưởng Hồ Chí Minh",
+                  "credits": 2,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 0,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "001549",
+                  "courseCode": "4203001549",
+                  "name": "Kiến trúc và Thiết kế Phần mềm",
+                  "credits": 4,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "003753(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "003147",
+                  "courseCode": "4203003147",
+                  "name": "Công nghệ mới trong phát triển ứng dụng CNTT",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
                   "sortOrder": 3
                 }
               ]
             },
             {
-              "name": "Học phần tự chọn nâng cao",
+              "name": "Học phần tự chọn",
               "groupType": "ELECTIVE",
-              "requiredCredits": 3,
+              "requiredCredits": 6,
               "sortOrder": 2,
               "courses": [
                 {
-                  "subjectCode": "003456",
-                  "courseCode": "4203003456",
-                  "name": "DevOps và Điện toán đám mây",
+                  "subjectCode": "001366",
+                  "courseCode": "4203001366",
+                  "name": "Automat & ngôn ngữ hình thức",
                   "credits": 3,
-                  "theoryPeriods": 30,
-                  "practicePeriods": 30,
+                  "theoryPeriods": 45,
+                  "practicePeriods": 0,
                   "isConditional": false,
-                  "prerequisites": "001098(a)",
+                  "prerequisites": "000901(a)",
                   "sortOrder": 1
                 },
                 {
-                  "subjectCode": "003457",
-                  "courseCode": "4203003457",
-                  "name": "An toàn và Bảo mật phần mềm",
+                  "subjectCode": "002329",
+                  "courseCode": "4203002329",
+                  "name": "Nhập môn dữ liệu lớn",
                   "credits": 3,
                   "theoryPeriods": 30,
                   "practicePeriods": 30,
                   "isConditional": false,
-                  "prerequisites": "001098(a)",
+                  "prerequisites": "001146(a)",
+                  "sortOrder": 2
+                },
+                {
+                  "subjectCode": "002330",
+                  "courseCode": "4203002330",
+                  "name": "Lập trình phân tích dữ liệu 2",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001146(a), 003451(a)",
+                  "sortOrder": 3
+                },
+                {
+                  "subjectCode": "003453",
+                  "courseCode": "4203003453",
+                  "name": "Tiếp thị điện tử",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 4
+                },
+                {
+                  "subjectCode": "003758",
+                  "courseCode": "4203003758",
+                  "name": "Kiến trúc hướng dịch vụ và Điện toán đám mây",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 5
+                },
+                {
+                  "subjectCode": "003775",
+                  "courseCode": "4203003775",
+                  "name": "Lập trình thiết bị di động nâng cao",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "prerequisites": "001432(a)",
+                  "sortOrder": 6
+                },
+                {
+                  "subjectCode": "004056",
+                  "courseCode": "4203004056",
+                  "name": "Quản lý dự án CNTT",
+                  "credits": 3,
+                  "theoryPeriods": 30,
+                  "practicePeriods": 30,
+                  "isConditional": false,
+                  "sortOrder": 7
+                }
+              ]
+            }
+          ]
+        },
+        {
+          "semesterOrder": 9,
+          "name": "Học kỳ 9",
+          "groups": [
+            {
+              "name": "Học phần bắt buộc",
+              "groupType": "COMPULSORY",
+              "requiredCredits": 13,
+              "sortOrder": 1,
+              "courses": [
+                {
+                  "subjectCode": "003098",
+                  "courseCode": "4203003098",
+                  "name": "Thực tập doanh nghiệp",
+                  "credits": 5,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 150,
+                  "isConditional": false,
+                  "sortOrder": 1
+                },
+                {
+                  "subjectCode": "014170",
+                  "courseCode": "4203014170",
+                  "name": "Khóa luận tốt nghiệp",
+                  "credits": 8,
+                  "theoryPeriods": 0,
+                  "practicePeriods": 240,
+                  "isConditional": false,
                   "sortOrder": 2
                 }
               ]
