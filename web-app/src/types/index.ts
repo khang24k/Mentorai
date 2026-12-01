@@ -115,18 +115,48 @@ export interface AcademicSemester {
   courses?: AcademicSemesterCourseSummary[];
 }
 
+export type ScheduleSessionType = 'THEORY' | 'PRACTICE' | 'OTHER';
+
 export interface AcademicSchedule {
   id: string;
   dayOfWeek: number;
   dayLabel: string;
   startTime: string;
   endTime: string;
+  startPeriod?: number | null;
+  endPeriod?: number | null;
   startDate?: string | null;
   endDate?: string | null;
   weekInterval?: number;
   excludedDates?: string[];
   room?: string | null;
-  sessionType?: string;
+  instructor?: string | null;
+  sessionType?: ScheduleSessionType | string;
+}
+
+export interface CourseScheduleInput {
+  sessionType: ScheduleSessionType;
+  dayOfWeek: number;
+  startTime: string;
+  endTime: string;
+  startPeriod?: number | null;
+  endPeriod?: number | null;
+  room?: string | null;
+  instructor?: string | null;
+  startDate?: string | null;
+  endDate?: string | null;
+  weekInterval?: number;
+  excludedDates?: string[];
+}
+
+export interface ScheduleConflictWarning {
+  dayOfWeek: number;
+  dayLabel: string;
+  timeRange: string;
+  conflictingCourseId: string;
+  conflictingCourseName: string;
+  conflictingRoom: string | null;
+  message: string;
 }
 
 export interface AcademicCourse {
@@ -746,4 +776,24 @@ export interface AiMaterialQuizResponse {
       back: string;
     }>;
   };
+}
+
+export interface AiKnowledgeStatus {
+  totalAcademicChunks: number;
+  embeddedAcademicChunks: number;
+  curriculumChunks: number;
+  semesterChunks: number;
+  courseChunks: number;
+  materialChunks: number;
+  lastSyncedAt: string | null;
+}
+
+export interface AiKnowledgeSyncResult {
+  totalDocs: number;
+  embeddedOrUpdatedCount: number;
+  skippedUnchangedCount: number;
+  deletedStaleCount: number;
+  hasEmbeddings: boolean;
+  vectorDimensions: number | null;
+  status: AiKnowledgeStatus;
 }

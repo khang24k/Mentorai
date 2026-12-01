@@ -97,9 +97,6 @@ export const AdminDashboardPage: React.FC = () => {
             <h1 className="text-2xl font-bold tracking-tight text-slate-900">
               Tổng quan quản trị
             </h1>
-            <p className="mt-1 text-sm text-slate-500">
-              Theo dõi số lượng tài khoản, phân quyền hệ thống và người dùng đăng ký gần đây.
-            </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">

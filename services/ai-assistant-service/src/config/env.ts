@@ -56,5 +56,6 @@ export const env = {
   RAG_CHUNK_SIZE_TOKENS: parsePositiveInt(process.env.RAG_CHUNK_SIZE_TOKENS, 600),
   RAG_CHUNK_OVERLAP_TOKENS: parsePositiveInt(process.env.RAG_CHUNK_OVERLAP_TOKENS, 120),
   RAG_TOP_K: parsePositiveInt(process.env.RAG_TOP_K, 6),
+  RAG_AUTO_SYNC_DEBOUNCE_MS: parsePositiveInt(process.env.RAG_AUTO_SYNC_DEBOUNCE_MS, 3000),
   AI_MAX_TOOL_ITERATIONS: parsePositiveInt(process.env.AI_MAX_TOOL_ITERATIONS, 5),
 };

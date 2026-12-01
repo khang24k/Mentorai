@@ -78,6 +78,29 @@ const AGENT_TOOLS: OpenRouterToolDefinition[] = [
       },
     },
   },
+  {
+    type: 'function',
+    function: {
+      name: 'search_academic_knowledge',
+      description:
+        'Tra cứu ngữ nghĩa (Hybrid Vector + BM25 RAG) trên dữ liệu Niên giám (khung chương trình đào tạo, môn bắt buộc/tự chọn, môn tiên quyết/học trước), từng Học kỳ thực tế (GPA kỳ, năm học) và chi tiết từng Môn học (điểm thành phần, trọng số, điểm tổng kết, giảng viên). Luôn dùng khi sinh viên hỏi chi tiết về môn học, điểm số một môn cụ thể, môn tiên quyết hoặc khung chương trình.',
+      parameters: {
+        type: 'object',
+        properties: {
+          query: {
+            type: 'string',
+            description: 'Câu hỏi hoặc từ khóa cần tra cứu trong Niên giám, Học kỳ, Môn học và Điểm số',
+          },
+          scope: {
+            type: 'string',
+            enum: ['ALL', 'CURRICULUM', 'SEMESTER', 'COURSE'],
+            description: 'Phạm vi tra cứu (mặc định ALL)',
+          },
+        },
+        required: ['query'],
+      },
+    },
+  },
 ];
 
 function getVietnamTodayStr(): string {
@@ -216,7 +239,8 @@ export class ConversationService {
       'Nguyên tắc trả lời:',
       '1. Trả lời bằng tiếng Việt rõ ràng, súc tích, thân thiện, có cấu trúc Markdown khi giải thích kiến thức hoặc lập kế hoạch.',
       '2. TUYỆT ĐỐI KHÔNG tự bịa đặt điểm số, CPA/GPA, lịch học, deadline hoặc nội dung tài liệu. Khi cần dữ liệu cá nhân của sinh viên hoặc kiến thức từ tài liệu môn học, hãy chủ động gọi các tool được cung cấp.',
-      '3. Khi sử dụng thông tin từ tool `search_course_materials`, chỉ khẳng định nội dung có trong tài liệu trích xuất và nhắc rõ nếu tài liệu chưa đề cập phần sinh viên hỏi.',
+      '3. Khi sinh viên hỏi tra cứu về khung chương trình đào tạo (Niên giám), môn học trước/tiên quyết, kết quả từng học kỳ, hoặc điểm thành phần/điểm tổng kết của môn học cụ thể, hãy chủ động gọi `search_academic_knowledge` (kết hợp `get_academic_performance` nếu cần tổng hợp toàn khóa).',
+      '4. Khi sử dụng thông tin từ tool `search_course_materials` hoặc `search_academic_knowledge`, chỉ khẳng định dữ liệu đã truy xuất được và nêu rõ nếu thông tin chưa có trong hệ thống.',
     ];
 
     if (conversation.course_id) {
@@ -331,6 +355,52 @@ export class ConversationService {
         };
       }
 
+      if (name === 'search_academic_knowledge') {
+        const query = String(args.query || '').trim() || 'tổng quan niên giám học kỳ điểm số';
+        const scope = String(args.scope || 'ALL').toUpperCase();
+        const sourceTypes =
+          scope === 'CURRICULUM'
+            ? (['CURRICULUM_OVERVIEW', 'CURRICULUM_SEMESTER'] as any[])
+            : scope === 'SEMESTER'
+              ? (['SEMESTER_SUMMARY'] as any[])
+              : scope === 'COURSE'
+                ? (['COURSE_DETAIL'] as any[])
+                : undefined;
+
+        const ragResult = await ragService.searchAcademicKnowledge({
+          userId,
+          query,
+          sourceTypes,
+          topK: env.RAG_TOP_K,
+        });
+
+        for (const cit of ragResult.citations) {
+          if (
+            !collectedCitations.some(
+              (c) => c.materialId === cit.materialId && c.chunkIndex === cit.chunkIndex
+            )
+          ) {
+            collectedCitations.push(cit);
+          }
+        }
+
+        return {
+          name,
+          statusLabel: `Đã tra cứu Niên giám/Học kỳ/Điểm số (${ragResult.chunks.length} kết quả, ${ragResult.mode}).`,
+          resultJson: JSON.stringify({
+            mode: ragResult.mode,
+            totalMatches: ragResult.chunks.length,
+            chunks: ragResult.chunks.map((c) => ({
+              sourceKey: c.sourceKey,
+              sourceType: c.sourceType,
+              title: c.title,
+              score: c.score,
+              content: c.chunkText,
+            })),
+          }),
+        };
+      }
+
       return {
         name,
         statusLabel: `Công cụ ${name} không được hỗ trợ.`,
@@ -439,6 +509,35 @@ export class ConversationService {
           `### Công việc đang chờ xử lý (${workload.summary.pendingTasksCount} task, ${workload.summary.overdueCount} quá hạn)\n` +
             (topTasks || '- Hiện bạn không có task tồn đọng.')
         );
+      }
+    }
+
+    const wantsAcademicKnowledge =
+      norm.includes('nien giam') ||
+      norm.includes('tien quyet') ||
+      norm.includes('chuong trinh') ||
+      norm.includes('hoc ky') ||
+      norm.includes('hoc ki') ||
+      norm.includes('diem') ||
+      norm.includes('mon ');
+
+    if (wantsAcademicKnowledge) {
+      options.emitStatus?.('searching_materials', 'Đang tra cứu RAG Niên giám, Học kỳ & Điểm số...');
+      const acadRag = await ragService
+        .searchAcademicKnowledge({
+          userId: options.userId,
+          query: options.userPrompt,
+          topK: 4,
+        })
+        .catch(() => null);
+      if (acadRag && acadRag.chunks.length > 0) {
+        toolTrace.push({ name: 'search_academic_knowledge', status: acadRag.mode });
+        options.collectedCitations.push(...acadRag.citations);
+        const snippets = acadRag.chunks
+          .slice(0, 3)
+          .map((c) => `- **${c.title}**:\n${c.chunkText.slice(0, 350).trim()}`)
+          .join('\n\n');
+        sections.push(`### Thông tin tra cứu từ Niên giám, Học kỳ & Môn học\n${snippets}`);
       }
     }
 
@@ -616,10 +715,11 @@ export class ConversationService {
           content: m.content,
         }));
 
-      const llmMessages: OpenRouterMessage[] = [
+      const baseMessages: OpenRouterMessage[] = [
         { role: 'system', content: this.buildSystemPrompt(conversation) },
         ...historyMessages,
       ];
+      const llmMessages: OpenRouterMessage[] = [...baseMessages];
 
       const collectedCitations: CitationSource[] = [];
       const toolTrace: Array<{ name: string; status: string }> = [];
@@ -674,6 +774,7 @@ export class ConversationService {
                   role: 'assistant',
                   content: stepResult.content || null,
                   tool_calls: stepResult.toolCalls,
+                  ...(stepResult.extraContent ? { extra_content: stepResult.extraContent } : {}),
                 });
 
                 for (const tc of stepResult.toolCalls) {
@@ -714,6 +815,7 @@ export class ConversationService {
                   role: 'assistant',
                   content: stepResult.content || null,
                   tool_calls: stepResult.toolCalls,
+                  ...(stepResult.extraContent ? { extra_content: stepResult.extraContent } : {}),
                 });
 
                 for (const tc of stepResult.toolCalls) {
@@ -776,7 +878,7 @@ export class ConversationService {
           if (canRetryPlainChat) {
             try {
               const plainMessages: OpenRouterMessage[] = [
-                ...llmMessages,
+                ...baseMessages,
                 {
                   role: 'system',
                   content: `Ngữ cảnh dữ liệu thực đã thu thập từ hệ thống:\n${fallback.content}`,

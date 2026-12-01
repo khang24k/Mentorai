@@ -4,6 +4,7 @@ import { asyncHandler } from '../middlewares/error.middleware';
 import { parseBigIntParam } from '../middlewares/validation.middleware';
 import { aiFeaturesService } from '../services/ai-features.service';
 import { conversationService } from '../services/conversation.service';
+import { ragService } from '../services/rag.service';
 import { ApiResponse, AuthRequest } from '../types';
 
 const optionalIdSchema = Joi.alternatives()
@@ -87,6 +88,10 @@ export const generateQuizzesSchema = Joi.object({
   quizType: Joi.string().valid('MULTIPLE_CHOICE', 'FLASHCARD', 'MIXED').optional(),
   difficulty: Joi.string().valid('EASY', 'MEDIUM', 'HARD').optional(),
   forceRefresh: Joi.boolean().optional(),
+});
+
+export const syncKnowledgeSchema = Joi.object({
+  force: Joi.boolean().optional(),
 });
 
 export class AiController {
@@ -242,6 +247,23 @@ export class AiController {
       return res.status(200).json({ success: true, data });
     }
   );
+
+  getKnowledgeStatus = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
+    const userId = req.user!.userId;
+    const data = await ragService.getAcademicKnowledgeStatus(userId);
+    return res.status(200).json({ success: true, data });
+  });
+
+  syncAcademicKnowledge = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
+    const userId = req.user!.userId;
+    const force = Boolean(req.body?.force);
+    const data = await ragService.syncAcademicKnowledge(userId, force);
+    return res.status(200).json({
+      success: true,
+      message: `Đã đồng bộ ${data.totalDocs} mục tri thức học vụ (cập nhật embedding ${data.embeddedOrUpdatedCount} mục).`,
+      data,
+    });
+  });
 }
 
 export const aiController = new AiController();

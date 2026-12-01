@@ -140,7 +140,6 @@ export const ProfilePage: React.FC = () => {
 
         <section className="rounded-2xl border border-slate-200 bg-white p-6 shadow-sm">
           <h1 className="text-xl font-bold text-slate-900">Hồ sơ cá nhân</h1>
-          <p className="mt-1 text-sm text-slate-500">Cập nhật thông tin tài khoản cá nhân.</p>
           <form onSubmit={saveProfile} className="mt-5 grid gap-3 sm:grid-cols-2">
             <Input
               label="Họ và tên"

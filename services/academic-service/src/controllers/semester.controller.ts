@@ -2,6 +2,7 @@ import { Response } from 'express';
 import Joi from 'joi';
 import { asyncHandler } from '../middlewares/error.middleware';
 import { parseBigIntParam } from '../middlewares/validation.middleware';
+import { aiSyncService } from '../services/ai-sync.service';
 import { EnrollCourseItemInput, semesterService } from '../services/semester.service';
 import { ApiResponse, AuthRequest } from '../types';
 
@@ -80,6 +81,7 @@ export class SemesterController {
   createSemester = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
     const userId = req.user!.userId;
     const created = await semesterService.createSemester(userId, req.body);
+    aiSyncService.notifyAcademicChanged(userId, 'semester_created');
     return res.status(201).json({
       success: true,
       message: 'Tạo học kỳ mới thành công.',
@@ -95,6 +97,7 @@ export class SemesterController {
     const semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
 
     const updated = await semesterService.updateSemester(userId, semesterId, req.body);
+    aiSyncService.notifyAcademicChanged(userId, 'semester_updated');
     return res.status(200).json({
       success: true,
       message: 'Cập nhật học kỳ thành công.',
@@ -110,6 +113,7 @@ export class SemesterController {
     const semesterId = parseBigIntParam(req.params.semesterId, 'semesterId');
 
     await semesterService.deleteSemester(userId, semesterId);
+    aiSyncService.notifyAcademicChanged(userId, 'semester_deleted');
     return res.status(200).json({
       success: true,
       message: 'Đã xóa học kỳ thành công.',
@@ -133,6 +137,7 @@ export class SemesterController {
       items,
       ignorePrerequisites,
     });
+    aiSyncService.notifyAcademicChanged(userId, 'courses_enrolled');
 
     return res.status(201).json({
       success: true,

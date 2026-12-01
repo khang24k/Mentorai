@@ -4,6 +4,7 @@ import path from 'path';
 import { AppError, asyncHandler } from '../middlewares/error.middleware';
 import { parseBigIntParam } from '../middlewares/validation.middleware';
 import { parseExcelToCurriculumPayload } from '../services/curriculum-import.service';
+import { aiSyncService } from '../services/ai-sync.service';
 import { curriculumService } from '../services/curriculum.service';
 import { ApiResponse, AuthRequest, CurriculumImportPayload } from '../types';
 
@@ -242,6 +243,7 @@ export class CurriculumController {
           payload,
           replaceExisting
         );
+        aiSyncService.notifyAcademicChanged(userId, 'curriculum_updated');
         return res.status(201).json({
           success: true,
           message: 'Nhập khung Niên giám từ tệp thành công.',
@@ -256,6 +258,7 @@ export class CurriculumController {
           String(req.body.templateCode).trim(),
           replaceExisting
         );
+        aiSyncService.notifyAcademicChanged(userId, 'curriculum_updated');
         return res.status(201).json({
           success: true,
           message: 'Khởi tạo Niên giám từ Template mẫu thành công.',
@@ -279,6 +282,7 @@ export class CurriculumController {
         }
 
         const result = await curriculumService.addSingleCourseToCurriculum(userId, value);
+        aiSyncService.notifyAcademicChanged(userId, 'curriculum_updated');
         return res.status(201).json({
           success: true,
           message: 'Đã thêm môn học vào Niên giám thành công.',
@@ -305,6 +309,7 @@ export class CurriculumController {
         value,
         value.replaceExisting
       );
+      aiSyncService.notifyAcademicChanged(userId, 'curriculum_updated');
       return res.status(201).json({
         success: true,
         message: 'Khởi tạo khung Niên giám thành công.',
@@ -322,6 +327,7 @@ export class CurriculumController {
       const courseId = parseBigIntParam(req.params.curriculumCourseId, 'curriculumCourseId');
 
       const result = await curriculumService.updateCurriculumCourse(userId, courseId, req.body);
+      aiSyncService.notifyAcademicChanged(userId, 'curriculum_course_updated');
       return res.status(200).json({
         success: true,
         message: 'Cập nhật môn học trong Niên giám thành công.',
@@ -339,6 +345,7 @@ export class CurriculumController {
       const courseId = parseBigIntParam(req.params.curriculumCourseId, 'curriculumCourseId');
 
       await curriculumService.deleteCurriculumCourse(userId, courseId);
+      aiSyncService.notifyAcademicChanged(userId, 'curriculum_course_deleted');
       return res.status(200).json({
         success: true,
         message: 'Đã xóa môn học khỏi khung Niên giám.',

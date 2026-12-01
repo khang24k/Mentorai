@@ -35,6 +35,13 @@ enum ProposalStatus {
   DISCARDED
 }
 
+enum AcademicChunkType {
+  CURRICULUM_OVERVIEW
+  CURRICULUM_SEMESTER
+  SEMESTER_SUMMARY
+  COURSE_DETAIL
+}
+
 // ==========================================
 // 1. HỘI THOẠI & BỘ NHỚ (CONVERSATIONS)
 // ==========================================
@@ -142,4 +149,26 @@ model AiPlanProposal {
   @@index([user_id, proposal_type, created_at])
   @@index([user_id, status])
   @@map("ai_plan_proposals")
+}
+
+// ==========================================
+// 5. KHO TRI THỨC HỌC VỤ (NIÊN GIÁM, HỌC KỲ, MÔN HỌC & ĐIỂM SỐ)
+// ==========================================
+
+model AiAcademicChunk {
+  id           BigInt            @id @default(autoincrement())
+  user_id      BigInt
+  source_type  AcademicChunkType
+  source_key   String            @db.VarChar(120)
+  title        String            @db.VarChar(255)
+  content_hash String            @db.VarChar(64)
+  chunk_text   String            @db.Text
+  embedding_json Json?
+  metadata     Json?
+  created_at   DateTime          @default(now())
+  updated_at   DateTime          @updatedAt
+
+  @@unique([user_id, source_key])
+  @@index([user_id, source_type])
+  @@map("ai_academic_chunks")
 }

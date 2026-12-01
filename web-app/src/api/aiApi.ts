@@ -4,6 +4,8 @@ import type {
   AiApplyTasksResponse,
   AiCitationSource,
   AiConversation,
+  AiKnowledgeStatus,
+  AiKnowledgeSyncResult,
   AiMaterialQuizResponse,
   AiMaterialSummaryResponse,
   AiMessage,
@@ -264,4 +266,12 @@ export const aiApi = {
       `/ai/materials/${materialId}/quizzes`,
       payload || {}
     ),
+
+  getKnowledgeStatus: () =>
+    axiosClient.get<unknown, ApiResponse<AiKnowledgeStatus>>('/ai/knowledge/status'),
+
+  syncKnowledge: (force = false) =>
+    axiosClient.post<unknown, ApiResponse<AiKnowledgeSyncResult>>('/ai/knowledge/sync', {
+      force,
+    }),
 };

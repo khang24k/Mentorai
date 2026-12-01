@@ -8,6 +8,7 @@ import {
   scheduleOptimizerSchema,
   sendMessageSchema,
   summarizeMaterialSchema,
+  syncKnowledgeSchema,
   taskBreakdownSchema,
 } from '../controllers/ai.controller';
 import { authMiddleware } from '../middlewares/auth.middleware';
@@ -47,5 +48,9 @@ router.post(
   validate(generateQuizzesSchema),
   aiController.generateMaterialQuizzes
 );
+
+// Nhóm API Embedding & Đồng bộ tri thức Niên giám, Học kỳ, Môn học (Điểm số)
+router.get('/knowledge/status', aiController.getKnowledgeStatus);
+router.post('/knowledge/sync', validate(syncKnowledgeSchema), aiController.syncAcademicKnowledge);
 
 export default router;

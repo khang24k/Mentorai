@@ -5,12 +5,14 @@ import type {
   ApiResponse,
   CourseGradesData,
   CourseMaterialItem,
+  CourseScheduleInput,
   CurriculumData,
   CurriculumImportPreviewPayload,
   CurriculumProgressData,
   CurriculumTemplateSummary,
   GpaTrendsData,
   PrerequisiteViolation,
+  ScheduleConflictWarning,
 } from '../types';
 
 export type { AcademicCourse, AcademicSchedule, AcademicSemester, GradeComponent } from '../types';
@@ -116,8 +118,17 @@ export const academicApi = {
   getCourse: (id: string) =>
     axiosClient.get<unknown, ApiResponse<AcademicCourse>>(`/academic/courses/${id}`),
 
-  updateCourse: (id: string, data: Partial<AcademicCourse> & { semesterId?: string }) =>
-    axiosClient.put<unknown, ApiResponse<AcademicCourse>>(`/academic/courses/${id}`, data),
+  updateCourse: (
+    id: string,
+    data: Omit<Partial<AcademicCourse>, 'schedules'> & {
+      semesterId?: string;
+      schedules?: CourseScheduleInput[];
+    }
+  ) =>
+    axiosClient.put<
+      unknown,
+      ApiResponse<{ course: AcademicCourse; scheduleWarnings?: ScheduleConflictWarning[] }>
+    >(`/academic/courses/${id}`, data),
 
   deleteCourse: (id: string) =>
     axiosClient.delete<unknown, ApiResponse<void>>(`/academic/courses/${id}`),

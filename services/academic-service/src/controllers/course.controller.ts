@@ -4,6 +4,7 @@ import Joi from 'joi';
 import { CourseStatus, MaterialType } from '../generated/client';
 import { AppError, asyncHandler } from '../middlewares/error.middleware';
 import { parseBigIntParam } from '../middlewares/validation.middleware';
+import { aiSyncService } from '../services/ai-sync.service';
 import { courseService } from '../services/course.service';
 import { materialService } from '../services/material.service';
 import { ApiResponse, AuthRequest } from '../types';
@@ -140,6 +141,7 @@ export class CourseController {
     const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
     const result = await courseService.updateCourse(userId, courseId, req.body);
+    aiSyncService.notifyAcademicChanged(userId, 'course_updated');
     return res.status(200).json({
       success: true,
       message:
@@ -158,6 +160,7 @@ export class CourseController {
     const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
     await courseService.deleteCourse(userId, courseId);
+    aiSyncService.notifyCourseDeleted(userId, courseId);
     return res.status(200).json({
       success: true,
       message: 'Đã xóa môn học khỏi học kỳ.',
@@ -227,6 +230,10 @@ export class CourseController {
         file: req.file,
       });
 
+      if (created.hasExtractedText) {
+        aiSyncService.notifyMaterialUploaded(userId, created.id);
+      }
+
       return res.status(201).json({
         success: true,
         message: 'Thêm tài liệu môn học thành công.',
@@ -269,6 +276,7 @@ export class CourseController {
     const materialId = parseBigIntParam(req.params.materialId, 'materialId');
 
     await materialService.deleteMaterial(userId, materialId);
+    aiSyncService.notifyMaterialDeleted(userId, materialId);
     return res.status(200).json({
       success: true,
       message: 'Đã xóa tài liệu môn học.',

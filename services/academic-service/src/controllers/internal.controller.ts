@@ -47,6 +47,22 @@ export class InternalAcademicController {
   );
 
   /**
+   * GET /internal/academic/users/:userId/knowledge-snapshot
+   * Phục vụ ai-assistant-service lập chỉ mục Embedding RAG cho Niên giám, Học kỳ & Môn học (Điểm số)
+   */
+  getUserKnowledgeSnapshot = asyncHandler(
+    async (req: Request, res: Response<ApiResponse>) => {
+      const userId = parseBigIntParam(req.params.userId, 'userId');
+
+      const data = await internalAcademicService.getUserKnowledgeSnapshot(userId);
+      return res.status(200).json({
+        success: true,
+        data,
+      });
+    }
+  );
+
+  /**
    * GET /internal/academic/materials/:materialId/content
    * Query tùy chọn: ?userId=... (kiểm tra quyền sở hữu khi service gọi kèm userId)
    */

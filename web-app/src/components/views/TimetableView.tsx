@@ -24,9 +24,6 @@ export const TimetableView: React.FC = () => {
     <div className="mx-auto max-w-6xl space-y-6 pb-10">
       <header>
         <h1 className="text-2xl font-semibold text-slate-900">Thời khóa biểu</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Lịch được lấy từ các lớp môn học trong Academic Service.
-        </p>
       </header>
 
       {error ? (

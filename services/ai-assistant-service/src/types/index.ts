@@ -182,6 +182,7 @@ export interface OpenRouterToolCall {
     name: string;
     arguments: string;
   };
+  extra_content?: Record<string, any>;
 }
 
 export interface OpenRouterMessage {
@@ -190,6 +191,7 @@ export interface OpenRouterMessage {
   tool_call_id?: string;
   name?: string;
   tool_calls?: OpenRouterToolCall[];
+  extra_content?: Record<string, any>;
 }
 
 export interface OpenRouterToolDefinition {
@@ -199,4 +201,97 @@ export interface OpenRouterToolDefinition {
     description: string;
     parameters: Record<string, any>;
   };
+}
+
+export interface AcademicKnowledgeSnapshot {
+  userId: string;
+  generatedAt: string;
+  overall: {
+    cpa4: number | null;
+    cpa10: number | null;
+    accumulatedCredits: number;
+    totalRequiredCredits: number;
+    academicStanding: string | null;
+  };
+  curriculum: {
+    id: string;
+    name: string;
+    university: string | null;
+    major: string | null;
+    cohort: string | null;
+    totalRequiredCredits: number;
+    semesters: Array<{
+      id: string;
+      semesterOrder: number;
+      name: string;
+      groups: Array<{
+        id: string;
+        name: string;
+        groupType: string;
+        requiredCredits: number;
+        courses: Array<{
+          id: string;
+          subjectCode: string;
+          courseCode: string | null;
+          name: string;
+          credits: number;
+          theoryPeriods: number;
+          practicePeriods: number;
+          isConditional: boolean;
+          isPassed: boolean;
+          prerequisites: Array<{
+            type: string;
+            requiredSubjectCode: string;
+            requiredCourseName: string;
+          }>;
+        }>;
+      }>;
+    }>;
+  } | null;
+  semesters: Array<{
+    id: string;
+    name: string;
+    academicYear: string | null;
+    termOrder: number;
+    startDate: string | null;
+    endDate: string | null;
+    status: string;
+    targetGpa4: number | null;
+    semesterGpa4: number | null;
+    semesterGpa10: number | null;
+    earnedCredits: number | null;
+    courses: Array<{
+      id: string;
+      semesterId: string;
+      semesterName: string;
+      subjectCode: string | null;
+      classCode: string | null;
+      name: string;
+      credits: number;
+      isConditional: boolean;
+      status: string;
+      instructorName: string | null;
+      roomDefault: string | null;
+      finalScore10: number | null;
+      finalScore4: number | null;
+      letterGrade: string | null;
+      isPass: boolean | null;
+      targetLetterGrade: string | null;
+      currentProvisionalAverage10: number | null;
+      gradeComponents: Array<{
+        name: string;
+        weightPercent: number;
+        score: number | null;
+        isFinalExam: boolean;
+      }>;
+      schedules: Array<{
+        dayOfWeek: number;
+        dayLabel: string;
+        startTime: string;
+        endTime: string;
+        room: string | null;
+        sessionType: string;
+      }>;
+    }>;
+  }>;
 }

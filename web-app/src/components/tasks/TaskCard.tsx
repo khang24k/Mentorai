@@ -129,32 +129,31 @@ export const TaskCard: React.FC<TaskCardProps> = ({
         </p>
       )}
 
-      <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums">
-        {task.dueDate && (
-          <span
-            className={`inline-flex items-center gap-1 font-medium ${
-              isOverdue
-                ? 'text-rose-700'
-                : isSoon
-                  ? 'text-amber-700'
-                  : 'text-slate-500'
-            }`}
-          >
-            <Clock className="h-3 w-3" />
-            {isOverdue ? 'Quá hạn: ' : 'Hạn: '}
-            {dayjs(task.dueDate).format('DD/MM HH:mm')}
-          </span>
-        )}
-        {task.scheduledStart && (
-          <span className="inline-flex items-center gap-1 text-indigo-700">
-            <Calendar className="h-3 w-3" />
-            Tự học: {dayjs(task.scheduledStart).format('DD/MM HH:mm')}
-          </span>
-        )}
-        {task.estimatedMinutes != null && (
-          <span className="text-slate-400">~{task.estimatedMinutes}p</span>
-        )}
-      </div>
+      {(task.dueDate || task.scheduledStart) && (
+        <div className="mt-2.5 flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] tabular-nums">
+          {task.dueDate && (
+            <span
+              className={`inline-flex items-center gap-1 font-medium ${
+                isOverdue
+                  ? 'text-rose-700'
+                  : isSoon
+                    ? 'text-amber-700'
+                    : 'text-slate-500'
+              }`}
+            >
+              <Clock className="h-3 w-3" />
+              {isOverdue ? 'Quá hạn: ' : 'Hạn: '}
+              {dayjs(task.dueDate).format('DD/MM HH:mm')}
+            </span>
+          )}
+          {task.scheduledStart && (
+            <span className="inline-flex items-center gap-1 font-medium text-indigo-700">
+              <Calendar className="h-3 w-3" />
+              Thực hiện: {dayjs(task.scheduledStart).format('DD/MM/YYYY')}
+            </span>
+          )}
+        </div>
+      )}
 
       {/* Quick status switcher */}
       <div className="mt-3 flex items-center justify-between gap-2 border-t border-slate-100 pt-2.5">

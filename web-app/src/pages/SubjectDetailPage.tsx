@@ -6,7 +6,6 @@ import {
   FileText,
   HelpCircle,
   Loader2,
-  Plus,
   Sparkles,
   Trash2,
   Upload,
@@ -21,26 +20,22 @@ import { AppLayout } from '../components/layout/AppLayout';
 import type {
   AiMaterialQuizResponse,
   AiMaterialSummaryResponse,
-  CourseGradesData,
   CourseMaterialItem,
 } from '../types';
 import { getApiErrorMessage } from '../utils/errorHandler';
 
-interface GradeRow {
-  id?: string;
-  name: string;
-  weightPercent: number;
-  score: number | null;
-  isFinalExam: boolean;
-  sortOrder?: number;
-  notes?: string | null;
-}
+const COURSE_STATUS_META: Record<string, { label: string; className: string }> = {
+  PLANNED: { label: 'Dự kiến', className: 'bg-slate-100 text-slate-700' },
+  IN_PROGRESS: { label: 'Đang học', className: 'bg-sky-50 text-sky-800' },
+  PASSED: { label: 'Đạt', className: 'bg-emerald-50 text-emerald-700' },
+  FAILED: { label: 'Chưa đạt', className: 'bg-rose-50 text-rose-700' },
+  WITHDRAWN: { label: 'Đã rút', className: 'bg-slate-100 text-slate-500' },
+};
 
 export const SubjectDetailPage: React.FC = () => {
   const { id = '' } = useParams<{ id: string }>();
   const [course, setCourse] = useState<AcademicCourse | null>(null);
-  const [grades, setGrades] = useState<CourseGradesData | null>(null);
-  const [rows, setRows] = useState<GradeRow[]>([]);
+  const [finalScoreInput, setFinalScoreInput] = useState('');
   const [materials, setMaterials] = useState<CourseMaterialItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -62,112 +57,80 @@ export const SubjectDetailPage: React.FC = () => {
   const [selectedAnswers, setSelectedAnswers] = useState<Record<number, number>>({});
   const [flippedCards, setFlippedCards] = useState<Record<number, boolean>>({});
 
+  const syncCourseState = useCallback((loadedCourse: AcademicCourse | null) => {
+    setCourse(loadedCourse);
+    setFinalScoreInput(loadedCourse?.finalScore10 != null ? String(loadedCourse.finalScore10) : '');
+  }, []);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError('');
     try {
-      const [courseRes, gradeRes, materialsRes] = await Promise.all([
+      const [courseRes, materialsRes] = await Promise.all([
         academicApi.getCourse(id),
-        academicApi.getGrades(id),
         academicApi.getCourseMaterials(id).catch(() => ({ data: [] as CourseMaterialItem[] })),
       ]);
-      setCourse(courseRes.data || null);
+      syncCourseState(courseRes.data || null);
       setMaterials(materialsRes.data || []);
-      let gradeData: CourseGradesData | null = gradeRes.data || null;
-      let initialRows: GradeRow[] | undefined = gradeData?.components;
-      const legacyKey = `course_grades_${id}`;
-      const savedLegacyGrades = localStorage.getItem(legacyKey);
-
-      if (!gradeData?.components?.length && savedLegacyGrades) {
-        try {
-          const previousRows = JSON.parse(savedLegacyGrades) as Array<{
-            name: string;
-            weight: number;
-            score: number | '';
-          }>;
-          if (previousRows.length) {
-            const migrated = await academicApi.updateGrades(id, {
-              components: previousRows.map((row, index) => ({
-                name: row.name,
-                weightPercent: Number(row.weight),
-                score: row.score === '' ? null : Number(row.score),
-                isFinalExam: false,
-                sortOrder: index + 1,
-              })),
-            });
-            gradeData = migrated.data || gradeData;
-            initialRows = gradeData?.components;
-            localStorage.removeItem(legacyKey);
-          }
-        } catch (migrationError: unknown) {
-          try {
-            const previousRows = JSON.parse(savedLegacyGrades) as Array<{
-              name: string;
-              weight: number;
-              score: number | '';
-            }>;
-            initialRows = previousRows.map((row, index) => ({
-              id: `local-${index}`,
-              name: row.name,
-              weightPercent: Number(row.weight),
-              score: row.score === '' ? null : Number(row.score),
-              isFinalExam: false,
-              sortOrder: index + 1,
-            }));
-            setError(
-              getApiErrorMessage(
-                migrationError,
-                'Bảng điểm đã lưu trên máy chưa chuyển được lên máy chủ. Dữ liệu cũ vẫn còn trên trình duyệt; hãy kiểm tra và lưu lại.'
-              )
-            );
-          } catch {
-            setError('Không đọc được dữ liệu bảng điểm cũ trên trình duyệt.');
-          }
-        }
-      }
-
-      setGrades(gradeData);
-      setRows((initialRows || []).map((component) => ({ ...component })));
     } catch (err: unknown) {
       setError(getApiErrorMessage(err, 'Không tải được dữ liệu môn học.'));
     } finally {
       setLoading(false);
     }
-  }, [id]);
+  }, [id, syncCourseState]);
 
   useEffect(() => {
     if (id) void load();
   }, [id, load]);
 
-  const addRow = () =>
-    setRows((old) => [
-      ...old,
-      { name: '', weightPercent: 0, score: null, isFinalExam: false, sortOrder: old.length + 1 },
-    ]);
-
-  const updateRow = (index: number, key: keyof GradeRow, value: string | number | boolean | null) =>
-    setRows((old) => old.map((row, i) => (i === index ? { ...row, [key]: value } : row)));
-
-  const saveGrades = async (event: FormEvent) => {
-    event.preventDefault();
+  const handleClearFinalScore = async () => {
     setSaving(true);
     setError('');
     try {
-      const data = await academicApi.updateGrades(id, {
-        components: rows.map((row, index) => ({
-          name: row.name.trim(),
-          weightPercent: Number(row.weightPercent),
-          score: row.score == null ? null : Number(row.score),
-          isFinalExam: row.isFinalExam,
-          sortOrder: index + 1,
-          notes: row.notes || null,
-        })),
+      await academicApi.updateCourse(id, {
+        finalScore10: null,
+        ...(course?.status === 'PASSED' || course?.status === 'FAILED'
+          ? { status: 'IN_PROGRESS' }
+          : {}),
       });
-      setGrades(data.data || null);
-      setRows((data.data?.components || []).map((component) => ({ ...component })));
-      toast.success('Đã lưu bảng điểm.');
+      const refreshed = await academicApi.getCourse(id);
+      syncCourseState(refreshed.data || null);
+      toast.success('Đã xóa điểm kết quả môn học.');
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err, 'Không lưu được bảng điểm.'));
+      setError(getApiErrorMessage(err, 'Không xóa được điểm kết quả môn học.'));
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const saveFinalScore = async (event: FormEvent) => {
+    event.preventDefault();
+    setError('');
+    const trimmed = finalScoreInput.trim();
+
+    if (trimmed === '') {
+      if (course?.finalScore10 != null) {
+        await handleClearFinalScore();
+        return;
+      }
+      setError('Vui lòng nhập điểm tổng kết từ 0 đến 10.');
+      return;
+    }
+
+    const parsedScore = Number(trimmed);
+    if (Number.isNaN(parsedScore) || parsedScore < 0 || parsedScore > 10) {
+      setError('Điểm kết quả môn học phải nằm trong khoảng từ 0 đến 10.');
+      return;
+    }
+
+    setSaving(true);
+    try {
+      await academicApi.updateGrades(id, { manualFinalScore10: parsedScore });
+      const refreshed = await academicApi.getCourse(id);
+      syncCourseState(refreshed.data || null);
+      toast.success('Đã lưu điểm kết quả môn học.');
+    } catch (err: unknown) {
+      setError(getApiErrorMessage(err, 'Không lưu được điểm kết quả môn học.'));
     } finally {
       setSaving(false);
     }
@@ -265,6 +228,13 @@ export const SubjectDetailPage: React.FC = () => {
     }
   };
 
+  const courseStatusMeta = course
+    ? COURSE_STATUS_META[course.status] || {
+        label: course.status,
+        className: 'bg-slate-100 text-slate-700',
+      }
+    : null;
+
   return (
     <AppLayout>
       <div className="mx-auto max-w-5xl space-y-6 pb-10">
@@ -287,11 +257,20 @@ export const SubjectDetailPage: React.FC = () => {
                     {course.subjectCode || 'Mã môn chưa có'} · {course.semester?.name || 'Học kỳ'}
                   </p>
                   <h1 className="mt-1 text-2xl font-bold text-slate-900">{course.name}</h1>
-                  <p className="mt-2 text-xs text-slate-600">
-                    {course.credits} tín chỉ · {course.status} · Điểm tổng kết:{' '}
-                    {course.finalScore10 ?? '—'} / 10{' '}
-                    {course.letterGrade ? `(${course.letterGrade})` : ''}
-                  </p>
+                  <div className="mt-2 flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums">
+                    <span>{course.credits} tín chỉ</span>
+                    <span>·</span>
+                    <span
+                      className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${courseStatusMeta?.className}`}
+                    >
+                      {courseStatusMeta?.label}
+                    </span>
+                    <span>·</span>
+                    <span>
+                      Điểm tổng kết: <strong className="text-slate-900">{course.finalScore10 ?? '—'}</strong> / 10{' '}
+                      {course.letterGrade ? `(${course.letterGrade})` : ''}
+                    </span>
+                  </div>
                 </div>
 
                 <Link
@@ -303,95 +282,91 @@ export const SubjectDetailPage: React.FC = () => {
                 </Link>
               </header>
 
-              {/* Bảng điểm thành phần */}
+              {/* Kết quả môn học */}
               <section className="rounded-2xl border border-[#E2EDF7] bg-white p-6 shadow-2xs">
-                <h2 className="text-base font-bold text-slate-900">Bảng điểm thành phần</h2>
+                <h2 className="text-base font-bold text-slate-900">Kết quả môn học</h2>
                 <p className="mt-1 text-xs text-slate-500">
-                  Dữ liệu được đọc và lưu qua Academic Service.
+                  Nhập điểm tổng kết cuối cùng (thang điểm 10). Hệ thống tự động quy đổi điểm hệ 4, điểm chữ và trạng thái đạt/chưa đạt.
                 </p>
 
                 {error && (
-                  <p role="alert" className="my-3 rounded bg-red-50 p-3 text-sm text-red-700">
+                  <p role="alert" className="my-3 rounded-xl border border-rose-200 bg-rose-50 px-3.5 py-2.5 text-xs text-rose-700">
                     {error}
                   </p>
                 )}
 
-                <form onSubmit={saveGrades} className="mt-4 space-y-3">
-                  {rows.map((row, index) => (
-                    <div
-                      key={row.id || index}
-                      className="grid gap-2 rounded-xl border border-slate-200 p-3 md:grid-cols-[2fr_1fr_1fr_auto]"
+                <form onSubmit={saveFinalScore} className="mt-4 flex flex-wrap items-end gap-3">
+                  <div className="w-full sm:w-56">
+                    <label
+                      htmlFor="final-score-10"
+                      className="mb-1 block text-xs font-medium text-slate-600"
                     >
-                      <input
-                        required
-                        value={row.name}
-                        onChange={(e) => updateRow(index, 'name', e.target.value)}
-                        placeholder="Tên đầu điểm"
-                        className="rounded-lg border border-slate-200 px-3 py-2 text-xs"
-                      />
-                      <label className="text-xs text-slate-500">
-                        Trọng số %
-                        <input
-                          required
-                          type="number"
-                          min="0.01"
-                          max="100"
-                          step="0.01"
-                          value={row.weightPercent}
-                          onChange={(e) => updateRow(index, 'weightPercent', Number(e.target.value))}
-                          className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
-                        />
-                      </label>
-                      <label className="text-xs text-slate-500">
-                        Điểm / 10
-                        <input
-                          type="number"
-                          min="0"
-                          max="10"
-                          step="0.01"
-                          value={row.score ?? ''}
-                          onChange={(e) =>
-                            updateRow(
-                              index,
-                              'score',
-                              e.target.value === '' ? null : Number(e.target.value)
-                            )
-                          }
-                          className="mt-1 w-full rounded-lg border border-slate-200 px-3 py-2 text-xs"
-                        />
-                      </label>
-                      <label className="flex items-center gap-2 text-xs font-medium text-slate-700">
-                        <input
-                          type="checkbox"
-                          checked={row.isFinalExam}
-                          onChange={(e) => updateRow(index, 'isFinalExam', e.target.checked)}
-                        />
-                        Cuối kỳ
-                      </label>
-                    </div>
-                  ))}
+                      Điểm tổng kết (hệ 10)
+                    </label>
+                    <input
+                      id="final-score-10"
+                      aria-label="Điểm kết quả môn học (hệ 10)"
+                      type="number"
+                      min="0"
+                      max="10"
+                      step="0.01"
+                      value={finalScoreInput}
+                      onChange={(e) => setFinalScoreInput(e.target.value)}
+                      placeholder="VD: 8.5"
+                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm font-semibold text-slate-900 tabular-nums focus:border-sky-500 focus:outline-none"
+                    />
+                  </div>
 
-                  {rows.length === 0 && (
-                    <p className="rounded-xl bg-slate-50 p-4 text-xs text-slate-500">
-                      Chưa thiết lập đầu điểm cho môn này.
-                    </p>
-                  )}
-
-                  <div className="flex gap-2">
-                    <Button type="button" variant="outline" size="sm" onClick={addRow} className="gap-1">
-                      <Plus className="h-3.5 w-3.5" />
-                      Thêm đầu điểm
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="submit" size="sm" isLoading={saving}>
+                      Lưu điểm
                     </Button>
-                    <Button type="submit" size="sm" isLoading={saving} disabled={rows.length === 0}>
-                      Lưu bảng điểm
-                    </Button>
+                    {course.finalScore10 != null && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="sm"
+                        disabled={saving}
+                        onClick={() => void handleClearFinalScore()}
+                        className="text-rose-600 hover:bg-rose-50 hover:text-rose-700"
+                      >
+                        Xóa điểm
+                      </Button>
+                    )}
                   </div>
                 </form>
 
-                <div className="mt-5 border-t border-slate-100 pt-4 text-xs text-slate-600 tabular-nums">
-                  Tổng trọng số: <strong>{grades?.totalWeight ?? '—'}%</strong> · Điểm hiện tại:{' '}
-                  <strong>{grades?.currentProvisionalAverage10 ?? '—'} / 10</strong> · Điểm cuối:{' '}
-                  <strong>{grades?.finalScore10 ?? '—'} / 10</strong>
+                <div className="mt-5 grid grid-cols-2 gap-3 border-t border-slate-100 pt-4 sm:grid-cols-4">
+                  <div className="rounded-xl bg-slate-50/80 px-3.5 py-2.5">
+                    <p className="text-[11px] font-medium text-slate-500">Điểm hệ 10</p>
+                    <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                      {course.finalScore10 ?? '—'}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50/80 px-3.5 py-2.5">
+                    <p className="text-[11px] font-medium text-slate-500">Điểm hệ 4</p>
+                    <p className="mt-0.5 text-base font-bold text-slate-900 tabular-nums">
+                      {course.finalScore4 ?? '—'}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50/80 px-3.5 py-2.5">
+                    <p className="text-[11px] font-medium text-slate-500">Điểm chữ</p>
+                    <p className="mt-0.5 text-base font-bold text-slate-900">
+                      {course.letterGrade || '—'}
+                    </p>
+                  </div>
+                  <div className="rounded-xl bg-slate-50/80 px-3.5 py-2.5">
+                    <p className="text-[11px] font-medium text-slate-500">Trạng thái</p>
+                    <p className="mt-0.5 text-sm font-bold">
+                      {course.finalScore10 == null ? (
+                        <span className="text-slate-500">Chưa có điểm</span>
+                      ) : course.isPass ? (
+                        <span className="text-emerald-700">Đạt</span>
+                      ) : (
+                        <span className="text-rose-700">Chưa đạt</span>
+                      )}
+                    </p>
+                  </div>
                 </div>
               </section>
 

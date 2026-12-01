@@ -120,9 +120,6 @@ export const StudyPlansPage: React.FC = () => {
       <div className="mx-auto max-w-6xl space-y-6">
         <header>
           <h1 className="text-2xl font-bold text-slate-900">Học kỳ</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Quản lý học kỳ theo Academic Service. Chức năng kế hoạch cũ không có endpoint tương ứng trong backend.
-          </p>
         </header>
 
         {error && (

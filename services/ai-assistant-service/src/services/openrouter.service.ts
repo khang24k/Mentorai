@@ -12,6 +12,7 @@ export type AiTaskType = 'chat' | 'reasoning';
 export interface ChatCompletionResult {
   content: string;
   toolCalls: OpenRouterToolCall[];
+  extraContent?: Record<string, any>;
   modelUsed: string;
   promptTokens: number;
   completionTokens: number;
@@ -130,6 +131,7 @@ export class OpenRouterService {
       return {
         content: typeof message.content === 'string' ? message.content : '',
         toolCalls: Array.isArray(message.tool_calls) ? message.tool_calls : [],
+        ...(message.extra_content ? { extraContent: message.extra_content } : {}),
         modelUsed: data.model || currentModel,
         promptTokens: Number(data.usage?.prompt_tokens || 0),
         completionTokens: Number(data.usage?.completion_tokens || 0),
@@ -237,10 +239,8 @@ export class OpenRouterService {
     let promptTokens = 0;
     let completionTokens = 0;
     let finishReason: string | null = null;
-    const toolCallsMap = new Map<
-      number,
-      { id: string; type: 'function'; function: { name: string; arguments: string } }
-    >();
+    let messageExtraContent: Record<string, any> | undefined;
+    const toolCallsMap = new Map<number, OpenRouterToolCall>();
 
     while (true) {
       const { value, done } = await reader.read();
@@ -275,6 +275,9 @@ export class OpenRouterService {
         if (choice.finish_reason) finishReason = choice.finish_reason;
 
         const delta = choice.delta || {};
+        if (delta.extra_content) {
+          messageExtraContent = delta.extra_content;
+        }
         if (typeof delta.content === 'string' && delta.content.length > 0) {
           content += delta.content;
           options.onToken(delta.content);
@@ -283,14 +286,17 @@ export class OpenRouterService {
         if (Array.isArray(delta.tool_calls)) {
           for (const tc of delta.tool_calls) {
             const idx = Number(tc.index ?? 0);
-            const existing = toolCallsMap.get(idx) || {
+            const existing: OpenRouterToolCall = toolCallsMap.get(idx) || {
               id: tc.id || `call_${idx}`,
-              type: 'function' as const,
+              type: 'function',
               function: { name: '', arguments: '' },
             };
             if (tc.id) existing.id = tc.id;
             if (tc.function?.name) existing.function.name += tc.function.name;
             if (tc.function?.arguments) existing.function.arguments += tc.function.arguments;
+            if (tc.extra_content) {
+              existing.extra_content = tc.extra_content;
+            }
             toolCallsMap.set(idx, existing);
           }
         }
@@ -300,6 +306,7 @@ export class OpenRouterService {
     return {
       content,
       toolCalls: Array.from(toolCallsMap.values()),
+      ...(messageExtraContent ? { extraContent: messageExtraContent } : {}),
       modelUsed,
       promptTokens,
       completionTokens,

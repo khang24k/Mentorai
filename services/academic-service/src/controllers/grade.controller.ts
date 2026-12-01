@@ -2,6 +2,7 @@ import { Response } from 'express';
 import Joi from 'joi';
 import { AppError, asyncHandler } from '../middlewares/error.middleware';
 import { parseBigIntParam } from '../middlewares/validation.middleware';
+import { aiSyncService } from '../services/ai-sync.service';
 import { gradeService } from '../services/grade.service';
 import { ApiResponse, AuthRequest } from '../types';
 
@@ -52,6 +53,7 @@ export class GradeController {
     const courseId = parseBigIntParam(req.params.courseId, 'courseId');
 
     const data = await gradeService.updateCourseGrades(userId, courseId, req.body);
+    aiSyncService.notifyAcademicChanged(userId, 'grades_updated');
     return res.status(200).json({
       success: true,
       message: 'Cập nhật bảng điểm môn học thành công.',

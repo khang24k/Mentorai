@@ -1,6 +1,7 @@
 import { env } from '../config/env';
 import { AppError } from '../middlewares/error.middleware';
 import {
+  AcademicKnowledgeSnapshot,
   AcademicMaterialContent,
   AcademicPerformanceSummary,
   AcademicScheduleResponse,
@@ -86,6 +87,18 @@ export class InternalClientService {
   async getUserPerformanceSummary(userId: bigint): Promise<AcademicPerformanceSummary> {
     const url = `${env.ACADEMIC_SERVICE_URL}/internal/academic/users/${userId.toString()}/performance-summary`;
     return this.requestJson<AcademicPerformanceSummary>(
+      url,
+      { method: 'GET' },
+      'academic-service'
+    );
+  }
+
+  /**
+   * GET /internal/academic/users/{userId}/knowledge-snapshot
+   */
+  async getUserAcademicKnowledgeSnapshot(userId: bigint): Promise<AcademicKnowledgeSnapshot> {
+    const url = `${env.ACADEMIC_SERVICE_URL}/internal/academic/users/${userId.toString()}/knowledge-snapshot`;
+    return this.requestJson<AcademicKnowledgeSnapshot>(
       url,
       { method: 'GET' },
       'academic-service'

@@ -4,6 +4,8 @@ import {
   ArrowRightLeft,
   CalendarRange,
   Check,
+  ChevronDown,
+  ChevronRight,
   Pencil,
   Plus,
   Trash2,
@@ -11,7 +13,12 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { academicApi } from '../../api/academicApi';
-import type { AcademicSemester, CurriculumData } from '../../types';
+import type {
+  AcademicSemester,
+  AcademicSemesterCourseSummary,
+  CurriculumData,
+  CurriculumGroupType,
+} from '../../types';
 import { getApiErrorMessage } from '../../utils/errorHandler';
 import { Button } from '../common/Button';
 import { CoursePickerModal } from './CoursePickerModal';
@@ -39,6 +46,29 @@ const COURSE_STATUS_BADGE: Record<string, { label: string; className: string }> 
   PASSED: { label: 'Đạt', className: 'bg-emerald-50 text-emerald-700' },
   FAILED: { label: 'Chưa đạt', className: 'bg-rose-50 text-rose-700' },
   WITHDRAWN: { label: 'Đã rút', className: 'bg-slate-100 text-slate-500' },
+};
+
+type SemesterCourseBucketKey = CurriculumGroupType | 'OTHER';
+
+const COURSE_GROUP_META: Record<
+  SemesterCourseBucketKey,
+  { badgeLabel: string; title: string; badgeClassName: string }
+> = {
+  COMPULSORY: {
+    badgeLabel: 'Bắt buộc',
+    title: 'Học phần bắt buộc',
+    badgeClassName: 'bg-sky-50 text-sky-800',
+  },
+  ELECTIVE: {
+    badgeLabel: 'Tự chọn',
+    title: 'Học phần tự chọn',
+    badgeClassName: 'bg-violet-50 text-violet-800',
+  },
+  OTHER: {
+    badgeLabel: 'Ngoài niên giám',
+    title: 'Học phần ngoài niên giám',
+    badgeClassName: 'bg-slate-100 text-slate-700',
+  },
 };
 
 interface SemesterPlannerWorkspaceProps {
@@ -73,11 +103,66 @@ export const SemesterPlannerWorkspace: React.FC<SemesterPlannerWorkspaceProps> =
   const [confirmDeleteSemester, setConfirmDeleteSemester] = useState<AcademicSemester | null>(null);
   const [deletingSemester, setDeletingSemester] = useState(false);
   const [busyCourseId, setBusyCourseId] = useState<string | null>(null);
+  const [expandedSemesterIds, setExpandedSemesterIds] = useState<Set<string>>(() => new Set());
 
   const sortedSemesters = useMemo(
     () => [...semesters].sort((a, b) => a.termOrder - b.termOrder),
     [semesters]
   );
+
+  const toggleSemester = (semesterId: string) => {
+    setExpandedSemesterIds((prev) => {
+      const next = new Set(prev);
+      if (next.has(semesterId)) next.delete(semesterId);
+      else next.add(semesterId);
+      return next;
+    });
+  };
+
+  const allExpanded =
+    sortedSemesters.length > 0 && sortedSemesters.every((s) => expandedSemesterIds.has(s.id));
+
+  const toggleAllSemesters = () => {
+    if (allExpanded) {
+      setExpandedSemesterIds(new Set());
+    } else {
+      setExpandedSemesterIds(new Set(sortedSemesters.map((s) => s.id)));
+    }
+  };
+
+  const curriculumGroupLookup = useMemo(() => {
+    const byId = new Map<string, CurriculumGroupType>();
+    const byCode = new Map<string, CurriculumGroupType>();
+    if (!curriculum) return { byId, byCode };
+
+    for (const sem of curriculum.semesters) {
+      for (const grp of sem.groups) {
+        for (const course of grp.courses) {
+          byId.set(course.id, grp.groupType);
+          const normalizedCode = course.subjectCode?.trim().toLowerCase();
+          if (normalizedCode) {
+            byCode.set(normalizedCode, grp.groupType);
+          }
+        }
+      }
+    }
+    return { byId, byCode };
+  }, [curriculum]);
+
+  const resolveCourseGroupType = (
+    course: AcademicSemesterCourseSummary
+  ): SemesterCourseBucketKey => {
+    if (course.curriculumCourseId) {
+      const byIdType = curriculumGroupLookup.byId.get(course.curriculumCourseId);
+      if (byIdType) return byIdType;
+    }
+    const normalizedCode = course.subjectCode?.trim().toLowerCase();
+    if (normalizedCode) {
+      const byCodeType = curriculumGroupLookup.byCode.get(normalizedCode);
+      if (byCodeType) return byCodeType;
+    }
+    return 'OTHER';
+  };
 
   const nextOrder = useMemo(
     () => sortedSemesters.reduce((max, s) => Math.max(max, s.termOrder), 0) + 1,
@@ -224,7 +309,15 @@ export const SemesterPlannerWorkspace: React.FC<SemesterPlannerWorkspaceProps> =
           curriculum={curriculum}
           allSemesters={sortedSemesters}
           onClose={() => setPickerSemester(null)}
-          onEnrolled={onChanged}
+          onEnrolled={async () => {
+            const enrolledSemesterId = pickerSemester.id;
+            setExpandedSemesterIds((prev) => {
+              const next = new Set(prev);
+              next.add(enrolledSemesterId);
+              return next;
+            });
+            await onChanged();
+          }}
         />
       )}
 
@@ -280,10 +373,33 @@ export const SemesterPlannerWorkspace: React.FC<SemesterPlannerWorkspaceProps> =
           </span>
         </div>
 
-        <Button type="button" size="sm" onClick={openCreateForm} className="gap-1.5">
-          <Plus className="h-4 w-4" />
-          Tạo học kỳ mới
-        </Button>
+        <div className="flex flex-wrap items-center gap-2">
+          {sortedSemesters.length > 0 && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              onClick={toggleAllSemesters}
+              className="gap-1.5"
+            >
+              {allExpanded ? (
+                <>
+                  <ChevronDown className="h-3.5 w-3.5" />
+                  Thu gọn tất cả
+                </>
+              ) : (
+                <>
+                  <ChevronRight className="h-3.5 w-3.5" />
+                  Mở rộng tất cả
+                </>
+              )}
+            </Button>
+          )}
+          <Button type="button" size="sm" onClick={openCreateForm} className="gap-1.5">
+            <Plus className="h-4 w-4" />
+            Tạo học kỳ mới
+          </Button>
+        </div>
       </section>
 
       {/* Inline Create Semester Form */}
@@ -427,9 +543,24 @@ export const SemesterPlannerWorkspace: React.FC<SemesterPlannerWorkspaceProps> =
         <div className="space-y-4">
           {sortedSemesters.map((semester) => {
             const isEditingThis = editingSemesterId === semester.id && editForm !== null;
+            const isCollapsed = !expandedSemesterIds.has(semester.id);
             const statusMeta = STATUS_BADGE[semester.status] || STATUS_BADGE.PLANNED;
             const courses = semester.courses || [];
             const otherSemesters = sortedSemesters.filter((s) => s.id !== semester.id);
+
+            const groupedBuckets: Array<{
+              key: SemesterCourseBucketKey;
+              courses: AcademicSemesterCourseSummary[];
+              credits: number;
+            }> = (['COMPULSORY', 'ELECTIVE', 'OTHER'] as const)
+              .map((bucketKey) => {
+                const bucketCourses = courses.filter(
+                  (course) => resolveCourseGroupType(course) === bucketKey
+                );
+                const credits = bucketCourses.reduce((sum, c) => sum + c.credits, 0);
+                return { key: bucketKey, courses: bucketCourses, credits };
+              })
+              .filter((bucket) => bucket.courses.length > 0);
 
             return (
               <article
@@ -561,33 +692,52 @@ export const SemesterPlannerWorkspace: React.FC<SemesterPlannerWorkspaceProps> =
                     </div>
                   </form>
                 ) : (
-                  <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[#E2EDF7] bg-slate-50/70 px-5 py-3.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="rounded-lg bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-900 tabular-nums">
-                          Kỳ {semester.termOrder}
-                        </span>
-                        <h3 className="text-sm font-bold text-slate-900">{semester.name}</h3>
-                        <span
-                          className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.className}`}
-                        >
-                          {statusMeta.label}
-                        </span>
-                        {semester.academicYear && (
-                          <span className="text-xs text-slate-500">{semester.academicYear}</span>
+                  <div
+                    className={`flex flex-wrap items-center justify-between gap-3 bg-slate-50/70 px-5 py-3.5 ${
+                      !isCollapsed ? 'border-b border-[#E2EDF7]' : ''
+                    }`}
+                  >
+                    <button
+                      type="button"
+                      onClick={() => toggleSemester(semester.id)}
+                      aria-expanded={!isCollapsed}
+                      title={isCollapsed ? 'Mở rộng học kỳ' : 'Thu gọn học kỳ'}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 text-left transition hover:opacity-85"
+                    >
+                      <span className="inline-flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white text-slate-500 ring-1 ring-slate-200/80">
+                        {isCollapsed ? (
+                          <ChevronRight className="h-4 w-4" />
+                        ) : (
+                          <ChevronDown className="h-4 w-4" />
                         )}
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="rounded-lg bg-sky-100 px-2 py-0.5 text-[11px] font-bold text-sky-900 tabular-nums">
+                            Kỳ {semester.termOrder}
+                          </span>
+                          <h3 className="text-sm font-bold text-slate-900">{semester.name}</h3>
+                          <span
+                            className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${statusMeta.className}`}
+                          >
+                            {statusMeta.label}
+                          </span>
+                          {semester.academicYear && (
+                            <span className="text-xs text-slate-500">{semester.academicYear}</span>
+                          )}
+                        </div>
+                        <p className="mt-1 text-xs text-slate-500 tabular-nums">
+                          {semester.summary?.totalCourses ?? courses.length} môn ·{' '}
+                          {semester.summary?.displayCredits ?? 0} tín chỉ
+                          {semester.summary?.accumulatedCredits !== undefined &&
+                          semester.summary.accumulatedCredits !== semester.summary.displayCredits
+                            ? ` (${semester.summary.accumulatedCredits} TC tích lũy)`
+                            : ''}
+                          {' · '}GPA: {semester.summary?.semesterGpa4 ?? '—'}
+                          {semester.targetGpa4 != null ? ` (Mục tiêu ${semester.targetGpa4})` : ''}
+                        </p>
                       </div>
-                      <p className="mt-1 text-xs text-slate-500 tabular-nums">
-                        {semester.summary?.totalCourses ?? courses.length} môn ·{' '}
-                        {semester.summary?.displayCredits ?? 0} tín chỉ
-                        {semester.summary?.accumulatedCredits !== undefined &&
-                        semester.summary.accumulatedCredits !== semester.summary.displayCredits
-                          ? ` (${semester.summary.accumulatedCredits} TC tích lũy)`
-                          : ''}
-                        {' · '}GPA: {semester.summary?.semesterGpa4 ?? '—'}
-                        {semester.targetGpa4 != null ? ` (Mục tiêu ${semester.targetGpa4})` : ''}
-                      </p>
-                    </div>
+                    </button>
 
                     <div className="flex items-center gap-1.5">
                       <button
@@ -620,123 +770,157 @@ export const SemesterPlannerWorkspace: React.FC<SemesterPlannerWorkspaceProps> =
                 )}
 
                 {/* Enrolled Courses List */}
-                <div className="p-4">
-                  {courses.length === 0 ? (
-                    <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-4">
-                      <p className="text-xs text-slate-500">
-                        Chưa có môn học nào được xếp vào học kỳ này.
-                      </p>
-                      <button
-                        type="button"
-                        onClick={() => setPickerSemester(semester)}
-                        className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-50"
-                      >
-                        <Plus className="h-3.5 w-3.5" />
-                        Chọn môn đề xuất / Tìm môn
-                      </button>
-                    </div>
-                  ) : (
-                    <div className="space-y-2">
-                      {courses.map((course) => {
-                        const cStatus =
-                          COURSE_STATUS_BADGE[course.status] || COURSE_STATUS_BADGE.PLANNED;
-                        const isBusy = busyCourseId === course.id;
-
-                        return (
-                          <div
-                            key={course.id}
-                            className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 transition hover:border-sky-200"
-                          >
-                            <div className="min-w-0 flex-1">
-                              <div className="flex flex-wrap items-center gap-2">
-                                {course.subjectCode && (
-                                  <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
-                                    {course.subjectCode}
-                                  </span>
-                                )}
-                                <Link
-                                  to={`/subjects/${course.id}`}
-                                  className="text-xs font-semibold text-slate-900 hover:text-sky-800 hover:underline"
-                                >
-                                  {course.name}
-                                </Link>
-                                {course.isConditional && (
-                                  <span
-                                    className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
-                                    title="Học phần điều kiện (*)"
-                                  >
-                                    * ĐK
-                                  </span>
-                                )}
-                                <span
-                                  className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${cStatus.className}`}
-                                >
-                                  {cStatus.label}
-                                </span>
-                              </div>
-                              <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-500 tabular-nums">
-                                <span className="font-semibold text-slate-700">
-                                  {course.credits} tín chỉ
-                                </span>
-                                {course.finalScore10 != null && (
-                                  <span>
-                                    Điểm: <strong className="text-slate-800">{course.finalScore10}</strong>
-                                    {course.letterGrade ? ` (${course.letterGrade})` : ''}
-                                  </span>
-                                )}
-                              </div>
-                            </div>
-
-                            <div className="flex items-center gap-2">
-                              {otherSemesters.length > 0 && (
-                                <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
-                                  <ArrowRightLeft className="h-3 w-3 text-slate-400" />
-                                  <select
-                                    aria-label={`Chuyển ${course.name} sang học kỳ khác`}
-                                    disabled={isBusy}
-                                    value=""
-                                    onChange={(e) =>
-                                      void handleMoveCourse(course.id, e.target.value)
-                                    }
-                                    className="bg-transparent text-[11px] font-medium text-slate-700 focus:outline-none disabled:opacity-50"
-                                  >
-                                    <option value="">Chuyển kỳ...</option>
-                                    {otherSemesters.map((target) => (
-                                      <option key={target.id} value={target.id}>
-                                        {target.name} (Kỳ {target.termOrder})
-                                      </option>
-                                    ))}
-                                  </select>
-                                </div>
-                              )}
-
-                              <button
-                                type="button"
-                                disabled={isBusy}
-                                onClick={() => void handleDeleteCourse(course.id, course.name)}
-                                title="Xóa môn khỏi học kỳ"
-                                className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
-                              >
-                                <Trash2 className="h-3.5 w-3.5" />
-                              </button>
-                            </div>
-                          </div>
-                        );
-                      })}
-
-                      <div className="pt-1">
+                {!isCollapsed && (
+                  <div className="p-4">
+                    {courses.length === 0 ? (
+                      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-dashed border-slate-200 bg-slate-50/50 px-4 py-4">
+                        <p className="text-xs text-slate-500">
+                          Chưa có môn học nào được xếp vào học kỳ này.
+                        </p>
                         <button
                           type="button"
                           onClick={() => setPickerSemester(semester)}
-                          className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-50"
+                          className="inline-flex items-center gap-1.5 rounded-lg border border-sky-200 bg-white px-3 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-50"
                         >
                           <Plus className="h-3.5 w-3.5" />
-                          Thêm môn vào {semester.name}
+                          Chọn môn đề xuất / Tìm môn
                         </button>
                       </div>
-                    </div>
-                  )}
-                </div>
+                    ) : (
+                      <div className="space-y-4">
+                        {groupedBuckets.map((bucket) => {
+                          const groupMeta = COURSE_GROUP_META[bucket.key];
+
+                          return (
+                            <div
+                              key={bucket.key}
+                              className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3"
+                            >
+                              <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
+                                <div className="flex items-center gap-2">
+                                  <span
+                                    className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${groupMeta.badgeClassName}`}
+                                  >
+                                    {groupMeta.badgeLabel}
+                                  </span>
+                                  <h4 className="text-xs font-bold text-slate-800">
+                                    {groupMeta.title}
+                                  </h4>
+                                </div>
+                                <span className="text-xs font-medium text-slate-500 tabular-nums">
+                                  {bucket.courses.length} môn · {bucket.credits} TC
+                                </span>
+                              </div>
+
+                              <div className="space-y-2">
+                                {bucket.courses.map((course) => {
+                                  const cStatus =
+                                    COURSE_STATUS_BADGE[course.status] || COURSE_STATUS_BADGE.PLANNED;
+                                  const isBusy = busyCourseId === course.id;
+
+                                  return (
+                                    <div
+                                      key={course.id}
+                                      className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-slate-200/80 bg-white px-3.5 py-2.5 transition hover:border-sky-200"
+                                    >
+                                      <div className="min-w-0 flex-1">
+                                        <div className="flex flex-wrap items-center gap-2">
+                                          {course.subjectCode && (
+                                            <span className="rounded bg-slate-100 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-slate-700">
+                                              {course.subjectCode}
+                                            </span>
+                                          )}
+                                          <Link
+                                            to={`/subjects/${course.id}`}
+                                            className="text-xs font-semibold text-slate-900 hover:text-sky-800 hover:underline"
+                                          >
+                                            {course.name}
+                                          </Link>
+                                          {course.isConditional && (
+                                            <span
+                                              className="rounded bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700"
+                                              title="Học phần điều kiện (*)"
+                                            >
+                                              * ĐK
+                                            </span>
+                                          )}
+                                          <span
+                                            className={`rounded-full px-2 py-0.5 text-[11px] font-medium ${cStatus.className}`}
+                                          >
+                                            {cStatus.label}
+                                          </span>
+                                        </div>
+                                        <div className="mt-1 flex flex-wrap items-center gap-3 text-[11px] text-slate-500 tabular-nums">
+                                          <span className="font-semibold text-slate-700">
+                                            {course.credits} tín chỉ
+                                          </span>
+                                          {course.finalScore10 != null && (
+                                            <span>
+                                              Điểm:{' '}
+                                              <strong className="text-slate-800">
+                                                {course.finalScore10}
+                                              </strong>
+                                              {course.letterGrade ? ` (${course.letterGrade})` : ''}
+                                            </span>
+                                          )}
+                                        </div>
+                                      </div>
+
+                                      <div className="flex items-center gap-2">
+                                        {otherSemesters.length > 0 && (
+                                          <div className="flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2 py-1">
+                                            <ArrowRightLeft className="h-3 w-3 text-slate-400" />
+                                            <select
+                                              aria-label={`Chuyển ${course.name} sang học kỳ khác`}
+                                              disabled={isBusy}
+                                              value=""
+                                              onChange={(e) =>
+                                                void handleMoveCourse(course.id, e.target.value)
+                                              }
+                                              className="bg-transparent text-[11px] font-medium text-slate-700 focus:outline-none disabled:opacity-50"
+                                            >
+                                              <option value="">Chuyển kỳ...</option>
+                                              {otherSemesters.map((target) => (
+                                                <option key={target.id} value={target.id}>
+                                                  {target.name} (Kỳ {target.termOrder})
+                                                </option>
+                                              ))}
+                                            </select>
+                                          </div>
+                                        )}
+
+                                        <button
+                                          type="button"
+                                          disabled={isBusy}
+                                          onClick={() => void handleDeleteCourse(course.id, course.name)}
+                                          title="Xóa môn khỏi học kỳ"
+                                          className="rounded-lg p-1.5 text-slate-400 transition hover:bg-rose-50 hover:text-rose-600 disabled:opacity-40"
+                                        >
+                                          <Trash2 className="h-3.5 w-3.5" />
+                                        </button>
+                                      </div>
+                                    </div>
+                                  );
+                                })}
+                              </div>
+                            </div>
+                          );
+                        })}
+
+                        <div className="pt-1">
+                          <button
+                            type="button"
+                            onClick={() => setPickerSemester(semester)}
+                            className="inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1.5 text-xs font-semibold text-sky-800 hover:bg-sky-50"
+                          >
+                            <Plus className="h-3.5 w-3.5" />
+                            Thêm môn vào {semester.name}
+                          </button>
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                )}
               </article>
             );
           })}

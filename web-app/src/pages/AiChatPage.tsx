@@ -5,9 +5,7 @@ import {
   ArrowRight,
   BookOpen,
   Bot,
-  CalendarCheck2,
   CheckCircle2,
-  Clock,
   FileText,
   GraduationCap,
   ListChecks,
@@ -24,26 +22,43 @@ import { academicApi } from '../api/academicApi';
 import { aiApi } from '../api/aiApi';
 import { Button } from '../components/common/Button';
 import { AppLayout } from '../components/layout/AppLayout';
+import { PRIORITY_META } from '../components/tasks/TaskCard';
 import type {
   AcademicCourse,
   AiAcademicAdvisorResponse,
   AiCitationSource,
   AiConversation,
   AiMessage,
-  AiScheduleOptimizerResponse,
+  AiProposedTaskItem,
   AiTaskBreakdownResponse,
   CourseMaterialItem,
+  TaskPriority,
 } from '../types';
 import { getApiErrorMessage } from '../utils/errorHandler';
 
-type AiTab = 'chat' | 'breakdown' | 'schedule' | 'advisor';
+type AiTab = 'chat' | 'breakdown' | 'advisor';
+
+interface BreakdownDraftTask {
+  title: string;
+  description: string;
+  priority: TaskPriority;
+  courseId: string | null;
+  courseName: string | null;
+  scheduledDate: string;
+}
 
 const CHAT_SUGGESTIONS = [
-  'Tuần này mình có những khoảng thời gian rảnh nào để tự học?',
-  'Phân tích giúp mình các môn có nguy cơ điểm thấp hiện tại',
-  'Mình còn những deadline nào sắp tới hạn trong 7 ngày tới?',
+  'Tuần này mình có những buổi học trên trường nào?',
+  'Phân tích giúp mình kết quả học tập và các môn cần lưu ý',
+  'Mình còn những nhiệm vụ hoặc deadline nào sắp tới?',
   'Tóm tắt các khái niệm trọng tâm trong tài liệu môn học này',
 ];
+
+const URGENCY_LABELS: Record<'HIGH' | 'MEDIUM' | 'LOW', string> = {
+  HIGH: 'Cao',
+  MEDIUM: 'Trung bình',
+  LOW: 'Thấp',
+};
 
 export const AiChatPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
@@ -51,7 +66,7 @@ export const AiChatPage: React.FC = () => {
   const initialCourseId = searchParams.get('courseId') || '';
 
   const [activeTab, setActiveTab] = useState<AiTab>(
-    ['chat', 'breakdown', 'schedule', 'advisor'].includes(initialTab) ? initialTab : 'chat'
+    ['chat', 'breakdown', 'advisor'].includes(initialTab) ? initialTab : 'chat'
   );
   const [courses, setCourses] = useState<AcademicCourse[]>([]);
 
@@ -77,25 +92,13 @@ export const AiChatPage: React.FC = () => {
   const [bdTargetDate, setBdTargetDate] = useState(() =>
     dayjs().add(7, 'day').format('YYYY-MM-DD')
   );
-  const [bdDailyHours, setBdDailyHours] = useState(2);
   const [bdContextNotes, setBdContextNotes] = useState('');
   const [bdLoading, setBdLoading] = useState(false);
   const [bdApplying, setBdApplying] = useState(false);
   const [bdAppliedDone, setBdAppliedDone] = useState(false);
   const [bdResult, setBdResult] = useState<AiTaskBreakdownResponse | null>(null);
-
-  // Schedule Optimizer state
-  const [optStartDate, setOptStartDate] = useState(() => dayjs().format('YYYY-MM-DD'));
-  const [optEndDate, setOptEndDate] = useState(() => dayjs().add(6, 'day').format('YYYY-MM-DD'));
-  const [optDailyStart, setOptDailyStart] = useState('07:30');
-  const [optDailyEnd, setOptDailyEnd] = useState('22:00');
-  const [optSessionMinutes, setOptSessionMinutes] = useState(60);
-  const [optBreakMinutes, setOptBreakMinutes] = useState(15);
-  const [optMaxPerDay, setOptMaxPerDay] = useState(3);
-  const [optLoading, setOptLoading] = useState(false);
-  const [optApplying, setOptApplying] = useState(false);
-  const [optAppliedDone, setOptAppliedDone] = useState(false);
-  const [optResult, setOptResult] = useState<AiScheduleOptimizerResponse | null>(null);
+  const [bdDraftTasks, setBdDraftTasks] = useState<BreakdownDraftTask[]>([]);
+  const [bdIncludeDeadline, setBdIncludeDeadline] = useState(false);
 
   // Academic Advisor state
   const [advQuestion, setAdvQuestion] = useState('');
@@ -144,7 +147,13 @@ export const AiChatPage: React.FC = () => {
   useEffect(() => {
     void academicApi
       .getCourses()
-      .then((res) => setCourses(res.data || []))
+      .then((res) =>
+        setCourses(
+          [...(res.data || [])].sort((a, b) =>
+            a.name.localeCompare(b.name, 'vi', { sensitivity: 'base', numeric: true })
+          )
+        )
+      )
       .catch(() => {});
     void loadConversations();
   }, [loadConversations]);
@@ -352,11 +361,25 @@ export const AiChatPage: React.FC = () => {
         courseName: course?.name || null,
         startDate: bdStartDate,
         targetDate: bdTargetDate,
-        dailyHoursBudget: Number(bdDailyHours) || 2,
         contextNotes: bdContextNotes.trim() || undefined,
       });
-      setBdResult(res.data || null);
-      toast.success('AI đã chia nhỏ mục tiêu thành các nhiệm vụ chi tiết.');
+      const data = res.data || null;
+      setBdResult(data);
+      setBdDraftTasks(
+        (data?.tasks || []).map((t) => {
+          const rawDate = t.scheduledStart || t.dueDate || bdStartDate;
+          const dateStr = rawDate ? dayjs(rawDate).format('YYYY-MM-DD') : bdStartDate;
+          return {
+            title: t.title,
+            description: t.description || '',
+            priority: (t.priority || 'MEDIUM') as TaskPriority,
+            courseId: t.courseId || bdCourseId || null,
+            courseName: t.courseName || course?.name || null,
+            scheduledDate: dateStr,
+          };
+        })
+      );
+      toast.success('AI đã chia nhỏ mục tiêu thành các nhiệm vụ theo ngày.');
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Không thể chia nhỏ mục tiêu.'));
     } finally {
@@ -364,60 +387,45 @@ export const AiChatPage: React.FC = () => {
     }
   };
 
+  const updateDraftTaskDate = (index: number, nextDate: string) => {
+    setBdDraftTasks((prev) =>
+      prev.map((item, idx) => (idx === index ? { ...item, scheduledDate: nextDate } : item))
+    );
+  };
+
   const handleApplyBreakdown = async () => {
-    if (!bdResult) return;
+    if (!bdResult || bdDraftTasks.length === 0) return;
     setBdApplying(true);
     try {
+      const tasksPayload: AiProposedTaskItem[] = bdDraftTasks.map((item, idx) => {
+        const cleanDate = item.scheduledDate.trim();
+        return {
+          courseId: item.courseId,
+          courseName: item.courseName,
+          title: item.title,
+          description: item.description || null,
+          status: 'TODO',
+          priority: item.priority,
+          scheduledStart: cleanDate ? `${cleanDate}T12:00:00+07:00` : null,
+          scheduledEnd: null,
+          dueDate: bdIncludeDeadline && cleanDate ? `${cleanDate}T23:59:00+07:00` : null,
+          estimatedMinutes: null,
+          source: 'AI_BREAKDOWN',
+          sortOrder: idx,
+        };
+      });
+
       const res = await aiApi.applyTaskBreakdown({
         proposalId: bdResult.proposalId,
         source: 'AI_BREAKDOWN',
+        tasks: tasksPayload,
       });
       setBdAppliedDone(true);
-      toast.success(`Đã thêm ${res.data?.createdCount ?? 0} nhiệm vụ vào danh sách Task!`);
+      toast.success(`Đã lưu ${res.data?.createdCount ?? 0} nhiệm vụ vào danh sách và Lịch tổng quan!`);
     } catch (err) {
       toast.error(getApiErrorMessage(err, 'Không thể lưu nhiệm vụ vào Task Service.'));
     } finally {
       setBdApplying(false);
-    }
-  };
-
-  const handleRunOptimizer = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setOptLoading(true);
-    setOptAppliedDone(false);
-    try {
-      const res = await aiApi.optimizeSchedule({
-        startDate: optStartDate,
-        endDate: optEndDate,
-        dailyStartTime: optDailyStart,
-        dailyEndTime: optDailyEnd,
-        preferredSessionMinutes: Number(optSessionMinutes) || 60,
-        breakMinutes: Number(optBreakMinutes) || 15,
-        maxSessionsPerDay: Number(optMaxPerDay) || 3,
-      });
-      setOptResult(res.data || null);
-      toast.success('Đã phân tích khung giờ trống và gợi ý lịch tự học.');
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Không tối ưu được lịch tự học.'));
-    } finally {
-      setOptLoading(false);
-    }
-  };
-
-  const handleApplySchedule = async () => {
-    if (!optResult?.proposalId) return;
-    setOptApplying(true);
-    try {
-      const res = await aiApi.applyTaskBreakdown({
-        proposalId: optResult.proposalId,
-        source: 'AI_SCHEDULE',
-      });
-      setOptAppliedDone(true);
-      toast.success(`Đã áp dụng ${res.data?.createdCount ?? 0} buổi tự học vào Lịch của bạn!`);
-    } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Không áp dụng được lịch tự học.'));
-    } finally {
-      setOptApplying(false);
     }
   };
 
@@ -451,18 +459,14 @@ export const AiChatPage: React.FC = () => {
           <div>
             <h1 className="flex items-center gap-2 text-xl font-bold tracking-tight text-slate-900 sm:text-2xl">
               <Sparkles className="h-5 w-5 text-sky-700" />
-              Trung tâm Trợ lý AI
+              Trợ lý AI
             </h1>
-            <p className="mt-0.5 text-xs text-slate-500">
-              Hỏi đáp RAG theo tài liệu môn học, chia nhỏ mục tiêu, tối ưu lịch tự học và cố vấn GPA/CPA.
-            </p>
           </div>
 
           <div className="inline-flex flex-wrap rounded-xl border border-[#D5E6F6] bg-white p-1 shadow-2xs">
             {[
               { id: 'chat' as const, label: 'Hỏi đáp & RAG', icon: Bot },
               { id: 'breakdown' as const, label: 'Chia nhỏ mục tiêu', icon: ListChecks },
-              { id: 'schedule' as const, label: 'Tối ưu lịch học', icon: CalendarCheck2 },
               { id: 'advisor' as const, label: 'Cố vấn học tập', icon: GraduationCap },
             ].map((tab) => {
               const Icon = tab.icon;
@@ -587,7 +591,7 @@ export const AiChatPage: React.FC = () => {
                     <p className="text-[11px] text-slate-500">
                       {activeConversation?.courseName
                         ? `Ngữ cảnh môn: ${activeConversation.courseName}`
-                        : 'Kết nối dữ liệu lịch học, GPA, task & tài liệu RAG'}
+                        : 'Kết nối lịch học trên trường, nhiệm vụ, điểm số & tài liệu RAG'}
                     </p>
                   </div>
                 </div>
@@ -635,7 +639,7 @@ export const AiChatPage: React.FC = () => {
                         Mình có thể hỗ trợ gì cho việc học của bạn hôm nay?
                       </h3>
                       <p className="mt-1 text-xs text-slate-500">
-                        Bạn có thể hỏi về thời khóa biểu, điểm GPA/CPA, deadline sắp tới hoặc kiến thức từ tài liệu môn học.
+                        Bạn có thể hỏi về lịch học trên trường, nhiệm vụ, điểm GPA/CPA hoặc kiến thức từ tài liệu môn học.
                       </p>
                     </div>
                     <div className="grid gap-2 text-left sm:grid-cols-2">
@@ -744,7 +748,7 @@ export const AiChatPage: React.FC = () => {
                 <input
                   value={chatInput}
                   onChange={(e) => setChatInput(e.target.value)}
-                  placeholder="Nhập câu hỏi về môn học, lịch học, điểm số hoặc bài tập..."
+                  placeholder="Nhập câu hỏi về môn học, lịch học, điểm số hoặc nhiệm vụ..."
                   disabled={isStreaming}
                   className="min-w-0 flex-1 rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-800 placeholder:text-slate-400 focus:border-sky-500 focus:bg-white focus:outline-none disabled:opacity-60"
                 />
@@ -783,10 +787,10 @@ export const AiChatPage: React.FC = () => {
               className="space-y-3.5 rounded-2xl border border-[#E2EDF7] bg-white p-5 shadow-2xs"
             >
               <h2 className="text-sm font-bold text-slate-900">
-                Chia nhỏ mục tiêu thành Task hằng ngày
+                Chia nhỏ mục tiêu thành Nhiệm vụ theo ngày
               </h2>
               <p className="text-xs text-slate-500">
-                Nhập đồ án, kỳ thi hoặc bài tập lớn. AI sẽ đề xuất các bước nhỏ theo từng ngày để bạn áp dụng trực tiếp vào Kanban.
+                Nhập đồ án, kỳ thi hoặc bài tập lớn. AI sẽ đề xuất các nhiệm vụ theo từng ngày để bạn lưu vào Kanban và Lịch tổng quan.
               </p>
 
               <label className="block text-xs font-semibold text-slate-700">
@@ -819,7 +823,7 @@ export const AiChatPage: React.FC = () => {
 
               <div className="grid grid-cols-2 gap-2.5">
                 <label className="block text-xs font-semibold text-slate-700">
-                  Ngày bắt đầu
+                  Từ ngày
                   <input
                     type="date"
                     value={bdStartDate}
@@ -828,7 +832,7 @@ export const AiChatPage: React.FC = () => {
                   />
                 </label>
                 <label className="block text-xs font-semibold text-slate-700">
-                  Hạn hoàn thành
+                  Đến ngày
                   <input
                     type="date"
                     value={bdTargetDate}
@@ -837,19 +841,6 @@ export const AiChatPage: React.FC = () => {
                   />
                 </label>
               </div>
-
-              <label className="block text-xs font-semibold text-slate-700">
-                Quỹ thời gian mỗi ngày (giờ)
-                <input
-                  type="number"
-                  min={0.5}
-                  max={12}
-                  step={0.5}
-                  value={bdDailyHours}
-                  onChange={(e) => setBdDailyHours(Number(e.target.value))}
-                  className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none"
-                />
-              </label>
 
               <label className="block text-xs font-semibold text-slate-700">
                 Ghi chú thêm (nếu có)
@@ -878,20 +869,29 @@ export const AiChatPage: React.FC = () => {
                   <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
                     <div>
                       <h3 className="text-sm font-bold text-slate-900">
-                        Đề xuất {bdResult.tasks.length} nhiệm vụ con
+                        Đề xuất {bdDraftTasks.length} nhiệm vụ
                       </h3>
                       <p className="mt-1 text-xs text-slate-600">{bdResult.strategySummary}</p>
                     </div>
-                    <div className="flex items-center gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
                       {bdAppliedDone ? (
-                        <Link
-                          to="/tasks"
-                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Đã lưu · Mở trang Nhiệm vụ
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
+                        <>
+                          <Link
+                            to="/dashboard"
+                            className="inline-flex items-center gap-1 rounded-xl bg-sky-50 px-3 py-2 text-xs font-semibold text-sky-900 ring-1 ring-sky-200 hover:bg-sky-100"
+                          >
+                            <CheckCircle2 className="h-4 w-4 text-sky-700" />
+                            Xem Lịch tổng quan
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                          <Link
+                            to="/tasks"
+                            className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200 hover:bg-emerald-100"
+                          >
+                            Mở trang Nhiệm vụ
+                            <ArrowRight className="h-3.5 w-3.5" />
+                          </Link>
+                        </>
                       ) : (
                         <Button
                           type="button"
@@ -907,216 +907,67 @@ export const AiChatPage: React.FC = () => {
                     </div>
                   </div>
 
+                  {!bdAppliedDone && (
+                    <label className="inline-flex items-center gap-2 text-xs text-slate-700">
+                      <input
+                        type="checkbox"
+                        checked={bdIncludeDeadline}
+                        onChange={(e) => setBdIncludeDeadline(e.target.checked)}
+                        className="h-4 w-4 rounded border-slate-300 text-sky-700"
+                      />
+                      Kèm hạn chót (23:59) cho các nhiệm vụ
+                    </label>
+                  )}
+
                   <div className="space-y-2.5">
-                    {bdResult.tasks.map((task, idx) => (
-                      <div
-                        key={idx}
-                        className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5"
-                      >
-                        <div className="flex flex-wrap items-center justify-between gap-2">
-                          <span className="text-xs font-bold text-slate-900">
-                            {idx + 1}. {task.title}
-                          </span>
-                          <div className="flex items-center gap-2 text-[11px]">
-                            <span className="rounded-full bg-sky-100 px-2 py-0.5 font-semibold text-sky-900">
-                              {task.priority || 'MEDIUM'}
-                            </span>
-                            {task.estimatedMinutes && (
-                              <span className="inline-flex items-center gap-1 text-slate-500 tabular-nums">
-                                <Clock className="h-3 w-3" /> {task.estimatedMinutes} phút
-                              </span>
-                            )}
-                            {task.dueDate && (
-                              <span className="text-slate-500 tabular-nums">
-                                Hạn: {dayjs(task.dueDate).format('DD/MM/YYYY')}
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                        {task.description && (
-                          <p className="mt-1.5 text-xs text-slate-600">{task.description}</p>
-                        )}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
-            </section>
-          </div>
-        )}
-
-        {/* TAB 3: SCHEDULE OPTIMIZER */}
-        {activeTab === 'schedule' && (
-          <div className="grid gap-5 lg:grid-cols-[360px_1fr]">
-            <form
-              onSubmit={handleRunOptimizer}
-              className="space-y-3.5 rounded-2xl border border-[#E2EDF7] bg-white p-5 shadow-2xs"
-            >
-              <h2 className="text-sm font-bold text-slate-900">
-                Tối ưu hóa lịch tự học trong tuần
-              </h2>
-              <p className="text-xs text-slate-500">
-                Hệ thống tự động lấy thời khóa biểu trên trường và các task chưa hoàn thành để tìm khung giờ trống không bị trùng lịch.
-              </p>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Từ ngày
-                  <input
-                    type="date"
-                    value={optStartDate}
-                    onChange={(e) => setOptStartDate(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none"
-                  />
-                </label>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Đến ngày
-                  <input
-                    type="date"
-                    value={optEndDate}
-                    onChange={(e) => setOptEndDate(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none"
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Giờ bắt đầu học
-                  <input
-                    type="time"
-                    value={optDailyStart}
-                    onChange={(e) => setOptDailyStart(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none"
-                  />
-                </label>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Giờ kết thúc học
-                  <input
-                    type="time"
-                    value={optDailyEnd}
-                    onChange={(e) => setOptDailyEnd(e.target.value)}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none"
-                  />
-                </label>
-              </div>
-
-              <div className="grid grid-cols-3 gap-2">
-                <label className="block text-xs font-semibold text-slate-700">
-                  Phiên (phút)
-                  <input
-                    type="number"
-                    min={30}
-                    max={180}
-                    value={optSessionMinutes}
-                    onChange={(e) => setOptSessionMinutes(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none"
-                  />
-                </label>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Nghỉ (phút)
-                  <input
-                    type="number"
-                    min={0}
-                    max={60}
-                    value={optBreakMinutes}
-                    onChange={(e) => setOptBreakMinutes(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none"
-                  />
-                </label>
-                <label className="block text-xs font-semibold text-slate-700">
-                  Tối đa/ngày
-                  <input
-                    type="number"
-                    min={1}
-                    max={8}
-                    value={optMaxPerDay}
-                    onChange={(e) => setOptMaxPerDay(Number(e.target.value))}
-                    className="mt-1 w-full rounded-xl border border-slate-200 px-2.5 py-2 text-xs text-slate-800 focus:border-sky-500 focus:outline-none"
-                  />
-                </label>
-              </div>
-
-              <Button type="submit" isLoading={optLoading} className="w-full gap-1.5">
-                <CalendarCheck2 className="h-4 w-4" />
-                Phân tích & Gợi ý lịch tự học
-              </Button>
-            </form>
-
-            <section className="rounded-2xl border border-[#E2EDF7] bg-white p-5 shadow-2xs">
-              {!optResult ? (
-                <div className="flex h-full min-h-[320px] flex-col items-center justify-center text-center text-xs text-slate-400">
-                  <CalendarCheck2 className="mb-2 h-8 w-8 text-slate-300" />
-                  <p>
-                    Bấm "Phân tích & Gợi ý lịch tự học" để AI xếp các task tồn đọng vào khung giờ trống hợp lệ.
-                  </p>
-                </div>
-              ) : (
-                <div className="space-y-4">
-                  <div className="flex flex-wrap items-start justify-between gap-3 border-b border-slate-100 pb-3">
-                    <div>
-                      <h3 className="text-sm font-bold text-slate-900">
-                        Gợi ý {optResult.suggestedSessions.length} phiên tự học (Tìm thấy{' '}
-                        {optResult.freeSlotsCount} khung giờ trống)
-                      </h3>
-                      <p className="mt-1 text-xs text-slate-600">{optResult.summary}</p>
-                    </div>
-                    {optResult.suggestedSessions.length > 0 &&
-                      (optAppliedDone ? (
-                        <Link
-                          to="/calendar"
-                          className="inline-flex items-center gap-1 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-semibold text-emerald-800 ring-1 ring-emerald-200"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Đã áp dụng · Xem Lịch học
-                          <ArrowRight className="h-3.5 w-3.5" />
-                        </Link>
-                      ) : (
-                        <Button
-                          type="button"
-                          size="sm"
-                          isLoading={optApplying}
-                          onClick={() => void handleApplySchedule()}
-                          className="gap-1.5"
-                        >
-                          <CheckCircle2 className="h-4 w-4" />
-                          Áp dụng vào Lịch học
-                        </Button>
-                      ))}
-                  </div>
-
-                  {optResult.suggestedSessions.length === 0 ? (
-                    <p className="rounded-xl border border-dashed border-slate-200 p-6 text-center text-xs text-slate-500">
-                      {optResult.summary}
-                    </p>
-                  ) : (
-                    <div className="space-y-2.5">
-                      {optResult.suggestedSessions.map((session, idx) => (
+                    {bdDraftTasks.map((task, idx) => {
+                      const pMeta = PRIORITY_META[task.priority] || PRIORITY_META.MEDIUM;
+                      return (
                         <div
-                          key={`${session.slotId}-${idx}`}
-                          className="rounded-xl border border-indigo-100 bg-indigo-50/40 p-3.5"
+                          key={idx}
+                          className="rounded-xl border border-slate-200/80 bg-slate-50/50 p-3.5"
                         >
                           <div className="flex flex-wrap items-center justify-between gap-2">
-                            <span className="text-xs font-bold text-indigo-950">
-                              {session.title}
+                            <span className="text-xs font-bold text-slate-900">
+                              {idx + 1}. {task.title}
                             </span>
-                            <span className="rounded-lg bg-white px-2.5 py-1 font-mono text-[11px] font-bold text-indigo-900 ring-1 ring-indigo-200 tabular-nums">
-                              {dayjs(session.date).format('DD/MM')} · {session.startTime}–
-                              {session.endTime} ({session.estimatedMinutes}p)
-                            </span>
+                            <div className="flex flex-wrap items-center gap-2 text-[11px]">
+                              <span
+                                className={`rounded-full px-2 py-0.5 font-semibold ring-1 ${pMeta.badgeClass}`}
+                              >
+                                {pMeta.label}
+                              </span>
+                              <label className="inline-flex items-center gap-1.5 text-slate-600">
+                                <span className="font-medium">Ngày thực hiện:</span>
+                                <input
+                                  type="date"
+                                  disabled={bdAppliedDone}
+                                  value={task.scheduledDate}
+                                  onChange={(e) => updateDraftTaskDate(idx, e.target.value)}
+                                  className="rounded-lg border border-slate-200 bg-white px-2 py-0.5 text-[11px] font-semibold text-slate-800 disabled:opacity-60 focus:border-sky-500 focus:outline-none"
+                                />
+                              </label>
+                              {bdIncludeDeadline && task.scheduledDate && (
+                                <span className="rounded-full bg-rose-50 px-2 py-0.5 font-medium text-rose-700 tabular-nums">
+                                  Hạn: {dayjs(task.scheduledDate).format('DD/MM')} 23:59
+                                </span>
+                              )}
+                            </div>
                           </div>
-                          <p className="mt-1.5 text-xs text-slate-600">{session.reason}</p>
+                          {task.description && (
+                            <p className="mt-1.5 text-xs text-slate-600">{task.description}</p>
+                          )}
                         </div>
-                      ))}
-                    </div>
-                  )}
+                      );
+                    })}
+                  </div>
                 </div>
               )}
             </section>
           </div>
         )}
 
-        {/* TAB 4: ACADEMIC ADVISOR */}
+        {/* TAB 3: ACADEMIC ADVISOR */}
         {activeTab === 'advisor' && (
           <div className="space-y-5">
             <form
@@ -1188,7 +1039,7 @@ export const AiChatPage: React.FC = () => {
                     </p>
                   </div>
                   <div className="rounded-2xl border border-[#E2EDF7] bg-white p-4 shadow-2xs">
-                    <p className="text-xs text-slate-500">Task tồn đọng</p>
+                    <p className="text-xs text-slate-500">Nhiệm vụ tồn đọng</p>
                     <p className="mt-1 text-2xl font-bold text-slate-900 tabular-nums">
                       {advResult.snapshot.workloadSummary?.pendingTasksCount ?? 0}
                     </p>
@@ -1254,7 +1105,7 @@ export const AiChatPage: React.FC = () => {
                                   : 'bg-sky-100 text-sky-900'
                             }`}
                           >
-                            {act.urgency}
+                            {URGENCY_LABELS[act.urgency] || act.urgency}
                           </span>
                         </div>
                         <p className="mt-1 text-xs text-slate-600">{act.detail}</p>

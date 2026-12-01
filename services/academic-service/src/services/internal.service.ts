@@ -738,6 +738,200 @@ export class InternalAcademicService {
       updatedAt: material.updated_at,
     };
   }
+
+  /**
+   * GET /internal/academic/users/:userId/knowledge-snapshot
+   * Tổng hợp toàn bộ Niên giám (khung chương trình, môn tiên quyết), Học kỳ và Môn học (điểm số, lịch học)
+   * phục vụ Embedding & Hybrid RAG tại ai-assistant-service.
+   */
+  async getUserKnowledgeSnapshot(userId: bigint) {
+    const [curriculum, semesters] = await Promise.all([
+      prisma.curriculum.findUnique({
+        where: { user_id: userId },
+        include: {
+          semesters: {
+            orderBy: { semester_order: 'asc' },
+            include: {
+              groups: {
+                orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
+                include: {
+                  courses: {
+                    orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
+                    include: {
+                      prerequisites: {
+                        include: {
+                          required_course: {
+                            select: {
+                              id: true,
+                              subject_code: true,
+                              name: true,
+                            },
+                          },
+                        },
+                      },
+                    },
+                  },
+                },
+              },
+            },
+          },
+        },
+      }),
+      prisma.semester.findMany({
+        where: { user_id: userId },
+        orderBy: [{ term_order: 'asc' }, { id: 'asc' }],
+        include: {
+          courses: {
+            where: { status: { not: CourseStatus.WITHDRAWN } },
+            orderBy: { id: 'asc' },
+            include: {
+              grade_components: {
+                orderBy: [{ sort_order: 'asc' }, { id: 'asc' }],
+              },
+              schedules: {
+                orderBy: [{ day_of_week: 'asc' }, { start_time: 'asc' }],
+              },
+            },
+          },
+        },
+      }),
+    ]);
+
+    const gradingScale =
+      (curriculum?.grading_scale as unknown as GradingScaleRule[]) || IUH_GRADING_SCALE;
+    const trends = computeChronologicalGpaTrends(semesters, gradingScale);
+    const trendBySemesterId = new Map<string, any>();
+    for (const s of trends.semesters) {
+      trendBySemesterId.set(String(s.semesterId), s);
+    }
+
+    const passedCurriculumCourseIds = new Set<string>();
+    const passedSubjectCodes = new Set<string>();
+    for (const sem of semesters) {
+      for (const c of sem.courses) {
+        if (c.is_pass === true || c.status === CourseStatus.PASSED) {
+          if (c.curriculum_course_id) {
+            passedCurriculumCourseIds.add(c.curriculum_course_id.toString());
+          }
+          if (c.subject_code) {
+            passedSubjectCodes.add(c.subject_code.trim().toUpperCase());
+          }
+        }
+      }
+    }
+
+    const formattedCurriculum = curriculum
+      ? {
+          id: curriculum.id.toString(),
+          name: curriculum.name,
+          university: curriculum.university,
+          major: curriculum.major,
+          cohort: curriculum.cohort,
+          totalRequiredCredits: curriculum.total_required_credits,
+          semesters: curriculum.semesters.map((cs) => ({
+            id: cs.id.toString(),
+            semesterOrder: cs.semester_order,
+            name: cs.name,
+            groups: cs.groups.map((g) => ({
+              id: g.id.toString(),
+              name: g.name,
+              groupType: g.group_type,
+              requiredCredits: g.required_credits,
+              courses: g.courses.map((cc) => ({
+                id: cc.id.toString(),
+                subjectCode: cc.subject_code,
+                courseCode: cc.course_code,
+                name: cc.name,
+                credits: cc.credits,
+                theoryPeriods: cc.theory_periods,
+                practicePeriods: cc.practice_periods,
+                isConditional: cc.is_conditional,
+                isPassed:
+                  passedCurriculumCourseIds.has(cc.id.toString()) ||
+                  passedSubjectCodes.has(cc.subject_code.trim().toUpperCase()),
+                prerequisites: cc.prerequisites.map((pr) => ({
+                  type: pr.type,
+                  requiredSubjectCode: pr.required_course.subject_code,
+                  requiredCourseName: pr.required_course.name,
+                })),
+              })),
+            })),
+          })),
+        }
+      : null;
+
+    const formattedSemesters = semesters.map((sem) => {
+      const semTrend = trendBySemesterId.get(sem.id.toString());
+      return {
+        id: sem.id.toString(),
+        name: sem.name,
+        academicYear: sem.academic_year,
+        termOrder: sem.term_order,
+        startDate: sem.start_date ? formatIsoDateUtc(parseIsoDateUtc(sem.start_date)) : null,
+        endDate: sem.end_date ? formatIsoDateUtc(parseIsoDateUtc(sem.end_date)) : null,
+        status: sem.status,
+        targetGpa4: sem.target_gpa_4 !== null ? Number(sem.target_gpa_4) : null,
+        semesterGpa4: semTrend?.gpa4 ?? null,
+        semesterGpa10: semTrend?.gpa10 ?? null,
+        earnedCredits: semTrend?.earnedCredits ?? null,
+        courses: sem.courses.map((c) => {
+          const f10 = c.final_score_10 !== null ? Number(c.final_score_10) : null;
+          const f4 = c.final_score_4 !== null ? Number(c.final_score_4) : null;
+          const breakdown = computeCourseGradeBreakdown(c.grade_components, gradingScale, {
+            isManualFinalScore: c.is_manual_final_score,
+            finalScore10: f10,
+            finalScore4: f4,
+            letterGrade: c.letter_grade,
+            isPass: c.is_pass,
+            targetLetterGrade: c.target_letter_grade,
+          });
+
+          return {
+            id: c.id.toString(),
+            semesterId: sem.id.toString(),
+            semesterName: sem.name,
+            subjectCode: c.subject_code,
+            classCode: c.class_code,
+            name: c.name,
+            credits: c.credits,
+            isConditional: c.is_conditional,
+            status: c.status,
+            instructorName: c.instructor_name,
+            roomDefault: c.room_default,
+            finalScore10: f10,
+            finalScore4: f4,
+            letterGrade: c.letter_grade,
+            isPass: c.is_pass,
+            targetLetterGrade: c.target_letter_grade,
+            currentProvisionalAverage10: breakdown.currentProgress.currentProvisionalAverage10,
+            gradeComponents: breakdown.components,
+            schedules: c.schedules.map((s) => ({
+              dayOfWeek: s.day_of_week,
+              dayLabel: DAY_LABELS[s.day_of_week] || `Ngày ${s.day_of_week}`,
+              startTime: s.start_time,
+              endTime: s.end_time,
+              room: s.room || c.room_default,
+              sessionType: s.session_type,
+            })),
+          };
+        }),
+      };
+    });
+
+    return {
+      userId: userId.toString(),
+      generatedAt: new Date().toISOString(),
+      overall: {
+        cpa4: trends.summary.currentCpa4,
+        cpa10: trends.summary.currentCpa10,
+        accumulatedCredits: trends.summary.accumulatedCredits,
+        totalRequiredCredits: curriculum?.total_required_credits ?? 0,
+        academicStanding: trends.summary.academicStanding,
+      },
+      curriculum: formattedCurriculum,
+      semesters: formattedSemesters,
+    };
+  }
 }
 
 export const internalAcademicService = new InternalAcademicService();

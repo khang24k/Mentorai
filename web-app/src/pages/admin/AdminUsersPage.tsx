@@ -177,9 +177,6 @@ export const AdminUsersPage: React.FC = () => {
       <div className="space-y-6">
         <div>
           <h1 className="text-2xl font-bold tracking-tight text-slate-900">Quản lý người dùng</h1>
-          <p className="mt-1 text-sm text-slate-500">
-            Tìm kiếm tài khoản, lọc theo vai trò và phân quyền quản trị viên.
-          </p>
         </div>
 
         <section className="rounded-2xl border border-slate-200 bg-white p-4 shadow-2xs">

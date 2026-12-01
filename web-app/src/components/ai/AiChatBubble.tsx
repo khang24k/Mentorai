@@ -57,9 +57,9 @@ const getInitialPosition = (): BubblePosition => {
 };
 
 const QUICK_PROMPTS = [
-  'Gợi ý lộ trình tự học tuần này',
+  'Tuần này mình có những buổi học trên trường nào?',
   'Môn nào cần ưu tiên ôn tập?',
-  'Mình còn deadline nào sắp tới?',
+  'Mình còn nhiệm vụ hoặc deadline nào sắp tới?',
 ];
 
 export const AiChatBubble: React.FC = () => {
@@ -80,7 +80,7 @@ export const AiChatBubble: React.FC = () => {
     {
       id: 'welcome',
       sender: 'assistant',
-      text: 'Xin chào! Mình là Trợ lý AI học tập. Bạn có thể hỏi nhanh về lịch học, GPA, deadline hoặc mở Trung tâm Trợ lý AI.',
+      text: 'Xin chào! Mình là Trợ lý AI học tập. Bạn có thể hỏi nhanh về lịch học trên trường, nhiệm vụ, điểm số hoặc mở Trung tâm Trợ lý AI.',
     },
   ]);
 

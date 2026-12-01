@@ -6,7 +6,9 @@ import { env } from './config/env';
 import prisma from './config/database';
 import { errorMiddleware, notFoundHandler } from './middlewares/error.middleware';
 import aiRoutes from './routes/ai.routes';
+import internalAiRoutes from './routes/internal.routes';
 import { openRouterService } from './services/openrouter.service';
+import { ragService } from './services/rag.service';
 import { logger } from './utils/logger';
 
 // Hỗ trợ tuần tự hóa BigInt sang JSON an toàn
@@ -51,6 +53,9 @@ app.get('/health', async (_req: Request, res: Response) => {
 // Public AI Assistant APIs (qua api-gateway)
 app.use('/api/v1/ai', aiRoutes);
 
+// Internal Microservice APIs (chỉ giao tiếp nội bộ giữa các services)
+app.use('/internal/ai', internalAiRoutes);
+
 app.use(notFoundHandler);
 app.use(errorMiddleware);
 
@@ -68,6 +73,7 @@ const startServer = () => {
 
 const shutdown = async (signal: string) => {
   logger.info(`Received ${signal}. Shutting down gracefully...`);
+  ragService.clearScheduledSyncs();
   if (server) {
     server.close(async () => {
       logger.info('HTTP server closed.');

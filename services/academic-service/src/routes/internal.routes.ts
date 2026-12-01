@@ -12,6 +12,10 @@ router.get(
   '/users/:userId/performance-summary',
   internalAcademicController.getUserPerformanceSummary
 );
+router.get(
+  '/users/:userId/knowledge-snapshot',
+  internalAcademicController.getUserKnowledgeSnapshot
+);
 router.get('/materials/:materialId/content', internalAcademicController.getMaterialContent);
 
 export default router;
