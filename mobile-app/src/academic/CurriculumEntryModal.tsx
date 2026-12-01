@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
+import { Feather } from '@expo/vector-icons';
 import {
   Alert,
   KeyboardAvoidingView,
@@ -26,7 +27,7 @@ export type CurriculumCourse = {
   practicePeriods: number;
   isConditional: boolean;
   prerequisiteExpression?: string;
-  prerequisites?: Array<{ subjectCode: string; type: string }>;
+  prerequisites?: Array<{ subjectCode?: string; requiredSubjectCode?: string; type: string }>;
   semesterOrder?: number;
   semesterName?: string;
   groupType?: GroupType;
@@ -96,9 +97,11 @@ const buildPrerequisiteText = (course?: CurriculumCourse | null): string => {
   if (course.prerequisiteExpression) return course.prerequisiteExpression;
   return (course.prerequisites || [])
     .map((item) => {
+      const code = item.requiredSubjectCode || item.subjectCode || '';
       const flag = item.type === 'PREREQUISITE' ? 'b' : item.type === 'COREQUISITE' ? 'c' : 'a';
-      return `${item.subjectCode}(${flag})`;
+      return code ? `${code}(${flag})` : '';
     })
+    .filter(Boolean)
     .join(', ');
 };
 
@@ -138,9 +141,8 @@ export function CurriculumEntryModal({
     initial.semesterName = course?.semesterName || '';
     initial.groupType = course?.groupType || 'COMPULSORY';
     initial.groupName = course?.groupName || 'Học phần bắt buộc';
-    initial.requiredGroupCredits = course?.requiredGroupCredits != null
-      ? String(course.requiredGroupCredits)
-      : '';
+    initial.requiredGroupCredits =
+      course?.requiredGroupCredits != null ? String(course.requiredGroupCredits) : '';
     if (course) {
       initial.subjectCode = course.subjectCode;
       initial.courseCode = course.courseCode || '';
@@ -184,7 +186,11 @@ export function CurriculumEntryModal({
     if (!integerInRange(input.theoryPeriods || '0', 0, 500)) return 'Số tiết lý thuyết không hợp lệ.';
     if (!integerInRange(input.practicePeriods || '0', 0, 500)) return 'Số tiết thực hành không hợp lệ.';
     if (!integerInRange(input.semesterOrder, 1, 20)) return 'Học kỳ phải là số nguyên từ 1 đến 20.';
-    if (input.groupType === 'ELECTIVE' && input.requiredGroupCredits && !integerInRange(input.requiredGroupCredits, 0, 500)) {
+    if (
+      input.groupType === 'ELECTIVE' &&
+      input.requiredGroupCredits &&
+      !integerInRange(input.requiredGroupCredits, 0, 500)
+    ) {
       return 'Tín chỉ yêu cầu của nhóm tự chọn không hợp lệ.';
     }
     return null;
@@ -238,7 +244,19 @@ export function CurriculumEntryModal({
   const createPayload = () => {
     const semesters = new Map<
       number,
-      { semesterOrder: number; name: string; groups: Map<string, { name: string; groupType: GroupType; requiredCredits?: number; courses: Array<Record<string, unknown>> }> }
+      {
+        semesterOrder: number;
+        name: string;
+        groups: Map<
+          string,
+          {
+            name: string;
+            groupType: GroupType;
+            requiredCredits?: number;
+            courses: Array<Record<string, unknown>>;
+          }
+        >;
+      }
     >();
 
     courses.forEach((item) => {
@@ -252,7 +270,9 @@ export function CurriculumEntryModal({
         };
         semesters.set(semesterOrder, semester);
       }
-      const groupName = item.groupName.trim() || (item.groupType === 'ELECTIVE' ? 'Học phần tự chọn' : 'Học phần bắt buộc');
+      const groupName =
+        item.groupName.trim() ||
+        (item.groupType === 'ELECTIVE' ? 'Học phần tự chọn' : 'Học phần bắt buộc');
       const groupKey = `${item.groupType}:${groupName.toLowerCase()}`;
       let group = semester.groups.get(groupKey);
       if (!group) {
@@ -291,10 +311,15 @@ export function CurriculumEntryModal({
   const save = async () => {
     setError('');
     if (mode === 'create' && !programName.trim()) return setError('Vui lòng nhập tên chương trình.');
-    if (mode === 'create' && courses.length === 0) return setError('Hãy thêm ít nhất một môn trước khi lưu niên giám.');
+    if (mode === 'create' && courses.length === 0)
+      return setError('Hãy thêm ít nhất một môn trước khi lưu niên giám.');
     const validationError = mode === 'create' ? null : validateCourse(draft);
     if (validationError) return setError(validationError);
-    if (mode === 'create' && totalRequiredCredits && !integerInRange(totalRequiredCredits, 0, 1000)) {
+    if (
+      mode === 'create' &&
+      totalRequiredCredits &&
+      !integerInRange(totalRequiredCredits, 0, 1000)
+    ) {
       return setError('Tổng tín chỉ yêu cầu phải là số nguyên không âm.');
     }
 
@@ -302,7 +327,10 @@ export function CurriculumEntryModal({
     try {
       let warnings: string[] = [];
       if (mode === 'create') {
-        const response = await api.post<{ warnings?: string[] }>('/academic/curriculum', createPayload());
+        const response = await api.post<{ warnings?: string[] }>(
+          '/academic/curriculum',
+          createPayload()
+        );
         warnings = response.data?.warnings || [];
       } else if (mode === 'edit' && course) {
         await api.put(`/academic/curriculum/courses/${course.id}`, {
@@ -332,7 +360,12 @@ export function CurriculumEntryModal({
       onClose();
       Alert.alert(
         warnings.length ? 'Đã lưu kèm lưu ý' : 'Đã lưu',
-        [mode === 'edit' ? 'Thông tin môn học đã được cập nhật.' : 'Niên giám đã được cập nhật.', ...warnings].join('\n')
+        [
+          mode === 'edit'
+            ? 'Thông tin môn học đã được cập nhật.'
+            : 'Niên giám đã được cập nhật.',
+          ...warnings,
+        ].join('\n')
       );
     } catch (requestError) {
       setError(errorMessage(requestError));
@@ -343,11 +376,53 @@ export function CurriculumEntryModal({
 
   return (
     <Modal visible={visible} animationType="slide" onRequestClose={onClose}>
-      <KeyboardAvoidingView style={{ flex: 1, backgroundColor: colors.bg }} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+      <KeyboardAvoidingView
+        style={{ flex: 1, backgroundColor: colors.bg }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <View
+          style={{
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            backgroundColor: colors.card,
+            borderBottomWidth: 1,
+            borderBottomColor: colors.line,
+            paddingTop: Math.max(14, insets.top + 8),
+            paddingBottom: 12,
+            paddingHorizontal: width < 360 ? 14 : 18,
+          }}
+        >
+          <View style={{ flex: 1, paddingRight: 10 }}>
+            <Text style={{ fontSize: 17, fontWeight: '700', color: colors.ink }}>{title}</Text>
+            <Text style={styles.small}>
+              {mode === 'create'
+                ? 'Nhập thông tin chương trình và thêm môn theo từng học kỳ.'
+                : 'Điền thông tin môn học theo khung chương trình.'}
+            </Text>
+          </View>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Đóng"
+            onPress={onClose}
+            hitSlop={10}
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              backgroundColor: colors.lineSubtle,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Feather name="x" size={18} color={colors.inkSub} />
+          </Pressable>
+        </View>
+
         <ScrollView
           contentContainerStyle={{
-            paddingTop: Math.max(16, insets.top + 8),
-            paddingHorizontal: width < 360 ? 16 : 20,
+            paddingTop: 14,
+            paddingHorizontal: width < 360 ? 14 : 18,
             paddingBottom: Math.max(32, insets.bottom + 24),
             gap: 14,
             width: '100%',
@@ -358,89 +433,272 @@ export function CurriculumEntryModal({
           keyboardDismissMode="on-drag"
           showsVerticalScrollIndicator={false}
         >
-          <View style={styles.row}>
-            <View style={{ flex: 1 }}>
-              <Text style={styles.title}>{title}</Text>
-              <Text style={styles.subtitle}>
-                {mode === 'create'
-                  ? 'Nhập thông tin chương trình và thêm môn theo từng học kỳ.'
-                  : 'Điền thông tin môn học. Không cần chuẩn bị file Excel.'}
-              </Text>
-            </View>
-            <Pressable accessibilityRole="button" accessibilityLabel="Đóng" onPress={onClose} hitSlop={12}>
-              <Text style={{ color: colors.muted, fontSize: 28, paddingHorizontal: 4 }}>×</Text>
-            </Pressable>
-          </View>
-
           {mode === 'create' ? (
             <Card>
               <Text style={styles.heading}>Thông tin chương trình</Text>
-              <Field label="Tên chương trình" value={programName} onChangeText={setProgramName} placeholder="Ví dụ: Kỹ thuật phần mềm" />
-              <Field label="Trường đại học" value={university} onChangeText={setUniversity} placeholder="Tên trường" />
-              <Field label="Ngành học" value={major} onChangeText={setMajor} placeholder="Tên ngành" />
-              <Field label="Khóa tuyển sinh" value={cohort} onChangeText={setCohort} placeholder="Ví dụ: 2024" keyboardType="number-pad" />
-              <Field label="Tổng tín chỉ yêu cầu (không bắt buộc)" value={totalRequiredCredits} onChangeText={setTotalRequiredCredits} placeholder="Để trống để tự tính từ nhóm môn" keyboardType="number-pad" />
+              <Field
+                label="Tên chương trình"
+                value={programName}
+                onChangeText={setProgramName}
+                placeholder="Ví dụ: Kỹ thuật phần mềm"
+                autoCapitalize="sentences"
+              />
+              <Field
+                label="Trường đại học"
+                value={university}
+                onChangeText={setUniversity}
+                placeholder="Tên trường"
+                autoCapitalize="words"
+              />
+              <Field
+                label="Ngành học"
+                value={major}
+                onChangeText={setMajor}
+                placeholder="Tên ngành"
+                autoCapitalize="sentences"
+              />
+              <Field
+                label="Khóa tuyển sinh"
+                value={cohort}
+                onChangeText={setCohort}
+                placeholder="Ví dụ: 2024"
+                keyboardType="number-pad"
+              />
+              <Field
+                label="Tổng tín chỉ yêu cầu (không bắt buộc)"
+                value={totalRequiredCredits}
+                onChangeText={setTotalRequiredCredits}
+                placeholder="Để trống để tự tính từ nhóm môn"
+                keyboardType="number-pad"
+              />
             </Card>
           ) : null}
 
           <Card>
-            <Text style={styles.heading}>{mode === 'edit' ? 'Thông tin môn học' : 'Nhập môn học'}</Text>
+            <Text style={styles.heading}>
+              {mode === 'edit' ? 'Thông tin môn học' : 'Nhập môn học'}
+            </Text>
             <View style={[styles.row, stackFields && { flexDirection: 'column', alignItems: 'stretch' }]}>
-              <View style={{ flex: stackFields ? undefined : 1 }}><Field label="Học kỳ số" value={draft.semesterOrder} onChangeText={(value) => updateDraft('semesterOrder', value)} placeholder="1" keyboardType="number-pad" /></View>
-              <View style={{ flex: stackFields ? undefined : 2 }}><Field label="Tên học kỳ (không bắt buộc)" value={draft.semesterName} onChangeText={(value) => updateDraft('semesterName', value)} placeholder="Học kỳ 1" /></View>
+              <View style={{ flex: stackFields ? undefined : 1 }}>
+                <Field
+                  label="Học kỳ số"
+                  value={draft.semesterOrder}
+                  onChangeText={(value) => updateDraft('semesterOrder', value)}
+                  placeholder="1"
+                  keyboardType="number-pad"
+                />
+              </View>
+              <View style={{ flex: stackFields ? undefined : 2 }}>
+                <Field
+                  label="Tên học kỳ (không bắt buộc)"
+                  value={draft.semesterName}
+                  onChangeText={(value) => updateDraft('semesterName', value)}
+                  placeholder="Học kỳ 1"
+                  autoCapitalize="sentences"
+                />
+              </View>
             </View>
             <Text style={styles.label}>Loại học phần</Text>
             <View style={styles.row}>
               {(['COMPULSORY', 'ELECTIVE'] as const).map((type) => {
                 const selected = draft.groupType === type;
                 return (
-                  <Pressable key={type} accessibilityRole="button" accessibilityState={{ selected }} onPress={() => changeGroupType(type)} style={{ flex: 1, minHeight: 44, borderRadius: 12, justifyContent: 'center', alignItems: 'center', backgroundColor: selected ? colors.primary : colors.pale }}>
-                    <Text style={{ color: selected ? '#FFFFFF' : colors.primary, fontWeight: '800', fontSize: 12 }}>{type === 'COMPULSORY' ? 'Bắt buộc' : 'Tự chọn'}</Text>
+                  <Pressable
+                    key={type}
+                    accessibilityRole="button"
+                    accessibilityState={{ selected }}
+                    onPress={() => changeGroupType(type)}
+                    style={{
+                      flex: 1,
+                      minHeight: 42,
+                      borderRadius: 11,
+                      justifyContent: 'center',
+                      alignItems: 'center',
+                      borderWidth: 1,
+                      borderColor: selected ? colors.primary : colors.lineInput,
+                      backgroundColor: selected ? colors.primaryLight : colors.card,
+                    }}
+                  >
+                    <Text
+                      style={{
+                        color: selected ? colors.primaryDeep : colors.inkSub,
+                        fontWeight: '600',
+                        fontSize: 13,
+                      }}
+                    >
+                      {type === 'COMPULSORY' ? 'Bắt buộc' : 'Tự chọn'}
+                    </Text>
                   </Pressable>
                 );
               })}
             </View>
-            <Field label="Tên nhóm học phần" value={draft.groupName} onChangeText={(value) => updateDraft('groupName', value)} placeholder="Học phần bắt buộc" />
-            {draft.groupType === 'ELECTIVE' ? <Field label="Số tín chỉ cần chọn trong nhóm" value={draft.requiredGroupCredits} onChangeText={(value) => updateDraft('requiredGroupCredits', value)} placeholder="Ví dụ: 6" keyboardType="number-pad" /> : null}
-            <Field label="Mã môn học *" value={draft.subjectCode} onChangeText={(value) => updateDraft('subjectCode', value)} placeholder="Ví dụ: 4203001234" />
-            <Field label="Mã học phần (không bắt buộc)" value={draft.courseCode} onChangeText={(value) => updateDraft('courseCode', value)} placeholder="Mã lớp/học phần nếu có" />
-            <Field label="Tên môn học *" value={draft.name} onChangeText={(value) => updateDraft('name', value)} placeholder="Nhập tên môn học" />
+            <Field
+              label="Tên nhóm học phần"
+              value={draft.groupName}
+              onChangeText={(value) => updateDraft('groupName', value)}
+              placeholder="Học phần bắt buộc"
+              autoCapitalize="sentences"
+            />
+            {draft.groupType === 'ELECTIVE' ? (
+              <Field
+                label="Số tín chỉ cần chọn trong nhóm"
+                value={draft.requiredGroupCredits}
+                onChangeText={(value) => updateDraft('requiredGroupCredits', value)}
+                placeholder="Ví dụ: 6"
+                keyboardType="number-pad"
+              />
+            ) : null}
+            <Field
+              label="Mã môn học *"
+              value={draft.subjectCode}
+              onChangeText={(value) => updateDraft('subjectCode', value)}
+              placeholder="Ví dụ: 4203001234"
+              autoCapitalize="characters"
+            />
+            <Field
+              label="Mã học phần (không bắt buộc)"
+              value={draft.courseCode}
+              onChangeText={(value) => updateDraft('courseCode', value)}
+              placeholder="Mã lớp/học phần nếu có"
+              autoCapitalize="characters"
+            />
+            <Field
+              label="Tên môn học *"
+              value={draft.name}
+              onChangeText={(value) => updateDraft('name', value)}
+              placeholder="Nhập tên môn học"
+              autoCapitalize="sentences"
+            />
             <View style={[styles.row, stackFields && { flexDirection: 'column', alignItems: 'stretch' }]}>
-              <View style={{ flex: stackFields ? undefined : 1 }}><Field label="Số tín chỉ *" value={draft.credits} onChangeText={(value) => updateDraft('credits', value)} placeholder="3" keyboardType="number-pad" /></View>
-              <View style={{ flex: stackFields ? undefined : 1 }}><Field label="Tiết lý thuyết" value={draft.theoryPeriods} onChangeText={(value) => updateDraft('theoryPeriods', value)} placeholder="0" keyboardType="number-pad" /></View>
-              <View style={{ flex: stackFields ? undefined : 1 }}><Field label="Tiết thực hành" value={draft.practicePeriods} onChangeText={(value) => updateDraft('practicePeriods', value)} placeholder="0" keyboardType="number-pad" /></View>
+              <View style={{ flex: stackFields ? undefined : 1 }}>
+                <Field
+                  label="Số tín chỉ *"
+                  value={draft.credits}
+                  onChangeText={(value) => updateDraft('credits', value)}
+                  placeholder="3"
+                  keyboardType="number-pad"
+                />
+              </View>
+              <View style={{ flex: stackFields ? undefined : 1 }}>
+                <Field
+                  label="Tiết lý thuyết"
+                  value={draft.theoryPeriods}
+                  onChangeText={(value) => updateDraft('theoryPeriods', value)}
+                  placeholder="0"
+                  keyboardType="number-pad"
+                />
+              </View>
+              <View style={{ flex: stackFields ? undefined : 1 }}>
+                <Field
+                  label="Tiết thực hành"
+                  value={draft.practicePeriods}
+                  onChangeText={(value) => updateDraft('practicePeriods', value)}
+                  placeholder="0"
+                  keyboardType="number-pad"
+                />
+              </View>
             </View>
-            <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: draft.isConditional }} onPress={() => updateDraft('isConditional', !draft.isConditional)} style={[styles.row, { justifyContent: 'flex-start', minHeight: 44 }]}>
-              <View style={{ width: 24, height: 24, borderRadius: 7, borderWidth: 1, borderColor: draft.isConditional ? colors.primary : colors.line, backgroundColor: draft.isConditional ? colors.primary : colors.cardRaised, justifyContent: 'center', alignItems: 'center' }}>
-                <Text style={{ color: '#FFFFFF', fontWeight: '900' }}>{draft.isConditional ? '✓' : ''}</Text>
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: draft.isConditional }}
+              onPress={() => updateDraft('isConditional', !draft.isConditional)}
+              style={[styles.row, { justifyContent: 'flex-start', minHeight: 40 }]}
+            >
+              <View
+                style={{
+                  width: 22,
+                  height: 22,
+                  borderRadius: 6,
+                  borderWidth: 1,
+                  borderColor: draft.isConditional ? colors.primary : colors.lineInput,
+                  backgroundColor: draft.isConditional ? colors.primary : colors.card,
+                  justifyContent: 'center',
+                  alignItems: 'center',
+                }}
+              >
+                {draft.isConditional ? <Feather name="check" size={13} color="#FFFFFF" /> : null}
               </View>
               <Text style={styles.label}>Môn điều kiện (*)</Text>
             </Pressable>
-            <Field label="Môn tiên quyết/song hành (không bắt buộc)" value={draft.prerequisites} onChangeText={(value) => updateDraft('prerequisites', value)} placeholder="Ví dụ: CS101(a), MA102(b), PH103(c)" multiline />
-            <Text style={styles.small}>Ký hiệu: (a) học trước · (b) tiên quyết · (c) song hành. Có thể để trống.</Text>
-            {mode === 'create' ? <Button title="Thêm môn vào danh sách" secondary onPress={addCourseToDraft} /> : null}
+            <Field
+              label="Môn tiên quyết/song hành (không bắt buộc)"
+              value={draft.prerequisites}
+              onChangeText={(value) => updateDraft('prerequisites', value)}
+              placeholder="Ví dụ: CS101(a), MA102(b), PH103(c)"
+              multiline
+            />
+            <Text style={styles.small}>
+              Ký hiệu: (a) học trước · (b) tiên quyết · (c) song hành. Có thể để trống.
+            </Text>
+            {mode === 'create' ? (
+              <Button title="Thêm môn vào danh sách" secondary onPress={addCourseToDraft} />
+            ) : null}
           </Card>
 
           {mode === 'create' ? (
             <Card>
-              <View style={styles.row}><Text style={styles.heading}>Danh sách môn đã nhập</Text><Text style={styles.small}>{courses.length} môn</Text></View>
-              {courses.length === 0 ? <Text style={styles.small}>Các môn bạn thêm sẽ hiện ở đây để kiểm tra trước khi lưu.</Text> : courses.map((item, index) => (
-                <View key={`${item.subjectCode}-${index}`} style={{ borderTopWidth: index === 0 ? 0 : 1, borderTopColor: colors.line, paddingTop: index === 0 ? 0 : 10, gap: 4 }}>
-                  <View style={styles.row}>
-                    <Text style={[styles.heading, { flex: 1 }]}>{item.name}</Text>
-                    <Pressable accessibilityRole="button" accessibilityLabel={`Xóa môn ${item.name}`} onPress={() => setCourses((current) => current.filter((_, courseIndex) => courseIndex !== index))}>
-                      <Text style={{ color: colors.red, fontWeight: '800' }}>Xóa</Text>
-                    </Pressable>
+              <View style={styles.row}>
+                <Text style={styles.heading}>Danh sách môn đã nhập</Text>
+                <Text style={styles.small}>{courses.length} môn</Text>
+              </View>
+              {courses.length === 0 ? (
+                <Text style={styles.small}>
+                  Các môn bạn thêm sẽ hiện ở đây để kiểm tra trước khi lưu.
+                </Text>
+              ) : (
+                courses.map((item, index) => (
+                  <View
+                    key={`${item.subjectCode}-${index}`}
+                    style={{
+                      borderTopWidth: index === 0 ? 0 : 1,
+                      borderTopColor: colors.lineSubtle,
+                      paddingTop: index === 0 ? 0 : 10,
+                      gap: 4,
+                    }}
+                  >
+                    <View style={styles.row}>
+                      <Text style={[styles.heading, { flex: 1 }]}>{item.name}</Text>
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Xóa môn ${item.name}`}
+                        onPress={() =>
+                          setCourses((current) =>
+                            current.filter((_, courseIndex) => courseIndex !== index)
+                          )
+                        }
+                      >
+                        <Text style={{ color: colors.red, fontWeight: '600', fontSize: 13 }}>
+                          Xóa
+                        </Text>
+                      </Pressable>
+                    </View>
+                    <Text style={styles.small}>
+                      HK {item.semesterOrder} · {item.subjectCode} · {item.credits} TC ·{' '}
+                      {item.groupType === 'ELECTIVE' ? 'Tự chọn' : 'Bắt buộc'}
+                    </Text>
                   </View>
-                  <Text style={styles.small}>HK {item.semesterOrder} · {item.subjectCode} · {item.credits} TC · {item.groupType === 'ELECTIVE' ? 'Tự chọn' : 'Bắt buộc'}</Text>
-                </View>
-              ))}
+                ))
+              )}
             </Card>
           ) : null}
 
-          {error ? <Text accessibilityRole="alert" style={styles.error}>{error}</Text> : null}
-          <Button title={mode === 'create' ? 'Lưu niên giám' : mode === 'edit' ? 'Lưu thay đổi' : 'Thêm môn học'} onPress={() => void save()} loading={saving} />
-          <Button title="Hủy" secondary onPress={onClose} disabled={saving} />
+          {error ? (
+            <Text accessibilityRole="alert" style={styles.error}>
+              {error}
+            </Text>
+          ) : null}
+          <Button
+            title={
+              mode === 'create'
+                ? 'Lưu niên giám'
+                : mode === 'edit'
+                  ? 'Lưu thay đổi'
+                  : 'Thêm môn học'
+            }
+            onPress={() => void save()}
+            loading={saving}
+          />
+          <Button title="Hủy" variant="outline" onPress={onClose} disabled={saving} />
         </ScrollView>
       </KeyboardAvoidingView>
     </Modal>

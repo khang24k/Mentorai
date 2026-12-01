@@ -1,8 +1,9 @@
 import axios, { AxiosError, AxiosRequestConfig, InternalAxiosRequestConfig } from 'axios';
 import { tokenStorage } from '../session/tokenStorage';
 
+const DEFAULT_API_BASE_URL = 'https://mentorai.koreacentral.cloudapp.azure.com/api/v1';
 const configuredBaseUrl = process.env.EXPO_PUBLIC_API_BASE_URL?.trim();
-export const API_BASE_URL = (configuredBaseUrl || 'http://10.0.2.2:8000/api/v1').replace(/\/+$/, '');
+export const API_BASE_URL = (configuredBaseUrl || DEFAULT_API_BASE_URL).replace(/\/+$/, '');
 
 export type ApiResponse<T = unknown> = {
   success: boolean;
@@ -21,6 +22,28 @@ export type MobileApiClient = {
 
 let refreshRequest: Promise<string | null> | null = null;
 
+async function refreshAccessToken(): Promise<string | null> {
+  if (!refreshRequest) {
+    refreshRequest = (async () => {
+      const refreshToken = await tokenStorage.getRefreshToken();
+      if (!refreshToken) return null;
+      try {
+        const response = await axios.post(`${API_BASE_URL}/auth/refresh-token`, { refreshToken }, { timeout: 20000 });
+        const data = response.data?.data;
+        if (!response.data?.success || !data?.accessToken) return null;
+        const nextRefreshToken = data.refreshToken || refreshToken;
+        await tokenStorage.save(data.accessToken, nextRefreshToken);
+        return data.accessToken as string;
+      } catch {
+        return null;
+      } finally {
+        refreshRequest = null;
+      }
+    })();
+  }
+  return refreshRequest;
+}
+
 function createApiClient(timeout: number): MobileApiClient {
   const transport = axios.create({ baseURL: API_BASE_URL, timeout });
   transport.interceptors.request.use(async (config: InternalAxiosRequestConfig) => {
@@ -36,25 +59,7 @@ function createApiClient(timeout: number): MobileApiClient {
         return Promise.reject(error);
       }
       request._retry = true;
-      if (!refreshRequest) {
-        refreshRequest = (async () => {
-          const refreshToken = await tokenStorage.getRefreshToken();
-          if (!refreshToken) return null;
-          try {
-            const response = await axios.post(`${API_BASE_URL}/auth/refresh-token`, { refreshToken }, { timeout: 20000 });
-            const data = response.data?.data;
-            if (!response.data?.success || !data?.accessToken) return null;
-            const nextRefreshToken = data.refreshToken || refreshToken;
-            await tokenStorage.save(data.accessToken, nextRefreshToken);
-            return data.accessToken as string;
-          } catch {
-            return null;
-          } finally {
-            refreshRequest = null;
-          }
-        })();
-      }
-      const nextAccessToken = await refreshRequest;
+      const nextAccessToken = await refreshAccessToken();
       if (!nextAccessToken) {
         await tokenStorage.clear();
         return Promise.reject(error);
@@ -75,6 +80,37 @@ function createApiClient(timeout: number): MobileApiClient {
 
 const client = createApiClient(20000);
 export const aiClient = createApiClient(90000);
+
+export async function uploadForm<T = unknown>(url: string, formData: FormData): Promise<ApiResponse<T>> {
+  const send = async (token: string | null) => {
+    const headers: Record<string, string> = {};
+    if (token) headers.Authorization = `Bearer ${token}`;
+    return fetch(`${API_BASE_URL}${url}`, {
+      method: 'POST',
+      headers,
+      body: formData,
+    });
+  };
+
+  let accessToken = await tokenStorage.getAccessToken();
+  let response = await send(accessToken);
+
+  if (response.status === 401) {
+    const nextToken = await refreshAccessToken();
+    if (!nextToken) {
+      await tokenStorage.clear();
+      throw new Error('Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.');
+    }
+    accessToken = nextToken;
+    response = await send(accessToken);
+  }
+
+  const parsed = (await response.json().catch(() => null)) as ApiResponse<T> | null;
+  if (!response.ok || !parsed?.success) {
+    throw new Error(parsed?.error?.message || parsed?.message || `Không tải lên được tệp (HTTP ${response.status}).`);
+  }
+  return parsed;
+}
 
 export function errorMessage(error: unknown): string {
   if (axios.isAxiosError(error)) {

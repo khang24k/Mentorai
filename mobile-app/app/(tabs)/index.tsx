@@ -1,174 +1,745 @@
-import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, Text, View } from 'react-native';
-import { Link, useFocusEffect } from 'expo-router';
+import { useCallback, useMemo, useState } from 'react';
+import { Feather } from '@expo/vector-icons';
+import { Href, Link, router, useFocusEffect } from 'expo-router';
+import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import api, { errorMessage } from '../../src/api/client';
+import { TaskFormModal } from '../../src/components/tasks/TaskFormModal';
 import { useSession } from '../../src/session/SessionContext';
-import { formatVietnamDate } from '../../src/utils/dates';
-import { Button, Card, Page, Title, colors, styles } from '../../src/ui';
+import type { AcademicCourse, CalendarEventsData } from '../../src/types';
+import {
+  Button,
+  Card,
+  EmptyBox,
+  FilterChip,
+  Page,
+  SegmentedControl,
+  Title,
+  colors,
+  styles,
+} from '../../src/ui';
+import {
+  addDays,
+  dateOnly,
+  formatDisplayDate,
+  formatIsoDate,
+  formatShortDate,
+  formatTimeHHmm,
+  formatVietnameseFullDate,
+  getIsoDayOfWeek,
+  getMonday,
+  parseIsoDate,
+} from '../../src/utils/dates';
+import { WEEKDAY_OPTIONS } from '../../src/utils/scheduleHelpers';
 
-type Task = { id: string; title: string; dueDate?: string | null; status: string; priority?: string; courseName?: string | null; scheduledStart?: string | null };
-type Progress = { totalEarnedCredits?: number | null; totalRequiredCredits?: number | null };
-type StudyEvent = { id: string; title: string; type: string; startDateTime: string; endDateTime?: string | null; room?: string | null };
-type Curriculum = { name?: string; semesters?: unknown[] } | null;
+type CalendarMode = 'week' | 'month';
 
-const shortcuts = [
-  { href: '/(tabs)/calendar' as const, icon: '◷', title: 'Lịch học', detail: 'Lớp và deadline', tone: '#4CC8C0' },
-  { href: '/(tabs)/tasks' as const, icon: '✓', title: 'Công việc', detail: 'Việc cần hoàn thành', tone: '#F0B861' },
-  { href: '/(tabs)/academic' as const, icon: '▤', title: 'Học tập', detail: 'Môn và tín chỉ', tone: '#9B8CFF' },
-  { href: '/(tabs)/ai' as const, icon: '✦', title: 'Trợ lý AI', detail: 'Hỏi và lên kế hoạch', tone: '#F28AA2' },
-];
+type DisplayCalendarItem =
+  | {
+      kind: 'CLASS';
+      id: string;
+      date: string;
+      title: string;
+      courseId: string | null;
+      room: string | null;
+      startTime: string;
+      endTime: string | null;
+      sortTime: string;
+    }
+  | {
+      kind: 'TASK';
+      id: string;
+      taskId: string | null;
+      date: string;
+      title: string;
+      status: string | null;
+      courseName: string | null;
+      hasScheduled: boolean;
+      deadlineTime: string | null;
+      sortTime: string;
+    };
+
+const WEEKDAY_SHORT = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
 
 export default function TodayScreen() {
   const { user } = useSession();
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [events, setEvents] = useState<StudyEvent[]>([]);
-  const [progress, setProgress] = useState<Progress | null>(null);
-  const [taskCount, setTaskCount] = useState(0);
-  const [hasCurriculum, setHasCurriculum] = useState(false);
+  const [mode, setMode] = useState<CalendarMode>('week');
+  const [anchorDate, setAnchorDate] = useState<Date>(() => dateOnly(new Date()));
+  const [selectedDate, setSelectedDate] = useState<string>(() => formatIsoDate(new Date()));
+
+  const [calendarData, setCalendarData] = useState<CalendarEventsData | null>(null);
+  const [courses, setCourses] = useState<AcademicCourse[]>([]);
   const [loading, setLoading] = useState(true);
+  const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    setError('');
-    try {
-      const start = new Date();
-      const end = new Date();
-      end.setDate(end.getDate() + 7);
-      const [taskResult, progressResult, calendarResult, curriculumResult] = await Promise.allSettled([
-        api.get<Task[]>('/tasks', { params: { sortBy: 'dueDate' } }),
-        api.get<{ overview?: Progress }>('/academic/curriculum/progress'),
-        api.get<{ events?: StudyEvent[] }>('/calendar/events', {
-          params: { startDate: formatVietnamDate(start), endDate: formatVietnamDate(end) },
-        }),
-        api.get<Curriculum>('/academic/curriculum'),
-      ]);
-      if (taskResult.status === 'fulfilled') {
-        const items = Array.isArray(taskResult.value?.data) ? taskResult.value.data : [];
-        setTaskCount(items.length);
-        setTasks(items.filter((task) => task.status !== 'DONE').slice(0, 4));
-      } else setError(errorMessage(taskResult.reason));
-      if (progressResult.status === 'fulfilled') setProgress(progressResult.value?.data?.overview || null);
-      if (calendarResult.status === 'fulfilled') setEvents(Array.isArray(calendarResult.value?.data?.events) ? calendarResult.value.data.events.slice(0, 3) : []);
-      if (curriculumResult.status === 'fulfilled') setHasCurriculum(Boolean(curriculumResult.value?.data));
-    } finally {
-      setLoading(false);
+  const [showClasses, setShowClasses] = useState(true);
+  const [showTasks, setShowTasks] = useState(true);
+  const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+
+  const range = useMemo(() => {
+    if (mode === 'week') {
+      const start = getMonday(anchorDate);
+      const end = addDays(start, 6);
+      return {
+        startDate: formatIsoDate(start),
+        endDate: formatIsoDate(end),
+        days: Array.from({ length: 7 }, (_, i) => addDays(start, i)),
+      };
     }
-  }, []);
 
-  useFocusEffect(useCallback(() => { void load(); }, [load]));
+    const monthStart = new Date(anchorDate.getFullYear(), anchorDate.getMonth(), 1);
+    const monthEnd = new Date(anchorDate.getFullYear(), anchorDate.getMonth() + 1, 0);
+    const gridStart = getMonday(monthStart);
+    const endDay = monthEnd.getDay();
+    const gridEnd = endDay === 0 ? monthEnd : addDays(monthEnd, 7 - endDay);
+    const totalDays = Math.round((gridEnd.getTime() - gridStart.getTime()) / (24 * 60 * 60 * 1000)) + 1;
 
-  const credits = Number(progress?.totalEarnedCredits || 0);
-  const required = Number(progress?.totalRequiredCredits || 0);
-  const progressPercent = required > 0 ? Math.min(100, Math.round((credits / required) * 100)) : 0;
-  const firstName = user?.fullName?.trim().split(/\s+/).slice(-1)[0];
-  const todayLabel = new Date().toLocaleDateString('vi-VN', { weekday: 'long', day: 'numeric', month: 'long' });
+    return {
+      startDate: formatIsoDate(gridStart),
+      endDate: formatIsoDate(gridEnd),
+      days: Array.from({ length: totalDays }, (_, i) => addDays(gridStart, i)),
+    };
+  }, [mode, anchorDate]);
+
+  const loadTodayData = useCallback(
+    async (isRefresh = false) => {
+      if (isRefresh) setRefreshing(true);
+      else setLoading(true);
+      setError('');
+
+      try {
+        const [eventsRes, coursesRes] = await Promise.allSettled([
+          api.get<CalendarEventsData>('/calendar/events', {
+            params: { startDate: range.startDate, endDate: range.endDate },
+          }),
+          api.get<AcademicCourse[]>('/academic/courses'),
+        ]);
+
+        if (eventsRes.status === 'fulfilled') {
+          setCalendarData(eventsRes.value?.data ?? null);
+        } else {
+          setError(errorMessage(eventsRes.reason));
+        }
+
+        if (coursesRes.status === 'fulfilled') {
+          setCourses(Array.isArray(coursesRes.value?.data) ? coursesRes.value.data : []);
+        }
+      } finally {
+        setLoading(false);
+        setRefreshing(false);
+      }
+    },
+    [range.startDate, range.endDate]
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      void loadTodayData(false);
+    }, [loadTodayData])
+  );
+
+  const { allItemsByDate, classCount, taskCount } = useMemo(() => {
+    const classItemsByDate = new Map<string, Extract<DisplayCalendarItem, { kind: 'CLASS' }>[]>();
+    const taskMapByDate = new Map<string, Map<string, Extract<DisplayCalendarItem, { kind: 'TASK' }>>>();
+    let classesTotal = 0;
+    let tasksTotal = 0;
+
+    for (const ev of calendarData?.events || []) {
+      const evDate = ev.date || formatIsoDate(new Date(ev.startDateTime));
+
+      if (ev.type === 'CLASS_SCHEDULE') {
+        const list = classItemsByDate.get(evDate) || [];
+        list.push({
+          kind: 'CLASS',
+          id: ev.id,
+          date: evDate,
+          title: ev.title,
+          courseId: ev.courseId ?? null,
+          room: ev.room ?? null,
+          startTime: formatTimeHHmm(ev.startDateTime),
+          endTime: ev.endDateTime ? formatTimeHHmm(ev.endDateTime) : null,
+          sortTime: ev.startDateTime,
+        });
+        classItemsByDate.set(evDate, list);
+        classesTotal += 1;
+        continue;
+      }
+
+      const taskKey = ev.taskId || ev.id;
+      let dateTasks = taskMapByDate.get(evDate);
+      if (!dateTasks) {
+        dateTasks = new Map();
+        taskMapByDate.set(evDate, dateTasks);
+      }
+
+      const existing = dateTasks.get(taskKey);
+      const isDeadline = ev.type === 'TASK_DEADLINE';
+      const timeStr = formatTimeHHmm(ev.startDateTime);
+
+      if (existing) {
+        if (isDeadline) {
+          existing.deadlineTime = timeStr;
+          existing.sortTime = ev.startDateTime;
+        } else {
+          existing.hasScheduled = true;
+        }
+        if (!existing.courseName && ev.courseName) existing.courseName = ev.courseName;
+        if (!existing.status && ev.status) existing.status = ev.status;
+      } else {
+        tasksTotal += 1;
+        dateTasks.set(taskKey, {
+          kind: 'TASK',
+          id: `task-${evDate}-${taskKey}`,
+          taskId: ev.taskId ?? null,
+          date: evDate,
+          title: ev.title,
+          status: ev.status ?? null,
+          courseName: ev.courseName ?? null,
+          hasScheduled: !isDeadline,
+          deadlineTime: isDeadline ? timeStr : null,
+          sortTime: ev.startDateTime,
+        });
+      }
+    }
+
+    const merged = new Map<string, DisplayCalendarItem[]>();
+    const allDates = new Set<string>([...classItemsByDate.keys(), ...taskMapByDate.keys()]);
+
+    for (const date of allDates) {
+      const classes = (classItemsByDate.get(date) || [])
+        .slice()
+        .sort((a, b) => a.sortTime.localeCompare(b.sortTime));
+      const tasks = Array.from(taskMapByDate.get(date)?.values() || []).sort((a, b) => {
+        if (a.hasScheduled !== b.hasScheduled) return a.hasScheduled ? -1 : 1;
+        const timeCmp = a.sortTime.localeCompare(b.sortTime);
+        return timeCmp !== 0 ? timeCmp : a.title.localeCompare(b.title, 'vi');
+      });
+      merged.set(date, [...classes, ...tasks]);
+    }
+
+    return {
+      allItemsByDate: merged,
+      classCount: classesTotal,
+      taskCount: tasksTotal,
+    };
+  }, [calendarData]);
+
+  const eventsByDate = useMemo(() => {
+    const filtered = new Map<string, DisplayCalendarItem[]>();
+    for (const [date, items] of allItemsByDate.entries()) {
+      const visible = items.filter((item) => (item.kind === 'CLASS' ? showClasses : showTasks));
+      if (visible.length > 0) filtered.set(date, visible);
+    }
+    return filtered;
+  }, [allItemsByDate, showClasses, showTasks]);
+
+  const movePeriod = (direction: number) => {
+    setAnchorDate((d) => {
+      if (mode === 'week') return addDays(d, direction * 7);
+      return new Date(d.getFullYear(), d.getMonth() + direction, 1);
+    });
+  };
+
+  const goToday = () => {
+    const today = dateOnly(new Date());
+    setAnchorDate(today);
+    setSelectedDate(formatIsoDate(today));
+  };
+
+  const handleToggleTaskDone = async (item: Extract<DisplayCalendarItem, { kind: 'TASK' }>) => {
+    if (!item.taskId) return;
+    const nextStatus = item.status === 'DONE' ? 'TODO' : 'DONE';
+    try {
+      await api.patch(`/tasks/${item.taskId}/status`, { status: nextStatus });
+      await loadTodayData(true);
+    } catch (err) {
+      Alert.alert('Không cập nhật được', errorMessage(err));
+    }
+  };
+
+  const firstName = user?.fullName?.trim().split(/\s+/).pop() || 'bạn';
+  const initials = (user?.fullName || user?.email || 'M').trim().charAt(0).toUpperCase();
+  const todayStr = formatIsoDate(new Date());
+  const selectedDayItems = eventsByDate.get(selectedDate) || [];
+  const selectedWeekdayLabel =
+    WEEKDAY_OPTIONS.find((opt) => opt.value === getIsoDayOfWeek(selectedDate))?.label || 'Thứ 2';
+
+  const renderEventCard = (item: DisplayCalendarItem) => {
+    if (item.kind === 'CLASS') {
+      return (
+        <Pressable
+          key={item.id}
+          onPress={() => {
+            if (item.courseId) {
+              router.push(`/subject/${item.courseId}` as Href);
+            }
+          }}
+          style={{
+            borderRadius: 14,
+            borderWidth: 1,
+            borderColor: colors.skyBorder,
+            backgroundColor: colors.skySoft,
+            padding: 13,
+            gap: 5,
+          }}
+        >
+          <View style={styles.row}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Feather name="clock" size={12} color={colors.primary} />
+              <Text
+                style={{
+                  fontSize: 12,
+                  fontWeight: '700',
+                  color: colors.primaryDeep,
+                  fontVariant: ['tabular-nums'],
+                }}
+              >
+                {item.endTime ? `${item.startTime}–${item.endTime}` : item.startTime}
+              </Text>
+            </View>
+            {item.courseId ? (
+              <Feather name="chevron-right" size={15} color={colors.primary} />
+            ) : null}
+          </View>
+          <Text style={{ fontSize: 14, fontWeight: '700', color: colors.ink }}>{item.title}</Text>
+          {item.room ? (
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+              <Feather name="map-pin" size={12} color={colors.inkSub} />
+              <Text style={{ fontSize: 12, color: colors.inkSub }}>{item.room}</Text>
+            </View>
+          ) : null}
+        </Pressable>
+      );
+    }
+
+    const isDone = item.status === 'DONE';
+    const hasDeadlineOnly = !item.hasScheduled && item.deadlineTime !== null;
+    const cardBg = isDone ? colors.greenSoft : hasDeadlineOnly ? colors.redSoft : colors.indigoSoft;
+    const cardBorder = isDone
+      ? colors.greenBorder
+      : hasDeadlineOnly
+        ? colors.redBorder
+        : colors.indigoBorder;
+    const accentColor = isDone ? colors.green : hasDeadlineOnly ? colors.red : colors.indigoText;
+
+    return (
+      <View
+        key={item.id}
+        style={{
+          borderRadius: 14,
+          borderWidth: 1,
+          borderColor: cardBorder,
+          backgroundColor: cardBg,
+          padding: 13,
+          gap: 5,
+          opacity: isDone ? 0.8 : 1,
+        }}
+      >
+        <View style={styles.row}>
+          <View style={{ flexDirection: 'row', alignItems: 'center', gap: 5 }}>
+            <Feather
+              name={item.hasScheduled ? 'clipboard' : 'clock'}
+              size={12}
+              color={accentColor}
+            />
+            <Text style={{ fontSize: 11, fontWeight: '700', color: accentColor, fontVariant: ['tabular-nums'] }}>
+              {item.hasScheduled ? 'Nhiệm vụ' : `Hạn ${item.deadlineTime}`}
+            </Text>
+          </View>
+          {item.taskId ? (
+            <Pressable
+              onPress={() => void handleToggleTaskDone(item)}
+              hitSlop={8}
+              accessibilityRole="checkbox"
+              accessibilityState={{ checked: isDone }}
+            >
+              <Feather
+                name={isDone ? 'check-circle' : 'circle'}
+                size={18}
+                color={isDone ? colors.green : colors.muted}
+              />
+            </Pressable>
+          ) : null}
+        </View>
+
+        <Text
+          style={{
+            fontSize: 14,
+            fontWeight: '700',
+            color: colors.ink,
+            textDecorationLine: isDone ? 'line-through' : 'none',
+          }}
+        >
+          {item.title}
+        </Text>
+
+        {(item.hasScheduled && item.deadlineTime) || item.courseName ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
+            {item.hasScheduled && item.deadlineTime ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Feather name="clock" size={12} color={isDone ? colors.green : colors.red} />
+                <Text
+                  style={{
+                    fontSize: 12,
+                    fontWeight: '600',
+                    color: isDone ? colors.green : colors.red,
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  Hạn {item.deadlineTime}
+                </Text>
+              </View>
+            ) : null}
+            {item.courseName ? (
+              <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4 }}>
+                <Feather name="book-open" size={12} color={colors.inkSub} />
+                <Text style={{ fontSize: 12, color: colors.inkSub }}>{item.courseName}</Text>
+              </View>
+            ) : null}
+          </View>
+        ) : null}
+      </View>
+    );
+  };
 
   return (
-    <Page>
+    <Page refreshing={refreshing} onRefresh={() => void loadTodayData(true)}>
       <View style={styles.row}>
-        <View style={{ gap: 3 }}>
-          <Text style={{ color: colors.primary, fontSize: 12, fontWeight: '900', letterSpacing: 2 }}>MENTORAI</Text>
-          <Text style={styles.small}>{todayLabel}</Text>
+        <View style={{ flex: 1, minWidth: 0 }}>
+          <Title subtitle={formatVietnameseFullDate()}>{`Chào ${firstName}`}</Title>
         </View>
-        <Link href="/profile" asChild>
-          <Pressable accessibilityRole="button" accessibilityLabel="Mở hồ sơ" style={{ width: 46, height: 46, borderRadius: 16, backgroundColor: colors.pale, borderWidth: 1, borderColor: '#403A72', alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: colors.primary, fontWeight: '900', fontSize: 18 }}>{(user?.fullName || user?.email || 'M').charAt(0).toUpperCase()}</Text>
-          </Pressable>
-        </Link>
-      </View>
-
-      <View style={{ gap: 5, marginTop: 2 }}>
-        <Title>{firstName ? `Chào ${firstName},` : 'Chào bạn,'}</Title>
-        <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22 }}>Hôm nay mình cùng tiến thêm một chút nhé.</Text>
-      </View>
-
-      {required > 0 ? <Card style={{ backgroundColor: '#1B1C38', borderColor: '#38345F', padding: 20, overflow: 'hidden' }}>
-        <View style={[styles.row, { alignItems: 'flex-start' }]}>
-          <View style={{ flex: 1, gap: 8 }}>
-            <Text style={{ color: '#B9B1FF', fontSize: 11, fontWeight: '900', letterSpacing: 1.1 }}>HÀNH TRÌNH HỌC TẬP</Text>
-            <Text style={{ color: colors.ink, fontSize: 31, lineHeight: 36, fontWeight: '900' }}>
-              {loading ? '—' : credits}
-              <Text style={{ color: colors.muted, fontSize: 15, fontWeight: '600' }}> / {required} tín chỉ</Text>
-            </Text>
-            <Text style={{ color: '#C1C4D5', fontSize: 12 }}>Đã tích lũy trong chương trình</Text>
-          </View>
-          <View style={{ width: 56, height: 56, borderRadius: 19, backgroundColor: '#302A61', alignItems: 'center', justifyContent: 'center', borderWidth: 1, borderColor: '#49417E' }}>
-            <Text style={{ color: '#B8AEFF', fontSize: 25, fontWeight: '700' }}>✦</Text>
-          </View>
-        </View>
-        <View style={{ height: 7, borderRadius: 8, backgroundColor: '#34334F', overflow: 'hidden', marginTop: 8 }}>
-          <View style={{ height: '100%', width: `${progressPercent}%`, borderRadius: 8, backgroundColor: colors.primary }} />
-        </View>
-        <Text style={{ color: '#B9B8CC', fontSize: 11 }}>{progressPercent}% chặng đường đã hoàn thành</Text>
-      </Card> : null}
-
-      {!loading && (taskCount === 0 || events.length === 0) ? <Card style={{ backgroundColor: '#191D31', borderColor: '#39365F', gap: 12 }}>
-        <Text style={{ color: '#B9B1FF', fontSize: 11, fontWeight: '900', letterSpacing: 1 }}>BẮT ĐẦU TỪ ĐÂY</Text>
-        <Text style={styles.heading}>Bạn không cần thiết lập mọi thứ ngay</Text>
-        <Text style={styles.small}>Tạo một việc cần làm trước. Sau đó thêm môn học hoặc xếp thời gian tự học khi bạn sẵn sàng.</Text>
-        {taskCount === 0 ? <Link href="/(tabs)/tasks" asChild><Pressable accessibilityRole="button" style={{ minHeight: 49, borderRadius: 15, backgroundColor: colors.primaryStrong, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#FFFFFF', fontWeight: '900' }}>＋ Tạo việc đầu tiên</Text></Pressable></Link> : null}
-        {events.length === 0 ? <Link href="/(tabs)/calendar" asChild><Pressable accessibilityRole="button" style={{ minHeight: 46, borderRadius: 14, backgroundColor: colors.pale, borderWidth: 1, borderColor: '#49417E', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.primary, fontWeight: '800' }}>Xem lịch và xếp giờ tự học →</Text></Pressable></Link> : null}
-        {!hasCurriculum ? <Link href="/(tabs)/academic" asChild><Pressable accessibilityRole="button" style={{ minHeight: 42, justifyContent: 'center' }}><Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center' }}>Tùy chọn: thiết lập chương trình học để theo dõi tín chỉ</Text></Pressable></Link> : null}
-      </Card> : null}
-
-      <View style={[styles.row, { marginTop: 2 }]}>
-        <Text style={styles.heading}>Đi tới</Text>
-        <Text style={styles.small}>Không gian học tập của bạn</Text>
-      </View>
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-        {shortcuts.map((item) => (
-          <Link key={item.title} href={item.href} asChild>
-            <Pressable style={{ width: '48%', flexGrow: 1 }}>
-              <View style={{ minHeight: 112, borderRadius: 20, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.card, padding: 14, justifyContent: 'space-between' }}>
-                <View style={{ width: 38, height: 38, borderRadius: 13, backgroundColor: `${item.tone}22`, alignItems: 'center', justifyContent: 'center' }}>
-                  <Text style={{ color: item.tone, fontSize: 21, fontWeight: '800' }}>{item.icon}</Text>
-                </View>
-                <View style={{ gap: 3 }}>
-                  <Text style={{ color: colors.ink, fontSize: 14, fontWeight: '800' }}>{item.title}</Text>
-                  <Text style={{ color: colors.muted, fontSize: 11 }}>{item.detail}</Text>
-                </View>
-              </View>
+        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}>
+          <Button
+            title="Nhiệm vụ"
+            icon="plus"
+            size="sm"
+            onPress={() => setIsTaskModalOpen(true)}
+          />
+          <Link href="/profile" asChild>
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel="Mở hồ sơ"
+              style={{
+                width: 38,
+                height: 38,
+                borderRadius: 12,
+                backgroundColor: colors.primaryLight,
+                borderWidth: 1,
+                borderColor: colors.skyBorder,
+                alignItems: 'center',
+                justifyContent: 'center',
+              }}
+            >
+              <Text style={{ color: colors.primaryDeep, fontWeight: '700', fontSize: 15 }}>
+                {initials}
+              </Text>
             </Pressable>
           </Link>
-        ))}
+        </View>
       </View>
 
-      <View style={[styles.row, { marginTop: 4 }]}>
-        <Text style={styles.heading}>Việc tiếp theo</Text>
-        <Link href="/(tabs)/tasks" style={{ color: colors.primary, fontWeight: '800', fontSize: 13 }}>Tất cả →</Link>
-      </View>
-      {loading ? <ActivityIndicator color={colors.primary} /> : error ? (
-        <Card><Text style={styles.error}>{error}</Text><Button title="Tải lại" secondary onPress={() => void load()} /></Card>
-      ) : tasks.length ? tasks.map((task) => (
-        <Card key={task.id} style={{ padding: 15 }}>
-          <View style={styles.row}>
-            <View style={{ flex: 1, minWidth: 0, gap: 5 }}>
-              <Text style={styles.heading} numberOfLines={2}>{task.title}</Text>
-              <Text style={styles.small} numberOfLines={1}>{task.courseName || 'Cá nhân'} · {task.dueDate ? new Date(task.dueDate).toLocaleString('vi-VN', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' }) : 'Chưa đặt hạn'}</Text>
-            </View>
-            <View style={{ borderRadius: 9, paddingHorizontal: 9, paddingVertical: 6, backgroundColor: task.priority === 'HIGH' ? '#492631' : colors.cardRaised }}>
-              <Text style={{ color: task.priority === 'HIGH' ? colors.red : colors.muted, fontSize: 9, fontWeight: '900' }}>{task.priority || 'TASK'}</Text>
-            </View>
+      <Card style={{ gap: 12, padding: 13 }}>
+        <SegmentedControl
+          items={[
+            { id: 'week', label: 'Tuần' },
+            { id: 'month', label: 'Tháng' },
+          ]}
+          value={mode}
+          onChange={setMode}
+        />
+
+        <View style={styles.row}>
+          <Pressable
+            onPress={() => movePeriod(-1)}
+            accessibilityLabel="Khoảng trước"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: colors.lineInput,
+              backgroundColor: colors.card,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Feather name="chevron-left" size={18} color={colors.inkSub} />
+          </Pressable>
+
+          <Text
+            style={{
+              flex: 1,
+              textAlign: 'center',
+              fontSize: 13,
+              fontWeight: '700',
+              color: colors.ink,
+              fontVariant: ['tabular-nums'],
+            }}
+          >
+            {mode === 'week'
+              ? `${formatShortDate(range.startDate)} – ${formatDisplayDate(range.endDate)}`
+              : `Tháng ${anchorDate.getMonth() + 1}, ${anchorDate.getFullYear()}`}
+          </Text>
+
+          <Pressable
+            onPress={goToday}
+            style={{
+              paddingHorizontal: 11,
+              height: 36,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: colors.lineInput,
+              backgroundColor: colors.card,
+              justifyContent: 'center',
+            }}
+          >
+            <Text style={{ fontSize: 12, fontWeight: '600', color: colors.inkSub }}>Hôm nay</Text>
+          </Pressable>
+
+          <Pressable
+            onPress={() => movePeriod(1)}
+            accessibilityLabel="Khoảng tiếp"
+            style={{
+              width: 36,
+              height: 36,
+              borderRadius: 10,
+              borderWidth: 1,
+              borderColor: colors.lineInput,
+              backgroundColor: colors.card,
+              alignItems: 'center',
+              justifyContent: 'center',
+            }}
+          >
+            <Feather name="chevron-right" size={18} color={colors.inkSub} />
+          </Pressable>
+        </View>
+
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+          <FilterChip
+            label={`Lịch trên trường (${classCount})`}
+            selected={showClasses}
+            onPress={() => setShowClasses((v) => !v)}
+            dotColor="#0284C7"
+            tone="sky"
+          />
+          <FilterChip
+            label={`Nhiệm vụ (${taskCount})`}
+            selected={showTasks}
+            onPress={() => setShowTasks((v) => !v)}
+            dotColor="#4F46E5"
+            tone="indigo"
+          />
+        </View>
+      </Card>
+
+      {calendarData?.warnings && calendarData.warnings.length > 0 ? (
+        <Card style={{ backgroundColor: colors.amberSoft, borderColor: colors.amberBorder }}>
+          <View style={{ flexDirection: 'row', gap: 8, alignItems: 'flex-start' }}>
+            <Feather name="alert-triangle" size={16} color={colors.amber} />
+            <Text style={{ flex: 1, fontSize: 12, color: colors.amber, lineHeight: 18 }}>
+              {calendarData.warnings.join(' ')}
+            </Text>
           </View>
         </Card>
-      )) : <Card><Text style={styles.small}>Bạn đã hoàn thành các việc đang mở. Tận hưởng một khoảng nghỉ nhé.</Text></Card>}
+      ) : null}
 
-      <View style={[styles.row, { marginTop: 4 }]}>
-        <Text style={styles.heading}>Lịch sắp tới</Text>
-        <Link href="/(tabs)/calendar" style={{ color: colors.primary, fontWeight: '800', fontSize: 13 }}>Mở lịch →</Link>
-      </View>
-      {events.length ? events.map((event) => (
-        <View key={event.id} style={{ flexDirection: 'row', gap: 12, paddingVertical: 9, borderBottomWidth: 1, borderBottomColor: colors.line }}>
-          <View style={{ width: 43, height: 43, borderRadius: 14, backgroundColor: colors.pale, alignItems: 'center', justifyContent: 'center' }}>
-            <Text style={{ color: colors.primary, fontWeight: '900', fontSize: 12 }}>{new Date(event.startDateTime).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })}</Text>
-          </View>
-          <View style={{ flex: 1, justifyContent: 'center', gap: 3 }}>
-            <Text style={styles.heading} numberOfLines={1}>{event.title}</Text>
-            <Text style={styles.small}>{event.type === 'CLASS_SCHEDULE' ? 'Lịch học' : event.type === 'TASK_DEADLINE' ? 'Deadline' : 'Tự học'}{event.room ? ` · ${event.room}` : ''}</Text>
-          </View>
+      {error ? (
+        <Card>
+          <Text style={styles.error}>{error}</Text>
+          <Button title="Tải lại" size="sm" variant="secondary" onPress={() => void loadTodayData(false)} />
+        </Card>
+      ) : null}
+
+      {loading ? (
+        <Card style={{ alignItems: 'center', paddingVertical: 28 }}>
+          <ActivityIndicator color={colors.primary} />
+          <Text style={styles.small}>Đang tải lịch tổng quan...</Text>
+        </Card>
+      ) : mode === 'week' ? (
+        <View style={{ flexDirection: 'row', gap: 6 }}>
+          {range.days.map((dayObj, idx) => {
+            const iso = formatIsoDate(dayObj);
+            const isToday = iso === todayStr;
+            const isSelected = iso === selectedDate;
+            const dayItems = eventsByDate.get(iso) || [];
+            const hasClass = dayItems.some((item) => item.kind === 'CLASS');
+            const hasTask = dayItems.some((item) => item.kind === 'TASK');
+
+            return (
+              <Pressable
+                key={iso}
+                onPress={() => setSelectedDate(iso)}
+                style={{
+                  flex: 1,
+                  minHeight: 68,
+                  borderRadius: 13,
+                  borderWidth: 1,
+                  borderColor: isSelected
+                    ? '#0284C7'
+                    : isToday
+                      ? colors.skyBorder
+                      : colors.line,
+                  backgroundColor: isSelected ? colors.skySoft : colors.card,
+                  alignItems: 'center',
+                  justifyContent: 'center',
+                  gap: 4,
+                  paddingVertical: 6,
+                }}
+              >
+                <Text
+                  style={{
+                    fontSize: 11,
+                    fontWeight: '600',
+                    color: isSelected || isToday ? colors.primary : colors.muted,
+                  }}
+                >
+                  {WEEKDAY_SHORT[idx]}
+                </Text>
+                <Text
+                  style={{
+                    fontSize: 15,
+                    fontWeight: '700',
+                    color: isSelected || isToday ? colors.primaryDeep : colors.ink,
+                    fontVariant: ['tabular-nums'],
+                  }}
+                >
+                  {dayObj.getDate()}
+                </Text>
+                <View style={{ flexDirection: 'row', gap: 3, height: 6, alignItems: 'center' }}>
+                  {hasClass ? (
+                    <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#0284C7' }} />
+                  ) : null}
+                  {hasTask ? (
+                    <View style={{ width: 5, height: 5, borderRadius: 3, backgroundColor: '#4F46E5' }} />
+                  ) : null}
+                </View>
+              </Pressable>
+            );
+          })}
         </View>
-      )) : !loading ? <Text style={styles.small}>Chưa có sự kiện trong tuần tới.</Text> : null}
+      ) : (
+        <Card style={{ padding: 12, gap: 6 }}>
+          <View style={{ flexDirection: 'row', paddingBottom: 6, borderBottomWidth: 1, borderBottomColor: colors.lineSubtle }}>
+            {WEEKDAY_SHORT.map((label) => (
+              <Text
+                key={label}
+                style={{
+                  flex: 1,
+                  textAlign: 'center',
+                  fontSize: 11,
+                  fontWeight: '700',
+                  color: colors.muted,
+                }}
+              >
+                {label}
+              </Text>
+            ))}
+          </View>
+          {Array.from({ length: Math.ceil(range.days.length / 7) }, (_, weekIndex) => (
+            <View key={weekIndex} style={{ flexDirection: 'row' }}>
+              {range.days.slice(weekIndex * 7, weekIndex * 7 + 7).map((dayObj) => {
+                const iso = formatIsoDate(dayObj);
+                const inMonth = dayObj.getMonth() === anchorDate.getMonth();
+                const isToday = iso === todayStr;
+                const isSelected = iso === selectedDate;
+                const dayItems = eventsByDate.get(iso) || [];
+                const hasClass = dayItems.some((item) => item.kind === 'CLASS');
+                const hasTask = dayItems.some((item) => item.kind === 'TASK');
+
+                return (
+                  <Pressable
+                    key={iso}
+                    onPress={() => setSelectedDate(iso)}
+                    style={{
+                      flex: 1,
+                      height: 46,
+                      borderRadius: 10,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                      gap: 3,
+                      backgroundColor: isSelected ? colors.skySoft : 'transparent',
+                      borderWidth: isSelected ? 1 : 0,
+                      borderColor: '#38BDF8',
+                    }}
+                  >
+                    <View
+                      style={{
+                        width: 26,
+                        height: 26,
+                        borderRadius: 13,
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                        backgroundColor: isToday ? colors.primary : 'transparent',
+                      }}
+                    >
+                      <Text
+                        style={{
+                          fontSize: 12,
+                          fontWeight: isToday || isSelected ? '700' : '500',
+                          color: isToday
+                            ? '#FFFFFF'
+                            : inMonth
+                              ? colors.ink
+                              : colors.placeholder,
+                          fontVariant: ['tabular-nums'],
+                        }}
+                      >
+                        {dayObj.getDate()}
+                      </Text>
+                    </View>
+                    <View style={{ flexDirection: 'row', gap: 2, height: 5 }}>
+                      {hasClass ? (
+                        <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#0284C7' }} />
+                      ) : null}
+                      {hasTask ? (
+                        <View style={{ width: 4, height: 4, borderRadius: 2, backgroundColor: '#4F46E5' }} />
+                      ) : null}
+                    </View>
+                  </Pressable>
+                );
+              })}
+            </View>
+          ))}
+        </Card>
+      )}
+
+      {!loading ? (
+        <Card style={{ gap: 10 }}>
+          <View style={styles.row}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7, flex: 1 }}>
+              <Feather name="calendar" size={16} color={colors.primary} />
+              <Text style={[styles.heading, { fontVariant: ['tabular-nums'] }]} numberOfLines={1}>
+                {selectedWeekdayLabel}, {formatDisplayDate(parseIsoDate(selectedDate))}
+              </Text>
+            </View>
+            <Button
+              title="Thêm"
+              icon="plus"
+              size="sm"
+              variant="secondary"
+              onPress={() => setIsTaskModalOpen(true)}
+            />
+          </View>
+
+          {selectedDayItems.length === 0 ? (
+            <EmptyBox
+              icon="calendar"
+              title="Ngày này chưa có lịch"
+              description="Không có buổi học hay nhiệm vụ nào được xếp trong ngày đã chọn."
+            />
+          ) : (
+            <View style={{ gap: 9 }}>{selectedDayItems.map(renderEventCard)}</View>
+          )}
+        </Card>
+      ) : null}
+
+      <TaskFormModal
+        visible={isTaskModalOpen}
+        courses={courses}
+        defaultScheduledDate={selectedDate}
+        onClose={() => setIsTaskModalOpen(false)}
+        onSaved={() => loadTodayData(true)}
+      />
     </Page>
   );
 }
