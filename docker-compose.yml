@@ -12,7 +12,7 @@ services:
       - "443:443"
       - "443:443/udp"
     environment:
-      DOMAIN: ${DOMAIN:-mentorai.eastasia.cloudapp.azure.com}
+      DOMAIN: ${DOMAIN:-mentorai.koreacentral.cloudapp.azure.com}
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data
@@ -33,7 +33,7 @@ services:
     environment:
       NODE_ENV: production
       PORT: "8000"
-      CORS_ORIGIN: https://${DOMAIN:-mentorai.eastasia.cloudapp.azure.com}
+      CORS_ORIGIN: https://${DOMAIN:-mentorai.koreacentral.cloudapp.azure.com}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       AUTH_SERVICE_URL: http://auth-user-service:8001
       ACADEMIC_SERVICE_URL: http://academic-service:8002
@@ -165,14 +165,14 @@ services:
       TASK_SERVICE_URL: http://task-service:8003
       INTERNAL_HTTP_TIMEOUT_MS: ${AI_INTERNAL_HTTP_TIMEOUT_MS:-8000}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
       OPENROUTER_APP_NAME: ${OPENROUTER_APP_NAME:-MentorAI}
-      OPENROUTER_SITE_URL: https://${DOMAIN:-mentorai.eastasia.cloudapp.azure.com}
+      OPENROUTER_SITE_URL: https://${DOMAIN:-mentorai.koreacentral.cloudapp.azure.com}
       OPENROUTER_TIMEOUT_MS: ${OPENROUTER_TIMEOUT_MS:-45000}
-      AI_MODEL_CHAT: ${AI_MODEL_CHAT:-google/gemini-2.5-flash}
-      AI_MODEL_REASONING: ${AI_MODEL_REASONING:-openai/gpt-4o-mini}
-      AI_MODEL_FALLBACK: ${AI_MODEL_FALLBACK:-openai/gpt-4o-mini}
-      AI_MODEL_EMBEDDING: ${AI_MODEL_EMBEDDING:-openai/text-embedding-3-small}
+      AI_MODEL_CHAT: ${AI_MODEL_CHAT:-gemini-3.5-flash-lite}
+      AI_MODEL_REASONING: ${AI_MODEL_REASONING:-gemini-3.8-flash}
+      AI_MODEL_FALLBACK: ${AI_MODEL_FALLBACK:-gemini-3.5-flash-lite}
+      AI_MODEL_EMBEDDING: ${AI_MODEL_EMBEDDING:-gemini-embedding-001}
       RAG_CHUNK_SIZE_TOKENS: ${RAG_CHUNK_SIZE_TOKENS:-600}
       RAG_CHUNK_OVERLAP_TOKENS: ${RAG_CHUNK_OVERLAP_TOKENS:-120}
       RAG_TOP_K: ${RAG_TOP_K:-6}

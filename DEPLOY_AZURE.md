@@ -1,7 +1,7 @@
 # Hướng dẫn Deploy MentorAI lên Azure VM (Ubuntu 24.04 + Docker Compose)
 
-- **Public IP:** `20.239.70.107`
-- **Domain:** `https://mentorai.eastasia.cloudapp.azure.com`
+- **Public IP:** `20.249.23.54`
+- **Domain:** `https://mentorai.koreacentral.cloudapp.azure.com`
 - **Database:** Neon PostgreSQL hiện có
 
 ---
@@ -39,7 +39,7 @@ icacls .\mentorai-key.pem /grant:r "$($env:USERNAME):(R)"
 3. Kết nối SSH vào máy ảo:
 
 ```powershell
-ssh -i .\mentorai-key.pem azureuser@20.239.70.107
+ssh -i .\mentorai-key.pem azureuser@20.249.23.54
 ```
 
 *(Lần đầu kết nối gõ `yes` rồi Enter.)*
@@ -84,10 +84,11 @@ nano .env
 ```
 
 3. Điền đầy đủ giá trị thật vào `.env` (copy từ các file `services/*/.env` ở máy local):
+
    - `AUTH_DATABASE_URL`, `ACADEMIC_DATABASE_URL`, `TASK_DATABASE_URL`, `AI_DATABASE_URL` (giữ đúng `?sslmode=require&schema=...`)
    - `JWT_ACCESS_SECRET` và `JWT_REFRESH_SECRET` (khớp nhau)
    - `SMTP_USER`, `SMTP_PASSWORD` (App Password 16 ký tự của Gmail), `EMAIL_FROM` *(hoặc cấu hình `RESEND_API_KEY` — bắt buộc phải có vì `NODE_ENV=production`)*
-   - `OPENROUTER_API_KEY`
+   - `OPENROUTER_API_KEY` (điền Google Gemini API key của bạn; mặc định dùng `OPENROUTER_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`)
 
    Lưu file trong `nano`: nhấn `Ctrl + O` → `Enter` → `Ctrl + X`.
 
@@ -99,7 +100,7 @@ nano .env
 docker compose up -d --build
 ```
 
-*(Lần build đầu mất khoảng 2–4 phút. Caddy sẽ tự động xin chứng chỉ SSL miễn phí từ Let's Encrypt cho `mentorai.eastasia.cloudapp.azure.com`.)*
+*(Lần build đầu mất khoảng 2–4 phút. Caddy sẽ tự động xin chứng chỉ SSL miễn phí từ Let's Encrypt cho `mentorai.koreacentral.cloudapp.azure.com`.)*
 
 ---
 
@@ -114,10 +115,10 @@ docker compose ps
 2. Kiểm tra API Gateway qua HTTPS:
 
 ```bash
-curl -i https://mentorai.eastasia.cloudapp.azure.com/health
+curl -i https://mentorai.koreacentral.cloudapp.azure.com/health
 ```
 
-3. Mở trình duyệt truy cập **`https://mentorai.eastasia.cloudapp.azure.com`** và kiểm tra đăng nhập, thời khóa biểu, upload tài liệu, và AI Chat (SSE streaming).
+3. Mở trình duyệt truy cập **`https://mentorai.koreacentral.cloudapp.azure.com`** và kiểm tra đăng nhập, thời khóa biểu, upload tài liệu, và AI Chat (SSE streaming).
 
 *(Lưu ý: nếu trước đó bạn đã tạo Neon DB nhưng chưa từng chạy schema lên DB mới, có thể chạy `npx prisma db push` từ thư mục từng service trên local trước khi dùng.)*
 
@@ -126,24 +127,25 @@ curl -i https://mentorai.eastasia.cloudapp.azure.com/health
 ## Các lệnh quản trị thường dùng (Day-2 Operations)
 
 - **Cập nhật code mới từ GitHub và deploy lại:**
+
   ```bash
   cd ~/mentorai
   git pull
   docker compose up -d --build
   ```
-
 - **Xem log realtime của tất cả hoặc 1 service:**
+
   ```bash
   docker compose logs -f
   docker compose logs -f api-gateway auth-user-service
   ```
-
 - **Khởi động lại 1 service sau khi sửa `.env`:**
+
   ```bash
   docker compose up -d
   ```
-
 - **Sao lưu thư mục tài liệu đã upload (`academic_uploads` volume):**
+
   ```bash
   docker run --rm -v mentorai_academic_uploads:/data -v $(pwd):/backup alpine tar czf /backup/academic_uploads_backup.tar.gz -C /data .
   ```

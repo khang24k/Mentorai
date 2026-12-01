@@ -1,4 +1,4 @@
-{$DOMAIN:mentorai.eastasia.cloudapp.azure.com} {
+{$DOMAIN:mentorai.koreacentral.cloudapp.azure.com} {
 	# SSE streaming & API requests via API Gateway (no buffering)
 	handle /api/* {
 		reverse_proxy api-gateway:8000 {
