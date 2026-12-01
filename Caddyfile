@@ -1,0 +1,26 @@
+{$DOMAIN:mentorai.eastasia.cloudapp.azure.com} {
+	# SSE streaming & API requests via API Gateway (no buffering)
+	handle /api/* {
+		reverse_proxy api-gateway:8000 {
+			flush_interval -1
+		}
+	}
+
+	# Public gateway healthcheck
+	handle /health {
+		reverse_proxy api-gateway:8000
+	}
+
+	# Block external access to internal service endpoints
+	handle /internal/* {
+		respond "Forbidden" 403
+	}
+
+	# Frontend React/Vite SPA
+	handle {
+		encode gzip zstd
+		root * /srv/web
+		try_files {path} /index.html
+		file_server
+	}
+}

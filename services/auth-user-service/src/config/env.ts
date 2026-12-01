@@ -38,7 +38,7 @@ if (nodeEnv !== 'development') {
 
 export const env = {
   NODE_ENV: nodeEnv,
-  PORT: Number.parseInt(process.env.AUTH_SERVICE_PORT || '8001', 10) || 8001,
+  PORT: Number.parseInt(process.env.AUTH_SERVICE_PORT || process.env.PORT || '8001', 10) || 8001,
   DATABASE_URL: process.env.DATABASE_URL,
   JWT_ACCESS_SECRET: jwtAccessSecret,
   JWT_REFRESH_SECRET: jwtRefreshSecret,

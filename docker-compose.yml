@@ -1,0 +1,197 @@
+services:
+  caddy:
+    build:
+      context: ./web-app
+      dockerfile: Dockerfile
+      args:
+        VITE_API_BASE_URL: /api/v1
+    container_name: mentorai-caddy
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      DOMAIN: ${DOMAIN:-mentorai.eastasia.cloudapp.azure.com}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    depends_on:
+      - api-gateway
+    networks:
+      - mentorai-net
+
+  api-gateway:
+    build:
+      context: ./services/api-gateway
+      dockerfile: Dockerfile
+    container_name: mentorai-api-gateway
+    restart: unless-stopped
+    expose:
+      - "8000"
+    environment:
+      NODE_ENV: production
+      PORT: "8000"
+      CORS_ORIGIN: https://${DOMAIN:-mentorai.eastasia.cloudapp.azure.com}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      AUTH_SERVICE_URL: http://auth-user-service:8001
+      ACADEMIC_SERVICE_URL: http://academic-service:8002
+      TASK_SERVICE_URL: http://task-service:8003
+      AI_SERVICE_URL: http://ai-assistant-service:8004
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-900000}
+      RATE_LIMIT_MAX: ${RATE_LIMIT_MAX:-1000}
+      AUTH_RATE_LIMIT_MAX: ${AUTH_RATE_LIMIT_MAX:-50}
+    depends_on:
+      auth-user-service:
+        condition: service_started
+      academic-service:
+        condition: service_started
+      task-service:
+        condition: service_started
+      ai-assistant-service:
+        condition: service_started
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8000/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+    networks:
+      - mentorai-net
+
+  auth-user-service:
+    build:
+      context: ./services/auth-user-service
+      dockerfile: Dockerfile
+    container_name: mentorai-auth-user-service
+    restart: unless-stopped
+    expose:
+      - "8001"
+    environment:
+      NODE_ENV: production
+      AUTH_SERVICE_PORT: "8001"
+      DATABASE_URL: ${AUTH_DATABASE_URL}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      JWT_REFRESH_SECRET: ${JWT_REFRESH_SECRET}
+      JWT_RESET_SECRET: ${JWT_RESET_SECRET:-${JWT_ACCESS_SECRET}}
+      JWT_ACCESS_EXPIRATION: ${JWT_ACCESS_EXPIRATION:-15m}
+      JWT_REFRESH_EXPIRATION: ${JWT_REFRESH_EXPIRATION:-7d}
+      JWT_RESET_EXPIRATION: ${JWT_RESET_EXPIRATION:-10m}
+      EMAIL_PROVIDER: ${EMAIL_PROVIDER:-smtp}
+      SMTP_HOST: ${SMTP_HOST:-smtp.gmail.com}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASSWORD: ${SMTP_PASSWORD:-}
+      RESEND_API_KEY: ${RESEND_API_KEY:-}
+      EMAIL_FROM: ${EMAIL_FROM:-}
+      RATE_LIMIT_WINDOW_MS: ${RATE_LIMIT_WINDOW_MS:-900000}
+      RATE_LIMIT_MAX_REQUESTS: ${AUTH_RATE_LIMIT_MAX_REQUESTS:-10}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8001/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - mentorai-net
+
+  academic-service:
+    build:
+      context: ./services/academic-service
+      dockerfile: Dockerfile
+    container_name: mentorai-academic-service
+    restart: unless-stopped
+    expose:
+      - "8002"
+    environment:
+      NODE_ENV: production
+      ACADEMIC_SERVICE_PORT: "8002"
+      DATABASE_URL: ${ACADEMIC_DATABASE_URL}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      UPLOAD_DIR: /app/uploads
+      MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-20}
+      AI_SERVICE_URL: http://ai-assistant-service:8004
+      AI_SYNC_TIMEOUT_MS: ${AI_SYNC_TIMEOUT_MS:-4000}
+    volumes:
+      - academic_uploads:/app/uploads
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8002/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - mentorai-net
+
+  task-service:
+    build:
+      context: ./services/task-service
+      dockerfile: Dockerfile
+    container_name: mentorai-task-service
+    restart: unless-stopped
+    expose:
+      - "8003"
+    environment:
+      NODE_ENV: production
+      TASK_SERVICE_PORT: "8003"
+      DATABASE_URL: ${TASK_DATABASE_URL}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      ACADEMIC_SERVICE_URL: http://academic-service:8002
+      INTERNAL_HTTP_TIMEOUT_MS: ${INTERNAL_HTTP_TIMEOUT_MS:-5000}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8003/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - mentorai-net
+
+  ai-assistant-service:
+    build:
+      context: ./services/ai-assistant-service
+      dockerfile: Dockerfile
+    container_name: mentorai-ai-assistant-service
+    restart: unless-stopped
+    expose:
+      - "8004"
+    environment:
+      NODE_ENV: production
+      AI_SERVICE_PORT: "8004"
+      DATABASE_URL: ${AI_DATABASE_URL}
+      JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
+      ACADEMIC_SERVICE_URL: http://academic-service:8002
+      TASK_SERVICE_URL: http://task-service:8003
+      INTERNAL_HTTP_TIMEOUT_MS: ${AI_INTERNAL_HTTP_TIMEOUT_MS:-8000}
+      OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://openrouter.ai/api/v1}
+      OPENROUTER_APP_NAME: ${OPENROUTER_APP_NAME:-MentorAI}
+      OPENROUTER_SITE_URL: https://${DOMAIN:-mentorai.eastasia.cloudapp.azure.com}
+      OPENROUTER_TIMEOUT_MS: ${OPENROUTER_TIMEOUT_MS:-45000}
+      AI_MODEL_CHAT: ${AI_MODEL_CHAT:-google/gemini-2.5-flash}
+      AI_MODEL_REASONING: ${AI_MODEL_REASONING:-openai/gpt-4o-mini}
+      AI_MODEL_FALLBACK: ${AI_MODEL_FALLBACK:-openai/gpt-4o-mini}
+      AI_MODEL_EMBEDDING: ${AI_MODEL_EMBEDDING:-openai/text-embedding-3-small}
+      RAG_CHUNK_SIZE_TOKENS: ${RAG_CHUNK_SIZE_TOKENS:-600}
+      RAG_CHUNK_OVERLAP_TOKENS: ${RAG_CHUNK_OVERLAP_TOKENS:-120}
+      RAG_TOP_K: ${RAG_TOP_K:-6}
+      RAG_AUTO_SYNC_DEBOUNCE_MS: ${RAG_AUTO_SYNC_DEBOUNCE_MS:-3000}
+      AI_MAX_TOOL_ITERATIONS: ${AI_MAX_TOOL_ITERATIONS:-5}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:8004/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    networks:
+      - mentorai-net
+
+volumes:
+  caddy_data:
+  caddy_config:
+  academic_uploads:
+
+networks:
+  mentorai-net:
+    driver: bridge

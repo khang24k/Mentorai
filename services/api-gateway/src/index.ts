@@ -14,6 +14,7 @@ import { proxyRoutes } from './routes/proxy.routes';
 import { logger } from './utils/logger';
 
 const app = express();
+app.set('trust proxy', 1);
 
 const corsOrigins =
   env.CORS_ORIGIN === '*'
