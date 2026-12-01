@@ -6,7 +6,9 @@ Native Android/iOS client built with Expo, React Native and TypeScript. It uses 
 
 - Secure sign-in, registration, password reset by email OTP, session restore and refresh-token rotation using Expo SecureStore.
 - Home summary and curriculum progress.
-- Task list, create, complete/reopen and delete.
+- A first-use home card points new users to their first task and calendar; curriculum setup is presented as optional until the user wants credit tracking.
+- Task workflow: search and filter by status, create/edit/complete/reopen/delete, set priority/course/deadline, and place a self-study block on the calendar with estimated duration.
+- Configure an in-app reminder relative to a task deadline while creating or editing it. This stores the reminder through the API; delivery as a push notification while the app is closed still requires a backend delivery worker and device-token registration.
 - Two-week agenda from the combined class schedule, deadlines and self-study calendar API.
 - Directly create a curriculum on the phone by entering program details and courses, grouped by semester and required/elective course group; review the course list before saving.
 - Add, edit and remove individual courses from an existing curriculum without uploading a spreadsheet.
@@ -14,7 +16,7 @@ Native Android/iOS client built with Expo, React Native and TypeScript. It uses 
 - AI conversation history and non-streaming chat through the existing JSON API.
 - Profile display/update and logout.
 
-Reminder records are not the same as operating-system notifications. This client does not claim to deliver push notifications while the app is closed; that requires a backend delivery worker and device-token registration. Curriculum spreadsheet upload, semester editing, grade editing, AI proposals/quizzes and mobile SSE streaming are also not in this MVP.
+Reminder records are not the same as operating-system notifications. This client does not claim to deliver push notifications while the app is closed; that requires a backend delivery worker and device-token registration. Personal recurring weekly events are not supported yet: academic timetable entries are attached to enrolled courses, while self-study blocks are individual task events. Curriculum spreadsheet upload, semester editing, grade editing, AI proposals/quizzes and mobile SSE streaming are also not in this MVP.
 
 ## Setup
 

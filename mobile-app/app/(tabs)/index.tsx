@@ -6,9 +6,10 @@ import { useSession } from '../../src/session/SessionContext';
 import { formatVietnamDate } from '../../src/utils/dates';
 import { Button, Card, Page, Title, colors, styles } from '../../src/ui';
 
-type Task = { id: string; title: string; dueDate?: string | null; status: string; priority?: string; courseName?: string | null };
+type Task = { id: string; title: string; dueDate?: string | null; status: string; priority?: string; courseName?: string | null; scheduledStart?: string | null };
 type Progress = { totalEarnedCredits?: number | null; totalRequiredCredits?: number | null };
 type StudyEvent = { id: string; title: string; type: string; startDateTime: string; endDateTime?: string | null; room?: string | null };
+type Curriculum = { name?: string; semesters?: unknown[] } | null;
 
 const shortcuts = [
   { href: '/(tabs)/calendar' as const, icon: '◷', title: 'Lịch học', detail: 'Lớp và deadline', tone: '#4CC8C0' },
@@ -22,6 +23,8 @@ export default function TodayScreen() {
   const [tasks, setTasks] = useState<Task[]>([]);
   const [events, setEvents] = useState<StudyEvent[]>([]);
   const [progress, setProgress] = useState<Progress | null>(null);
+  const [taskCount, setTaskCount] = useState(0);
+  const [hasCurriculum, setHasCurriculum] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
@@ -32,18 +35,22 @@ export default function TodayScreen() {
       const start = new Date();
       const end = new Date();
       end.setDate(end.getDate() + 7);
-      const [taskResponse, progressResponse, calendarResponse] = await Promise.all([
+      const [taskResult, progressResult, calendarResult, curriculumResult] = await Promise.allSettled([
         api.get<Task[]>('/tasks', { params: { sortBy: 'dueDate' } }),
         api.get<{ overview?: Progress }>('/academic/curriculum/progress'),
         api.get<{ events?: StudyEvent[] }>('/calendar/events', {
           params: { startDate: formatVietnamDate(start), endDate: formatVietnamDate(end) },
         }),
+        api.get<Curriculum>('/academic/curriculum'),
       ]);
-      setTasks(Array.isArray(taskResponse?.data) ? taskResponse.data.filter((task) => task.status !== 'DONE').slice(0, 4) : []);
-      setProgress(progressResponse?.data?.overview || null);
-      setEvents(Array.isArray(calendarResponse?.data?.events) ? calendarResponse.data.events.slice(0, 3) : []);
-    } catch (requestError) {
-      setError(errorMessage(requestError));
+      if (taskResult.status === 'fulfilled') {
+        const items = Array.isArray(taskResult.value?.data) ? taskResult.value.data : [];
+        setTaskCount(items.length);
+        setTasks(items.filter((task) => task.status !== 'DONE').slice(0, 4));
+      } else setError(errorMessage(taskResult.reason));
+      if (progressResult.status === 'fulfilled') setProgress(progressResult.value?.data?.overview || null);
+      if (calendarResult.status === 'fulfilled') setEvents(Array.isArray(calendarResult.value?.data?.events) ? calendarResult.value.data.events.slice(0, 3) : []);
+      if (curriculumResult.status === 'fulfilled') setHasCurriculum(Boolean(curriculumResult.value?.data));
     } finally {
       setLoading(false);
     }
@@ -76,7 +83,7 @@ export default function TodayScreen() {
         <Text style={{ color: colors.muted, fontSize: 15, lineHeight: 22 }}>Hôm nay mình cùng tiến thêm một chút nhé.</Text>
       </View>
 
-      <Card style={{ backgroundColor: '#1B1C38', borderColor: '#38345F', padding: 20, overflow: 'hidden' }}>
+      {required > 0 ? <Card style={{ backgroundColor: '#1B1C38', borderColor: '#38345F', padding: 20, overflow: 'hidden' }}>
         <View style={[styles.row, { alignItems: 'flex-start' }]}>
           <View style={{ flex: 1, gap: 8 }}>
             <Text style={{ color: '#B9B1FF', fontSize: 11, fontWeight: '900', letterSpacing: 1.1 }}>HÀNH TRÌNH HỌC TẬP</Text>
@@ -94,7 +101,16 @@ export default function TodayScreen() {
           <View style={{ height: '100%', width: `${progressPercent}%`, borderRadius: 8, backgroundColor: colors.primary }} />
         </View>
         <Text style={{ color: '#B9B8CC', fontSize: 11 }}>{progressPercent}% chặng đường đã hoàn thành</Text>
-      </Card>
+      </Card> : null}
+
+      {!loading && (taskCount === 0 || events.length === 0) ? <Card style={{ backgroundColor: '#191D31', borderColor: '#39365F', gap: 12 }}>
+        <Text style={{ color: '#B9B1FF', fontSize: 11, fontWeight: '900', letterSpacing: 1 }}>BẮT ĐẦU TỪ ĐÂY</Text>
+        <Text style={styles.heading}>Bạn không cần thiết lập mọi thứ ngay</Text>
+        <Text style={styles.small}>Tạo một việc cần làm trước. Sau đó thêm môn học hoặc xếp thời gian tự học khi bạn sẵn sàng.</Text>
+        {taskCount === 0 ? <Link href="/(tabs)/tasks" asChild><Pressable accessibilityRole="button" style={{ minHeight: 49, borderRadius: 15, backgroundColor: colors.primaryStrong, alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: '#FFFFFF', fontWeight: '900' }}>＋ Tạo việc đầu tiên</Text></Pressable></Link> : null}
+        {events.length === 0 ? <Link href="/(tabs)/calendar" asChild><Pressable accessibilityRole="button" style={{ minHeight: 46, borderRadius: 14, backgroundColor: colors.pale, borderWidth: 1, borderColor: '#49417E', alignItems: 'center', justifyContent: 'center' }}><Text style={{ color: colors.primary, fontWeight: '800' }}>Xem lịch và xếp giờ tự học →</Text></Pressable></Link> : null}
+        {!hasCurriculum ? <Link href="/(tabs)/academic" asChild><Pressable accessibilityRole="button" style={{ minHeight: 42, justifyContent: 'center' }}><Text style={{ color: colors.muted, fontSize: 12, textAlign: 'center' }}>Tùy chọn: thiết lập chương trình học để theo dõi tín chỉ</Text></Pressable></Link> : null}
+      </Card> : null}
 
       <View style={[styles.row, { marginTop: 2 }]}>
         <Text style={styles.heading}>Đi tới</Text>

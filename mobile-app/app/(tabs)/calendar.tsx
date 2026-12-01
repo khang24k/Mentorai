@@ -255,6 +255,13 @@ export default function CalendarScreen() {
         <Text style={{ color: colors.muted, fontSize: 11, alignSelf: 'center', marginLeft: 'auto' }}>{filteredEvents.length} mục</Text>
       </ScrollView>
 
+      <Link href={{ pathname: '/(tabs)/tasks', params: { scheduleDate: dateKey(selectedDate) } }} asChild>
+        <Pressable accessibilityRole="button" style={{ minHeight: 45, borderRadius: 14, borderWidth: 1, borderColor: '#49417E', backgroundColor: colors.pale, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 8 }}>
+          <Text style={{ color: colors.primary, fontSize: 17, fontWeight: '900' }}>＋</Text>
+          <Text style={{ color: colors.primary, fontWeight: '800' }}>Tạo task hoặc xếp giờ tự học</Text>
+        </Pressable>
+      </Link>
+
       {warning ? <Card><Text style={{ color: colors.amber, fontSize: 12, lineHeight: 18 }}>{warning}</Text></Card> : null}
       {datePickerOpen ? <DateTimePicker value={selectedDate} mode="date" display="default" onChange={onDateChange} /> : null}
       {loading ? <ActivityIndicator color={colors.primary} size="large" style={{ marginTop: 18 }} /> : error ? (
