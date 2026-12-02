@@ -414,108 +414,159 @@ export class CurriculumService {
 
     const warnings: string[] = [];
 
-    await prisma.$transaction(async (tx) => {
-      if (existing) {
-        await tx.curriculum.delete({ where: { id: existing.id } });
-      }
+    await prisma.$transaction(
+      async (tx) => {
+        if (existing) {
+          await tx.curriculum.delete({ where: { id: existing.id } });
+        }
 
-      const createdCurriculum = await tx.curriculum.create({
-        data: {
-          user_id: userId,
-          name: payload.name,
-          university: payload.university || null,
-          major: payload.major || null,
-          cohort: payload.cohort || null,
-          total_required_credits: totalRequired,
-          grading_scale: (payload.gradingScale || IUH_GRADING_SCALE) as any,
-          period_config: (payload.periodConfig || IUH_PERIOD_CONFIG) as any,
-          source_template_code: payload.sourceTemplateCode || null,
-        },
-      });
-
-      const subjectCodeToCourseId = new Map<string, bigint>();
-      const pendingPrereqs: Array<{
-        courseId: bigint;
-        courseSubjectCode: string;
-        prereqSubjectCode: string;
-        type: PrerequisiteType;
-      }> = [];
-
-      for (const semInput of payload.semesters) {
-        const createdSem = await tx.curriculumSemester.create({
+        const createdCurriculum = await tx.curriculum.create({
           data: {
-            curriculum_id: createdCurriculum.id,
-            semester_order: semInput.semesterOrder,
-            name: semInput.name || `Học kỳ ${semInput.semesterOrder}`,
+            user_id: userId,
+            name: payload.name,
+            university: payload.university || null,
+            major: payload.major || null,
+            cohort: payload.cohort || null,
+            total_required_credits: totalRequired,
+            grading_scale: (payload.gradingScale || IUH_GRADING_SCALE) as any,
+            period_config: (payload.periodConfig || IUH_PERIOD_CONFIG) as any,
+            source_template_code: payload.sourceTemplateCode || null,
           },
         });
 
-        for (let gIdx = 0; gIdx < semInput.groups.length; gIdx++) {
-          const grpInput = semInput.groups[gIdx];
-          const computedCompulsorySum = grpInput.courses.reduce((sum, c) => {
-            const { isConditional } = normalizeCourseNameAndConditional(c.name, c.isConditional);
-            return isConditional ? sum : sum + Math.max(0, Number(c.credits || 0));
-          }, 0);
-
-          const requiredCredits =
-            grpInput.groupType === 'ELECTIVE'
-              ? Math.max(0, Number(grpInput.requiredCredits || 0))
-              : grpInput.requiredCredits && grpInput.requiredCredits > 0
-                ? grpInput.requiredCredits
-                : computedCompulsorySum;
-
-          const createdGroup = await tx.curriculumGroup.create({
-            data: {
-              curriculum_semester_id: createdSem.id,
-              name: grpInput.name,
-              group_type:
-                grpInput.groupType === 'ELECTIVE'
-                  ? CurriculumGroupType.ELECTIVE
-                  : CurriculumGroupType.COMPULSORY,
-              required_credits: requiredCredits,
-              sort_order: grpInput.sortOrder ?? gIdx + 1,
+        const semesterOrderToId = new Map<number, bigint>();
+        if (payload.semesters.length > 0) {
+          const createdSemesters = await tx.curriculumSemester.createManyAndReturn({
+            data: payload.semesters.map((semInput) => ({
+              curriculum_id: createdCurriculum.id,
+              semester_order: semInput.semesterOrder,
+              name: semInput.name || `Học kỳ ${semInput.semesterOrder}`,
+            })),
+            select: {
+              id: true,
+              semester_order: true,
             },
           });
 
-          for (let cIdx = 0; cIdx < grpInput.courses.length; cIdx++) {
-            const cInput = grpInput.courses[cIdx];
+          for (const sem of createdSemesters) {
+            semesterOrderToId.set(sem.semester_order, sem.id);
+          }
+        }
+
+        const groupEntries: Array<{
+          courses: CurriculumCourseInput[];
+          data: {
+            curriculum_semester_id: bigint;
+            name: string;
+            group_type: CurriculumGroupType;
+            required_credits: number;
+            sort_order: number;
+          };
+        }> = [];
+
+        for (const semInput of payload.semesters) {
+          const semesterId = semesterOrderToId.get(semInput.semesterOrder);
+          if (!semesterId) continue;
+
+          for (let gIdx = 0; gIdx < semInput.groups.length; gIdx++) {
+            const grpInput = semInput.groups[gIdx];
+            const computedCompulsorySum = grpInput.courses.reduce((sum, c) => {
+              const { isConditional } = normalizeCourseNameAndConditional(c.name, c.isConditional);
+              return isConditional ? sum : sum + Math.max(0, Number(c.credits || 0));
+            }, 0);
+
+            const requiredCredits =
+              grpInput.groupType === 'ELECTIVE'
+                ? Math.max(0, Number(grpInput.requiredCredits || 0))
+                : grpInput.requiredCredits && grpInput.requiredCredits > 0
+                  ? grpInput.requiredCredits
+                  : computedCompulsorySum;
+
+            groupEntries.push({
+              courses: grpInput.courses,
+              data: {
+                curriculum_semester_id: semesterId,
+                name: grpInput.name,
+                group_type:
+                  grpInput.groupType === 'ELECTIVE'
+                    ? CurriculumGroupType.ELECTIVE
+                    : CurriculumGroupType.COMPULSORY,
+                required_credits: requiredCredits,
+                sort_order: grpInput.sortOrder ?? gIdx + 1,
+              },
+            });
+          }
+        }
+
+        const createdGroups =
+          groupEntries.length > 0
+            ? await tx.curriculumGroup.createManyAndReturn({
+                data: groupEntries.map((g) => g.data),
+                select: { id: true },
+              })
+            : [];
+
+        const seenSubjectCodes = new Set<string>();
+        const courseRows: Array<{
+          curriculum_id: bigint;
+          group_id: bigint;
+          subject_code: string;
+          course_code: string | null;
+          name: string;
+          credits: number;
+          theory_periods: number;
+          practice_periods: number;
+          is_conditional: boolean;
+          syllabus_url: string | null;
+          syllabus_summary: string | null;
+          sort_order: number;
+        }> = [];
+        const pendingPrereqs: Array<{
+          courseSubjectCode: string;
+          prereqSubjectCode: string;
+          type: PrerequisiteType;
+        }> = [];
+
+        for (let idx = 0; idx < groupEntries.length; idx++) {
+          const groupId = createdGroups[idx]?.id;
+          if (!groupId) continue;
+
+          const courses = groupEntries[idx].courses;
+          for (let cIdx = 0; cIdx < courses.length; cIdx++) {
+            const cInput = courses[cIdx];
             const subjectCode = String(cInput.subjectCode).trim();
 
-            if (subjectCodeToCourseId.has(subjectCode)) {
+            if (seenSubjectCodes.has(subjectCode)) {
               warnings.push(
                 `Mã môn học "${subjectCode}" xuất hiện trùng lặp trong khung chương trình, đã bỏ qua bản ghi trùng.`
               );
               continue;
             }
+            seenSubjectCodes.add(subjectCode);
 
             const { cleanName, isConditional } = normalizeCourseNameAndConditional(
               cInput.name,
               cInput.isConditional
             );
 
-            const createdCourse = await tx.curriculumCourse.create({
-              data: {
-                curriculum_id: createdCurriculum.id,
-                group_id: createdGroup.id,
-                subject_code: subjectCode,
-                course_code: cInput.courseCode ? String(cInput.courseCode).trim() : null,
-                name: cleanName,
-                credits: Math.max(0, Number(cInput.credits || 0)),
-                theory_periods: Math.max(0, Number(cInput.theoryPeriods || 0)),
-                practice_periods: Math.max(0, Number(cInput.practicePeriods || 0)),
-                is_conditional: isConditional,
-                syllabus_url: cInput.syllabusUrl || null,
-                syllabus_summary: cInput.syllabusSummary || null,
-                sort_order: cInput.sortOrder ?? cIdx + 1,
-              },
+            courseRows.push({
+              curriculum_id: createdCurriculum.id,
+              group_id: groupId,
+              subject_code: subjectCode,
+              course_code: cInput.courseCode ? String(cInput.courseCode).trim() : null,
+              name: cleanName,
+              credits: Math.max(0, Number(cInput.credits || 0)),
+              theory_periods: Math.max(0, Number(cInput.theoryPeriods || 0)),
+              practice_periods: Math.max(0, Number(cInput.practicePeriods || 0)),
+              is_conditional: isConditional,
+              syllabus_url: cInput.syllabusUrl || null,
+              syllabus_summary: cInput.syllabusSummary || null,
+              sort_order: cInput.sortOrder ?? cIdx + 1,
             });
-
-            subjectCodeToCourseId.set(subjectCode, createdCourse.id);
 
             const parsedPrereqs = parsePrerequisiteExpression(cInput.prerequisites);
             for (const p of parsedPrereqs) {
               pendingPrereqs.push({
-                courseId: createdCourse.id,
                 courseSubjectCode: subjectCode,
                 prereqSubjectCode: p.subjectCode,
                 type: p.type as PrerequisiteType,
@@ -523,42 +574,102 @@ export class CurriculumService {
             }
           }
         }
-      }
 
-      // Tạo các liên kết điều kiện (a/b/c) sau khi tất cả môn đã có ID
-      for (const item of pendingPrereqs) {
-        const reqId = subjectCodeToCourseId.get(item.prereqSubjectCode);
-        if (!reqId) {
-          warnings.push(
-            `Môn "${item.courseSubjectCode}" tham chiếu tới mã môn điều kiện "${item.prereqSubjectCode}" không có trong Niên giám.`
-          );
-          continue;
+        const subjectCodeToCourseId = new Map<string, bigint>();
+        if (courseRows.length > 0) {
+          const createdCourses = await tx.curriculumCourse.createManyAndReturn({
+            data: courseRows,
+            select: {
+              id: true,
+              subject_code: true,
+            },
+          });
+
+          for (const course of createdCourses) {
+            subjectCodeToCourseId.set(course.subject_code, course.id);
+          }
         }
-        if (reqId === item.courseId) {
-          continue;
-        }
-        await tx.curriculumPrerequisite.create({
-          data: {
-            course_id: item.courseId,
+
+        // Tạo các liên kết điều kiện (a/b/c) sau khi tất cả môn đã có ID
+        const seenPrereqPairs = new Set<string>();
+        const prereqRows: Array<{
+          course_id: bigint;
+          required_course_id: bigint;
+          type: PrerequisiteType;
+        }> = [];
+
+        for (const item of pendingPrereqs) {
+          const courseId = subjectCodeToCourseId.get(item.courseSubjectCode);
+          if (!courseId) continue;
+
+          const reqId = subjectCodeToCourseId.get(item.prereqSubjectCode);
+          if (!reqId) {
+            warnings.push(
+              `Môn "${item.courseSubjectCode}" tham chiếu tới mã môn điều kiện "${item.prereqSubjectCode}" không có trong Niên giám.`
+            );
+            continue;
+          }
+          if (reqId === courseId) {
+            continue;
+          }
+
+          const pairKey = `${courseId}:${reqId}`;
+          if (seenPrereqPairs.has(pairKey)) {
+            continue;
+          }
+          seenPrereqPairs.add(pairKey);
+
+          prereqRows.push({
+            course_id: courseId,
             required_course_id: reqId,
             type: item.type,
-          },
-        });
-      }
+          });
+        }
 
-      // Tự động kết nối lại các lớp môn học (Course) đã tạo trước đó theo subject_code
-      for (const [subCode, currCourseId] of subjectCodeToCourseId.entries()) {
-        await tx.course.updateMany({
-          where: {
-            user_id: userId,
-            subject_code: subCode,
-          },
-          data: {
-            curriculum_course_id: currCourseId,
-          },
-        });
+        if (prereqRows.length > 0) {
+          await tx.curriculumPrerequisite.createMany({
+            data: prereqRows,
+            skipDuplicates: true,
+          });
+        }
+
+        // Tự động kết nối lại các lớp môn học (Course) đã tạo trước đó theo subject_code
+        if (subjectCodeToCourseId.size > 0) {
+          const matchingCourses = await tx.course.findMany({
+            where: {
+              user_id: userId,
+              subject_code: {
+                in: Array.from(subjectCodeToCourseId.keys()),
+              },
+            },
+            select: {
+              subject_code: true,
+            },
+            distinct: ['subject_code'],
+          });
+
+          for (const matched of matchingCourses) {
+            if (!matched.subject_code) continue;
+            const currCourseId = subjectCodeToCourseId.get(matched.subject_code);
+            if (!currCourseId) continue;
+
+            await tx.course.updateMany({
+              where: {
+                user_id: userId,
+                subject_code: matched.subject_code,
+              },
+              data: {
+                curriculum_course_id: currCourseId,
+              },
+            });
+          }
+        }
+      },
+      {
+        maxWait: 10000,
+        timeout: 30000,
       }
-    });
+    );
 
     const curriculum = await this.getUserCurriculum(userId);
     return { curriculum, warnings };
