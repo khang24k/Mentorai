@@ -2,6 +2,7 @@ import React, { createContext, useCallback, useContext, useEffect, useMemo, useS
 import api from '../api/client';
 import type { UserRole } from '../types';
 import { tokenStorage } from './tokenStorage';
+import { cancelAllTaskReminderNotifications } from '../notifications/taskNotifications';
 
 export type MobileUser = {
   id?: string;
@@ -39,7 +40,10 @@ export function SessionProvider({ children }: React.PropsWithChildren) {
   }, []);
 
   useEffect(() => {
-    const unsubscribe = tokenStorage.subscribe(() => setUser(null));
+    const unsubscribe = tokenStorage.subscribe(() => {
+      setUser(null);
+      void cancelAllTaskReminderNotifications();
+    });
     void (async () => {
       try {
         await refreshProfile();

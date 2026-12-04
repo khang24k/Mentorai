@@ -1,6 +1,6 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
-import { useFocusEffect, useLocalSearchParams } from 'expo-router';
+import { router, useFocusEffect, useLocalSearchParams } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import api, { errorMessage } from '../../src/api/client';
 import { TaskFormModal } from '../../src/components/tasks/TaskFormModal';
@@ -19,6 +19,7 @@ import {
   styles,
 } from '../../src/ui';
 import { normalizeSearchText } from '../../src/utils/dates';
+import { syncTaskReminderNotifications } from '../../src/notifications/taskNotifications';
 
 type ViewTab = 'kanban' | 'list';
 type SortOption = 'default' | 'dueDate' | 'priority';
@@ -47,7 +48,10 @@ const formatDateTime = (value?: string | null) =>
     : '';
 
 export default function TasksScreen() {
-  const { scheduleDate } = useLocalSearchParams<{ scheduleDate?: string }>();
+  const { scheduleDate, taskId: notificationTaskId } = useLocalSearchParams<{
+    scheduleDate?: string;
+    taskId?: string;
+  }>();
   const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [courses, setCourses] = useState<AcademicCourse[]>([]);
   const [loading, setLoading] = useState(true);
@@ -76,7 +80,9 @@ export default function TasksScreen() {
         api.get<AcademicCourse[]>('/academic/courses'),
       ]);
       if (taskResult.status === 'fulfilled') {
-        setTasks(Array.isArray(taskResult.value?.data) ? taskResult.value.data : []);
+        const nextTasks = Array.isArray(taskResult.value?.data) ? taskResult.value.data : [];
+        setTasks(nextTasks);
+        void syncTaskReminderNotifications(nextTasks);
       } else {
         setError(errorMessage(taskResult.reason));
       }
@@ -94,6 +100,14 @@ export default function TasksScreen() {
       void load(false);
     }, [load])
   );
+
+  useEffect(() => {
+    if (typeof notificationTaskId !== 'string' || loading) return;
+    if (tasks.some((task) => task.id === notificationTaskId)) {
+      setReminderTaskId(notificationTaskId);
+      router.setParams({ taskId: undefined });
+    }
+  }, [notificationTaskId, loading, tasks]);
 
   const normalizedQuery = normalizeSearchText(query);
 
@@ -172,7 +186,9 @@ export default function TasksScreen() {
         onPress: async () => {
           try {
             await api.delete(`/tasks/${task.id}`);
-            setTasks((prev) => prev.filter((item) => item.id !== task.id));
+            const remainingTasks = tasks.filter((item) => item.id !== task.id);
+            setTasks(remainingTasks);
+            void syncTaskReminderNotifications(remainingTasks);
           } catch (err) {
             Alert.alert('Không xóa được nhiệm vụ', errorMessage(err));
           }

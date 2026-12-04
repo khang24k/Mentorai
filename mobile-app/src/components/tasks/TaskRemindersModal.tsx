@@ -3,6 +3,10 @@ import { Feather } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { Pressable, Text, View } from 'react-native';
 import api, { errorMessage } from '../../api/client';
+import {
+  cancelTaskReminderNotification,
+  scheduleTaskReminderNotification,
+} from '../../notifications/taskNotifications';
 import type { ReminderChannel, TaskItem, TaskReminder } from '../../types';
 import { Badge, Button, Card, Field, FilterChip, ModalSheet, colors, styles } from '../../ui';
 
@@ -20,15 +24,15 @@ const QUICK_OFFSETS = [
 ];
 
 const CHANNELS: Array<{ value: ReminderChannel; label: string }> = [
-  { value: 'IN_APP', label: 'Trong ứng dụng' },
-  { value: 'EMAIL', label: 'Email' },
-  { value: 'PUSH', label: 'Thông báo đẩy' },
+  { value: 'IN_APP', label: 'Thiết bị (cục bộ)' },
+  { value: 'EMAIL', label: 'Email (đang chờ triển khai)' },
+  { value: 'PUSH', label: 'Push (chưa hỗ trợ)' },
 ];
 
 const CHANNEL_LABELS: Record<ReminderChannel, string> = {
-  IN_APP: 'Trong ứng dụng',
-  EMAIL: 'Email',
-  PUSH: 'Thông báo đẩy',
+  IN_APP: 'Thiết bị (cục bộ)',
+  EMAIL: 'Email (chưa hỗ trợ)',
+  PUSH: 'Push (chưa hỗ trợ)',
 };
 
 export function TaskRemindersModal({ visible, task, onClose, onChanged }: Props) {
@@ -38,20 +42,38 @@ export function TaskRemindersModal({ visible, task, onClose, onChanged }: Props)
   const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
 
   if (!task) return null;
 
   const reminders = task.reminders || [];
 
+  const scheduleOnDevice = async (reminder: TaskReminder) => {
+    const result = await scheduleTaskReminderNotification(task, reminder);
+    if (result.status === 'permission-denied') {
+      setNotice('Đã lưu nhắc nhở, nhưng quyền thông báo đang tắt. Hãy bật quyền cho MentorAI trong Cài đặt thiết bị.');
+    } else if (result.status === 'past') {
+      setNotice('Đã lưu nhắc nhở, nhưng thời điểm nhắc đã qua nên thiết bị không thể phát thông báo.');
+    } else if (result.status === 'failed') {
+      setNotice(`Đã lưu nhắc nhở, nhưng chưa lập được thông báo trên thiết bị: ${result.message}`);
+    } else if (result.status === 'unsupported') {
+      setNotice('Nhắc nhở đã lưu. Thông báo trên thiết bị chỉ hỗ trợ ứng dụng Android/iOS.');
+    } else if (result.status === 'remote-channel-pending') {
+      setNotice('Cấu hình nhắc đã lưu, nhưng kênh Email/Push cần dịch vụ gửi phía máy chủ; hiện chỉ kênh Thiết bị (cục bộ) phát thông báo.');
+    }
+  };
+
   const handleQuickAdd = async (offsetMinutes: number) => {
     setBusy(true);
     setError('');
+    setNotice('');
     try {
-      await api.post(`/tasks/${task.id}/reminders`, {
+      const response = await api.post<TaskReminder>(`/tasks/${task.id}/reminders`, {
         offsetMinutes,
         channel,
         message: message.trim() || null,
       });
+      if (response.data) await scheduleOnDevice(response.data);
       setMessage('');
       await onChanged();
     } catch (err) {
@@ -64,12 +86,19 @@ export function TaskRemindersModal({ visible, task, onClose, onChanged }: Props)
   const handleCustomAdd = async () => {
     setBusy(true);
     setError('');
+    setNotice('');
+    if (customDate.getTime() <= Date.now()) {
+      setError('Thời gian nhắc cần nằm trong tương lai.');
+      setBusy(false);
+      return;
+    }
     try {
-      await api.post(`/tasks/${task.id}/reminders`, {
+      const response = await api.post<TaskReminder>(`/tasks/${task.id}/reminders`, {
         remindAt: customDate.toISOString(),
         channel,
         message: message.trim() || null,
       });
+      if (response.data) await scheduleOnDevice(response.data);
       setMessage('');
       await onChanged();
     } catch (err) {
@@ -82,8 +111,16 @@ export function TaskRemindersModal({ visible, task, onClose, onChanged }: Props)
   const handleToggle = async (reminder: TaskReminder) => {
     setBusy(true);
     setError('');
+    setNotice('');
     try {
-      await api.put(`/tasks/reminders/${reminder.id}`, { isEnabled: !reminder.isEnabled });
+      const response = await api.put<TaskReminder>(`/tasks/reminders/${reminder.id}`, {
+        isEnabled: !reminder.isEnabled,
+      });
+      const updatedReminder = response.data || { ...reminder, isEnabled: !reminder.isEnabled };
+      if (updatedReminder.isEnabled) await scheduleOnDevice(updatedReminder);
+      else if (!(await cancelTaskReminderNotification(reminder.id))) {
+        setNotice('Đã tắt nhắc trên máy chủ, nhưng chưa xóa được lịch cục bộ. Hãy tải lại danh sách nhiệm vụ để đồng bộ.');
+      }
       await onChanged();
     } catch (err) {
       setError(errorMessage(err));
@@ -95,9 +132,14 @@ export function TaskRemindersModal({ visible, task, onClose, onChanged }: Props)
   const handleDelete = async (reminderId: string) => {
     setBusy(true);
     setError('');
+    setNotice('');
     try {
       await api.delete(`/tasks/reminders/${reminderId}`);
+      const cancelled = await cancelTaskReminderNotification(reminderId);
       await onChanged();
+      if (!cancelled) {
+        setNotice('Đã xóa nhắc trên máy chủ, nhưng chưa xóa được lịch cục bộ. Hãy tải lại danh sách nhiệm vụ để đồng bộ.');
+      }
     } catch (err) {
       setError(errorMessage(err));
     } finally {
@@ -127,6 +169,9 @@ export function TaskRemindersModal({ visible, task, onClose, onChanged }: Props)
     >
       <View style={{ gap: 6 }}>
         <Text style={styles.label}>Kênh nhận nhắc</Text>
+        <Text style={styles.small}>
+          Chỉ kênh Thiết bị (cục bộ) lên lịch thông báo trên máy này, kể cả khi ứng dụng đóng. Email/Push từ máy chủ chưa được triển khai. Cần cấp quyền thông báo.
+        </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
           {CHANNELS.map((item) => (
             <FilterChip
@@ -223,6 +268,7 @@ export function TaskRemindersModal({ visible, task, onClose, onChanged }: Props)
       </Card>
 
       {error ? <Text style={styles.error}>{error}</Text> : null}
+      {notice ? <Text style={styles.small}>{notice}</Text> : null}
 
       <View style={{ gap: 8, marginTop: 2 }}>
         <Text style={styles.heading}>Danh sách nhắc nhở ({reminders.length})</Text>
