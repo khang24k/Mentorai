@@ -8,7 +8,7 @@ Native Android/iOS client built with Expo, React Native and TypeScript. It uses 
 - Home summary and curriculum progress.
 - A first-use home card points new users to their first task and calendar; curriculum setup is presented as optional until the user wants credit tracking.
 - Task workflow: search and filter by status, create/edit/complete/reopen/delete, set priority/course/deadline, and place a self-study block on the calendar with estimated duration.
-- Configure an in-app reminder relative to a task deadline while creating or editing it. This stores the reminder through the API; delivery as a push notification while the app is closed still requires a backend delivery worker and device-token registration.
+- Configure a reminder relative to a task deadline or at a custom time. `IN_APP` reminders are scheduled as local Android/iOS notifications on this device, including while the app is closed. The app requests notification permission when active local reminders need scheduling and reconciles schedules with the server when the task list is loaded. Tapping a reminder opens its task.
 - Two-week agenda from the combined class schedule, deadlines and self-study calendar API.
 - Directly create a curriculum on the phone by entering program details and courses, grouped by semester and required/elective course group; review the course list before saving.
 - Add, edit and remove individual courses from an existing curriculum without uploading a spreadsheet.
@@ -16,7 +16,9 @@ Native Android/iOS client built with Expo, React Native and TypeScript. It uses 
 - AI conversation history and non-streaming chat through the existing JSON API.
 - Profile display/update and logout.
 
-Reminder records are not the same as operating-system notifications. This client does not claim to deliver push notifications while the app is closed; that requires a backend delivery worker and device-token registration. Personal recurring weekly events are not supported yet: academic timetable entries are attached to enrolled courses, while self-study blocks are individual task events. Curriculum spreadsheet upload, semester editing, grade editing, AI proposals/quizzes and mobile SSE streaming are also not in this MVP.
+Local notifications apply to the `IN_APP` reminder channel, are stored by the operating system on the current device, and survive app restarts. They are not remote push: reminders created on another device are scheduled here the next time the mobile task list syncs. Email and remote push channels are saved as preferences but delivery is not implemented. Notifications require the user to grant the OS permission. Personal recurring weekly events are not supported yet: academic timetable entries are attached to enrolled courses, while self-study blocks are individual task events. Curriculum spreadsheet upload and mobile SSE streaming are also not in this MVP.
+
+Because `expo-notifications` includes native code, install a newly built APK after this feature is added; an APK built before the dependency was added cannot load notification support. Expo Go supports local notifications for development, but it cannot verify remote push delivery.
 
 ## Setup
 

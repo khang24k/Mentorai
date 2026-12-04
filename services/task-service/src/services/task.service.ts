@@ -239,7 +239,7 @@ export class TaskService {
       offset_minutes: r.offsetMinutes ?? null,
       channel: r.channel || ReminderChannel.IN_APP,
       message: r.message?.trim() || null,
-      is_enabled: r.isEnabled ?? true,
+      is_enabled: status === TaskStatus.DONE ? false : r.isEnabled ?? true,
     }));
 
     const created = await prisma.task.create({
@@ -278,6 +278,7 @@ export class TaskService {
   async updateTask(userId: bigint, taskId: bigint, input: UpdateTaskInput) {
     const existing = await prisma.task.findUnique({
       where: { id: taskId },
+      include: { reminders: true },
     });
 
     if (!existing || existing.user_id !== userId) {
@@ -298,6 +299,37 @@ export class TaskService {
         : existing.scheduled_end;
 
     assertValidScheduleRange(nextScheduledStart, nextScheduledEnd);
+
+    const nextDueDate =
+      input.dueDate !== undefined
+        ? input.dueDate
+          ? new Date(input.dueDate)
+          : null
+        : existing.due_date;
+    const dueDateChanged =
+      input.dueDate !== undefined &&
+      (nextDueDate?.getTime() ?? null) !== (existing.due_date?.getTime() ?? null);
+    const completingTask =
+      input.status === TaskStatus.DONE && existing.status !== TaskStatus.DONE;
+
+    const reminderUpdates = completingTask
+      ? existing.reminders
+          .filter((reminder) => reminder.is_enabled)
+          .map((reminder) => ({ where: { id: reminder.id }, data: { is_enabled: false } }))
+      : dueDateChanged
+        ? existing.reminders
+            .filter((reminder) => reminder.is_enabled && reminder.offset_minutes !== null)
+            .map((reminder) => ({
+              where: { id: reminder.id },
+              data: nextDueDate
+                ? {
+                    remind_at: new Date(
+                      nextDueDate.getTime() - reminder.offset_minutes! * 60 * 1000
+                    ),
+                  }
+                : { is_enabled: false },
+            }))
+        : [];
 
     let nextCompletedAt: Date | null | undefined = undefined;
     if (input.status !== undefined && input.status !== existing.status) {
@@ -320,18 +352,14 @@ export class TaskService {
           input.description !== undefined ? input.description?.trim() || null : undefined,
         status: input.status,
         priority: input.priority,
-        due_date:
-          input.dueDate !== undefined
-            ? input.dueDate
-              ? new Date(input.dueDate)
-              : null
-            : undefined,
+        due_date: input.dueDate !== undefined ? nextDueDate : undefined,
         scheduled_start: input.scheduledStart !== undefined ? nextScheduledStart : undefined,
         scheduled_end: input.scheduledEnd !== undefined ? nextScheduledEnd : undefined,
         estimated_minutes:
           input.estimatedMinutes !== undefined ? input.estimatedMinutes : undefined,
         sort_order: input.sortOrder !== undefined ? input.sortOrder : undefined,
         completed_at: nextCompletedAt,
+        reminders: reminderUpdates.length > 0 ? { update: reminderUpdates } : undefined,
       },
       include: {
         reminders: {
@@ -370,6 +398,10 @@ export class TaskService {
         status,
         sort_order: sortOrder !== undefined ? sortOrder : undefined,
         completed_at: nextCompletedAt,
+        reminders:
+          status === TaskStatus.DONE && existing.status !== TaskStatus.DONE
+            ? { updateMany: { where: { is_enabled: true }, data: { is_enabled: false } } }
+            : undefined,
       },
       include: {
         reminders: {
@@ -490,6 +522,10 @@ export class TaskService {
       throw new AppError(404, 'ERR_TASK_NOT_FOUND', 'Không tìm thấy nhiệm vụ.');
     }
 
+    if (task.status === TaskStatus.DONE) {
+      throw new AppError(400, 'ERR_TASK_ALREADY_DONE', 'Không thể bật nhắc nhở cho nhiệm vụ đã hoàn thành.');
+    }
+
     const remindAt = resolveReminderAt(input, task.due_date);
 
     const created = await prisma.taskReminder.create({
@@ -525,6 +561,10 @@ export class TaskService {
 
     if (!existing || existing.user_id !== userId) {
       throw new AppError(404, 'ERR_TASK_REMINDER_NOT_FOUND', 'Không tìm thấy nhắc nhở.');
+    }
+
+    if (input.isEnabled === true && existing.task.status === TaskStatus.DONE) {
+      throw new AppError(400, 'ERR_TASK_ALREADY_DONE', 'Hãy mở lại nhiệm vụ trước khi bật nhắc nhở.');
     }
 
     let nextRemindAt = existing.remind_at;
