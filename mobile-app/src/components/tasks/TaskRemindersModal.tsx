@@ -25,13 +25,13 @@ const QUICK_OFFSETS = [
 
 const CHANNELS: Array<{ value: ReminderChannel; label: string }> = [
   { value: 'IN_APP', label: 'Thiết bị (cục bộ)' },
-  { value: 'EMAIL', label: 'Email (đang chờ triển khai)' },
+  { value: 'EMAIL', label: 'Email' },
   { value: 'PUSH', label: 'Push (chưa hỗ trợ)' },
 ];
 
 const CHANNEL_LABELS: Record<ReminderChannel, string> = {
   IN_APP: 'Thiết bị (cục bộ)',
-  EMAIL: 'Email (chưa hỗ trợ)',
+  EMAIL: 'Email',
   PUSH: 'Push (chưa hỗ trợ)',
 };
 
@@ -58,8 +58,10 @@ export function TaskRemindersModal({ visible, task, onClose, onChanged }: Props)
       setNotice(`Đã lưu nhắc nhở, nhưng chưa lập được thông báo trên thiết bị: ${result.message}`);
     } else if (result.status === 'unsupported') {
       setNotice('Nhắc nhở đã lưu. Thông báo trên thiết bị chỉ hỗ trợ ứng dụng Android/iOS.');
-    } else if (result.status === 'remote-channel-pending') {
-      setNotice('Cấu hình nhắc đã lưu, nhưng kênh Email/Push cần dịch vụ gửi phía máy chủ; hiện chỉ kênh Thiết bị (cục bộ) phát thông báo.');
+    } else if (result.status === 'remote-channel-pending' && reminder.channel === 'EMAIL') {
+      setNotice('Đã lưu nhắc qua Email. Máy chủ sẽ gửi khi đến giờ; cần cấu hình dịch vụ email phía backend.');
+    } else if (result.status === 'remote-channel-pending' && reminder.channel === 'PUSH') {
+      setNotice('Đã lưu nhắc nhở, nhưng thông báo Push chưa được cấu hình.');
     }
   };
 
@@ -170,7 +172,7 @@ export function TaskRemindersModal({ visible, task, onClose, onChanged }: Props)
       <View style={{ gap: 6 }}>
         <Text style={styles.label}>Kênh nhận nhắc</Text>
         <Text style={styles.small}>
-          Chỉ kênh Thiết bị (cục bộ) lên lịch thông báo trên máy này, kể cả khi ứng dụng đóng. Email/Push từ máy chủ chưa được triển khai. Cần cấp quyền thông báo.
+          Kênh Thiết bị lên lịch thông báo cục bộ trên máy này. Kênh Email gửi thư khi đến giờ nhắc (cần cấu hình email trên máy chủ). Push chưa được hỗ trợ.
         </Text>
         <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 7 }}>
           {CHANNELS.map((item) => (

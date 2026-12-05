@@ -41,5 +41,10 @@ export const env = {
     /\/+$/,
     ''
   ),
+  AUTH_USER_SERVICE_URL: (process.env.AUTH_USER_SERVICE_URL || 'http://localhost:8001').replace(
+    /\/+$/,
+    ''
+  ),
+  INTERNAL_SERVICE_TOKEN: process.env.INTERNAL_SERVICE_TOKEN || '',
   INTERNAL_HTTP_TIMEOUT_MS: internalHttpTimeoutMs,
 };

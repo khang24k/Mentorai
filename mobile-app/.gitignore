@@ -5,6 +5,8 @@ node_modules/
 
 # Expo
 .expo/
+.expo-curriculum-check/
+.claude/
 dist/
 web-build/
 expo-env.d.ts

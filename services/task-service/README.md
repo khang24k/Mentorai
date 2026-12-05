@@ -33,6 +33,8 @@ Phục vụ các tác vụ: *Quản lý Deadline & Thiết lập nhắc nhở*.
 | `PUT` | `/api/v1/tasks/reminders/{reminderId}` | Cập nhật hoặc bật/tắt cấu hình nhắc nhở. |
 | `DELETE` | `/api/v1/tasks/reminders/{reminderId}` | Xóa nhắc nhở. |
 
+Nhắc nhở `EMAIL` được task-service kiểm tra mỗi phút. Khi đến hạn, task-service gọi internal endpoint của auth-user-service để gửi tới email tài khoản. Cần cấu hình `AUTH_USER_SERVICE_URL` và cùng giá trị `INTERNAL_SERVICE_TOKEN` ở cả hai service. SMTP/Resend được cấu hình ở auth-user-service như mục Email.
+
 ---
 
 ### 2.3. Nhóm API Lịch biểu & Thống kê hiệu suất (`/api/v1/calendar`, `/api/v1/tasks/analytics`)
@@ -60,6 +62,7 @@ Các API nội bộ chỉ giao tiếp trong mạng Docker/Kubernetes giữa các
 | Service đích | Phương thức & Endpoint nội bộ | Mục đích sử dụng |
 | :--- | :--- | :--- |
 | `academic-service` | `GET /internal/academic/users/{userId}/schedule` | Lấy lịch học cố định trên trường của sinh viên để gộp vào API Lịch biểu tổng hợp (`GET /api/v1/calendar/events`). |
+| `auth-user-service` | `POST /internal/task-reminders/email` | Gửi email nhắc việc khi reminder đến hạn; xác thực bằng `X-Internal-Service-Token`. |
 
 ---
 
@@ -74,7 +77,7 @@ services/task-service/
 │   ├── controllers/     # task, calendar, internal
 │   ├── middlewares/     # auth, validation, error
 │   ├── routes/          # task.routes, calendar.routes, internal.routes
-│   ├── services/        # task, calendar, academic-client, internal
+│   ├── services/        # task, calendar, academic-client, internal, email worker
 │   ├── types/
 │   ├── utils/           # logger, date.util
 │   └── index.ts
