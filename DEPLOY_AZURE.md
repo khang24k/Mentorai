@@ -88,6 +88,7 @@ nano .env
    - `AUTH_DATABASE_URL`, `ACADEMIC_DATABASE_URL`, `TASK_DATABASE_URL`, `AI_DATABASE_URL` (giữ đúng `?sslmode=require&schema=...`)
    - `JWT_ACCESS_SECRET` và `JWT_REFRESH_SECRET` (khớp nhau)
    - `SMTP_USER`, `SMTP_PASSWORD` (App Password 16 ký tự của Gmail), `EMAIL_FROM` *(hoặc cấu hình `RESEND_API_KEY` — bắt buộc phải có vì `NODE_ENV=production`)*
+   - `INTERNAL_SERVICE_TOKEN` (chuỗi bí mật dài, dùng chung giữa task-service và auth-user-service để gửi email reminder nội bộ)
    - `OPENROUTER_API_KEY` (điền Google Gemini API key của bạn; mặc định dùng `OPENROUTER_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai`)
 
    Lưu file trong `nano`: nhấn `Ctrl + O` → `Enter` → `Ctrl + X`.

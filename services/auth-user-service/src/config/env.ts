@@ -53,6 +53,7 @@ export const env = {
   SMTP_PORT: smtpPort,
   SMTP_USER: smtpUser,
   SMTP_PASSWORD: smtpPassword,
+  INTERNAL_SERVICE_TOKEN: process.env.INTERNAL_SERVICE_TOKEN || '',
   RATE_LIMIT_WINDOW_MS: Number.parseInt(process.env.RATE_LIMIT_WINDOW_MS || '900000', 10) || 900_000,
   RATE_LIMIT_MAX_REQUESTS: Number.parseInt(process.env.RATE_LIMIT_MAX_REQUESTS || '10', 10) || 10,
 };

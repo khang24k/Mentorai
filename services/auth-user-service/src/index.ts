@@ -7,6 +7,7 @@ import prisma from './config/database';
 import { errorMiddleware } from './middlewares/error.middleware';
 import authRoutes from './routes/auth.routes';
 import userRoutes from './routes/user.routes';
+import internalRoutes from './routes/internal.routes';
 import { ApiResponse } from './types';
 import { logger } from './utils/logger';
 
@@ -45,6 +46,7 @@ app.get('/health', async (_req: Request, res: Response) => {
 
 app.use('/api/v1/auth', authRoutes);
 app.use('/api/v1/users', userRoutes);
+app.use('/internal', internalRoutes);
 
 app.use((req: Request, res: Response<ApiResponse>) => {
   res.status(404).json({

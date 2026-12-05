@@ -12,6 +12,7 @@ import {
   Card,
   EmptyBox,
   FilterChip,
+  ModalSheet,
   Page,
   SegmentedControl,
   Title,
@@ -23,6 +24,7 @@ import { syncTaskReminderNotifications } from '../../src/notifications/taskNotif
 
 type ViewTab = 'kanban' | 'list';
 type SortOption = 'default' | 'dueDate' | 'priority';
+type FilterSheet = 'priority' | 'course' | null;
 
 const STATUS_META: Record<TaskStatus, { label: string; tone: 'slate' | 'sky' | 'green' }> = {
   TODO: { label: 'Cần làm', tone: 'slate' },
@@ -47,6 +49,48 @@ const formatDateTime = (value?: string | null) =>
       })
     : '';
 
+const filterButtonStyle = (selected: boolean) => ({
+  flex: 1 as const,
+  minWidth: 0,
+  minHeight: 42,
+  flexDirection: 'row' as const,
+  alignItems: 'center' as const,
+  gap: 7,
+  paddingHorizontal: 11,
+  borderRadius: 12,
+  borderWidth: 1,
+  borderColor: selected ? colors.skyBorder : colors.line,
+  backgroundColor: selected ? colors.primaryLight : colors.card,
+});
+
+const filterButtonTextStyle = (selected: boolean) => ({
+  flex: 1,
+  minWidth: 0,
+  fontSize: 12,
+  fontWeight: '600' as const,
+  color: selected ? colors.primaryDeep : colors.inkSub,
+});
+
+const filterOptionStyle = (selected: boolean) => ({
+  minHeight: 44,
+  flexDirection: 'row' as const,
+  alignItems: 'center' as const,
+  justifyContent: 'space-between' as const,
+  gap: 12,
+  paddingHorizontal: 12,
+  paddingVertical: 9,
+  borderRadius: 11,
+  borderWidth: 1,
+  borderColor: selected ? colors.skyBorder : colors.line,
+  backgroundColor: selected ? colors.primaryLight : colors.card,
+});
+
+const filterOptionTextStyle = (selected: boolean) => ({
+  fontSize: 13,
+  fontWeight: selected ? '700' as const : '500' as const,
+  color: selected ? colors.primaryDeep : colors.inkSub,
+});
+
 export default function TasksScreen() {
   const { scheduleDate, taskId: notificationTaskId } = useLocalSearchParams<{
     scheduleDate?: string;
@@ -65,6 +109,8 @@ export default function TasksScreen() {
   const [filterCourseId, setFilterCourseId] = useState('');
   const [sortBy, setSortBy] = useState<SortOption>('default');
   const [query, setQuery] = useState('');
+  const [filterSheet, setFilterSheet] = useState<FilterSheet>(null);
+  const [courseQuery, setCourseQuery] = useState('');
 
   const [formOpen, setFormOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<TaskItem | null>(null);
@@ -164,6 +210,13 @@ export default function TasksScreen() {
     () => tasks.find((t) => t.id === reminderTaskId) || null,
     [tasks, reminderTaskId]
   );
+  const selectedCourseName = courses.find((course) => course.id === filterCourseId)?.name;
+  const filteredCourses = useMemo(() => {
+    const normalized = normalizeSearchText(courseQuery);
+    return normalized
+      ? courses.filter((course) => normalizeSearchText(course.name).includes(normalized))
+      : courses;
+  }, [courses, courseQuery]);
 
   const changeStatus = async (task: TaskItem, nextStatus: TaskStatus) => {
     if (task.status === nextStatus) return;
@@ -257,49 +310,142 @@ export default function TasksScreen() {
         ) : null}
       </View>
 
-      <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
-        <FilterChip
-          label="Mọi ưu tiên"
-          selected={filterPriority === 'ALL'}
-          onPress={() => setFilterPriority('ALL')}
-        />
-        {(['HIGH', 'MEDIUM', 'LOW'] as const).map((p) => (
-          <FilterChip
-            key={p}
-            label={`Ưu tiên ${PRIORITY_META[p].label.toLowerCase()}`}
-            selected={filterPriority === p}
-            onPress={() => setFilterPriority(p)}
-          />
-        ))}
-        <FilterChip
-          label="Xếp: Hạn chót"
-          selected={sortBy === 'dueDate'}
-          onPress={() => setSortBy((s) => (s === 'dueDate' ? 'default' : 'dueDate'))}
-        />
-        <FilterChip
-          label="Xếp: Ưu tiên"
-          selected={sortBy === 'priority'}
-          onPress={() => setSortBy((s) => (s === 'priority' ? 'default' : 'priority'))}
-        />
-      </ScrollView>
+      <View style={{ flexDirection: 'row', gap: 8 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={`Lọc theo ưu tiên: ${filterPriority === 'ALL' ? 'Mọi ưu tiên' : PRIORITY_META[filterPriority].label}`}
+          onPress={() => setFilterSheet('priority')}
+          style={filterButtonStyle(filterPriority !== 'ALL')}
+        >
+          <Feather name="flag" size={15} color={filterPriority !== 'ALL' ? colors.primary : colors.muted} />
+          <Text numberOfLines={1} style={filterButtonTextStyle(filterPriority !== 'ALL')}>
+            {filterPriority === 'ALL' ? 'Mọi ưu tiên' : PRIORITY_META[filterPriority].label}
+          </Text>
+          <Feather name="chevron-down" size={15} color={colors.muted} />
+        </Pressable>
+        {courses.length > 0 ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Lọc theo môn học: ${selectedCourseName || 'Tất cả môn'}`}
+            onPress={() => {
+              setCourseQuery('');
+              setFilterSheet('course');
+            }}
+            style={filterButtonStyle(Boolean(filterCourseId))}
+          >
+            <Feather name="book-open" size={15} color={filterCourseId ? colors.primary : colors.muted} />
+            <Text numberOfLines={1} style={filterButtonTextStyle(Boolean(filterCourseId))}>
+              {selectedCourseName || 'Tất cả môn'}
+            </Text>
+            <Feather name="chevron-down" size={15} color={colors.muted} />
+          </Pressable>
+        ) : null}
+      </View>
 
-      {courses.length > 0 ? (
-        <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={{ gap: 7 }}>
-          <FilterChip
-            label="Tất cả môn"
-            selected={!filterCourseId}
-            onPress={() => setFilterCourseId('')}
+      <ModalSheet
+        visible={filterSheet === 'priority'}
+        title="Lọc theo ưu tiên"
+        subtitle="Áp dụng cho danh sách nhiệm vụ bên dưới"
+        onClose={() => setFilterSheet(null)}
+      >
+        {([
+          { value: 'ALL' as const, label: 'Mọi ưu tiên' },
+          ...(['HIGH', 'MEDIUM', 'LOW'] as const).map((value) => ({
+            value,
+            label: `Ưu tiên ${PRIORITY_META[value].label.toLowerCase()}`,
+          })),
+        ]).map((option) => {
+          const selected = filterPriority === option.value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              onPress={() => {
+                setFilterPriority(option.value);
+                setFilterSheet(null);
+              }}
+              style={filterOptionStyle(selected)}
+            >
+              <Text style={filterOptionTextStyle(selected)}>{option.label}</Text>
+              {selected ? <Feather name="check" size={17} color={colors.primary} /> : null}
+            </Pressable>
+          );
+        })}
+        <Text style={{ fontSize: 13, fontWeight: '700', color: colors.inkSub, marginTop: 6 }}>
+          Sắp xếp nhiệm vụ
+        </Text>
+        {([
+          { value: 'default' as const, label: 'Mặc định' },
+          { value: 'dueDate' as const, label: 'Hạn chót gần nhất' },
+          { value: 'priority' as const, label: 'Ưu tiên cao trước' },
+        ]).map((option) => {
+          const selected = sortBy === option.value;
+          return (
+            <Pressable
+              key={option.value}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              onPress={() => setSortBy(option.value)}
+              style={filterOptionStyle(selected)}
+            >
+              <Text style={filterOptionTextStyle(selected)}>{option.label}</Text>
+              {selected ? <Feather name="check" size={17} color={colors.primary} /> : null}
+            </Pressable>
+          );
+        })}
+      </ModalSheet>
+
+      <ModalSheet
+        visible={filterSheet === 'course'}
+        title="Lọc theo môn học"
+        subtitle={`${courses.length} môn học · chọn một môn để lọc nhiệm vụ`}
+        onClose={() => setFilterSheet(null)}
+      >
+        <View style={{
+          flexDirection: 'row', alignItems: 'center', gap: 8, backgroundColor: colors.card,
+          borderWidth: 1, borderColor: colors.lineInput, borderRadius: 12, minHeight: 42, paddingHorizontal: 12,
+        }}>
+          <Feather name="search" size={15} color={colors.placeholder} />
+          <TextInput
+            value={courseQuery}
+            onChangeText={setCourseQuery}
+            placeholder="Tìm môn học..."
+            placeholderTextColor={colors.placeholder}
+            returnKeyType="search"
+            style={{ flex: 1, fontSize: 13, color: colors.ink, paddingVertical: 9 }}
           />
-          {courses.map((course) => (
-            <FilterChip
-              key={course.id}
-              label={course.name}
-              selected={filterCourseId === course.id}
-              onPress={() => setFilterCourseId(course.id)}
-            />
-          ))}
-        </ScrollView>
-      ) : null}
+          {courseQuery ? (
+            <Pressable onPress={() => setCourseQuery('')} hitSlop={8} accessibilityLabel="Xóa tìm kiếm môn học">
+              <Feather name="x" size={15} color={colors.muted} />
+            </Pressable>
+          ) : null}
+        </View>
+        {[
+          { id: '', name: 'Tất cả môn' },
+          ...filteredCourses.map((course) => ({ id: course.id, name: course.name })),
+        ].map((option) => {
+          const selected = filterCourseId === option.id;
+          return (
+            <Pressable
+              key={option.id || 'all-courses'}
+              accessibilityRole="radio"
+              accessibilityState={{ checked: selected }}
+              onPress={() => {
+                setFilterCourseId(option.id);
+                setFilterSheet(null);
+              }}
+              style={filterOptionStyle(selected)}
+            >
+              <Text numberOfLines={2} style={[filterOptionTextStyle(selected), { flex: 1 }]}>{option.name}</Text>
+              {selected ? <Feather name="check" size={17} color={colors.primary} /> : null}
+            </Pressable>
+          );
+        })}
+        {filteredCourses.length === 0 ? (
+          <Text style={styles.small}>Không tìm thấy môn học phù hợp.</Text>
+        ) : null}
+      </ModalSheet>
 
       {activeTab === 'kanban' ? (
         <View style={{ flexDirection: 'row', gap: 6 }}>

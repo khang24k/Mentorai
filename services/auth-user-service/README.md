@@ -43,7 +43,15 @@
 | `GET` | `/api/v1/users/admin/users` | JWT / `X-User-Id` (`ADMIN`) | Danh sách người dùng có tìm kiếm, lọc vai trò (`ALL`/`USER`/`ADMIN`) và phân trang. |
 | `PATCH` | `/api/v1/users/admin/users/:id/role` | JWT / `X-User-Id` (`ADMIN`) | Đổi vai trò người dùng (`USER` \| `ADMIN`), chặn tự hạ quyền hoặc gỡ admin cuối cùng. |
 
-### 3.3. Kiểm tra trạng thái (`/health`)
+### 3.3. Internal API
+
+| Phương thức & Endpoint nội bộ | Service gọi | Mục đích |
+|---|---|---|
+| `POST /internal/task-reminders/email` | `task-service` | Tra email người dùng theo `userId` và gửi thư nhắc nhiệm vụ qua SMTP hoặc Resend. Chỉ chấp nhận request có `X-Internal-Service-Token`. |
+
+Đặt `INTERNAL_SERVICE_TOKEN` giống nhau ở auth-user-service và task-service. Endpoint này chỉ dùng nội bộ, không public qua API Gateway. Cấu hình email dùng các biến `EMAIL_PROVIDER`, `SMTP_*`, `EMAIL_FROM` hoặc `RESEND_API_KEY`.
+
+### 3.4. Kiểm tra trạng thái (`/health`)
 - `GET /health` thực hiện `SELECT 1` trên Neon PostgreSQL để xác nhận kết nối Database sẵn sàng (`200 ok` / `503 degraded`).
 
 ---

@@ -9,6 +9,7 @@ import calendarRoutes from './routes/calendar.routes';
 import internalRoutes from './routes/internal.routes';
 import taskRoutes from './routes/task.routes';
 import { logger } from './utils/logger';
+import { startTaskReminderEmailWorker } from './services/task-reminder-email.worker';
 
 // Hỗ trợ tuần tự hóa BigInt sang JSON an toàn
 (BigInt.prototype as any).toJSON = function () {
@@ -54,8 +55,10 @@ app.use(notFoundHandler);
 app.use(errorMiddleware);
 
 let server: ReturnType<Express['listen']> | undefined;
+let stopReminderEmailWorker: (() => void) | undefined;
 
 const startServer = () => {
+  stopReminderEmailWorker = startTaskReminderEmailWorker();
   server = app.listen(env.PORT, () => {
     logger.info(`Task Service is running on port ${env.PORT}`);
     logger.info(`Environment: ${env.NODE_ENV}`);
@@ -64,6 +67,7 @@ const startServer = () => {
 
 const shutdown = async (signal: string) => {
   logger.info(`Received ${signal}. Shutting down gracefully...`);
+  stopReminderEmailWorker?.();
   if (server) {
     server.close(async () => {
       logger.info('HTTP server closed.');
