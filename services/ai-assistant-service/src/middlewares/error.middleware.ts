@@ -77,6 +77,16 @@ export const errorMiddleware = (
     });
   }
 
+  if (err?.name === 'TimeoutError' || err?.code === 'ABORT_ERR') {
+    return res.status(504).json({
+      success: false,
+      error: {
+        code: 'ERR_AI_TIMEOUT',
+        message: 'Yêu cầu tới dịch vụ AI quá thời gian chờ. Vui lòng thử lại sau.',
+      },
+    });
+  }
+
   return res.status(500).json({
     success: false,
     error: {

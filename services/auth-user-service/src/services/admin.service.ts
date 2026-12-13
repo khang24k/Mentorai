@@ -2,6 +2,7 @@ import prisma from '../config/database';
 import { Prisma } from '../generated/client';
 import { AppError } from '../middlewares/error.middleware';
 import {
+  AdminDeletedUserResult,
   AdminOverviewStats,
   AdminUserListQuery,
   AdminUserListResult,
@@ -131,6 +132,62 @@ export class AdminService {
       });
 
       return serializeUser(updatedUser);
+    });
+  }
+
+  /** Soft-delete a user account and revoke all active sessions, guarding self-delete and last admin. */
+  static async deleteUser(
+    actorUserId: bigint,
+    targetUserId: bigint
+  ): Promise<AdminDeletedUserResult> {
+    if (actorUserId === targetUserId) {
+      throw new AppError(
+        400,
+        'ERR_ADMIN_SELF_DELETE',
+        'Không thể tự xóa tài khoản của chính mình.'
+      );
+    }
+
+    return prisma.$transaction(async (tx) => {
+      const targetUser = await tx.user.findFirst({
+        where: { id: targetUserId, deleted_at: null },
+      });
+
+      if (!targetUser) {
+        throw new AppError(404, 'ERR_USER_003', 'User not found');
+      }
+
+      if (targetUser.role === 'ADMIN') {
+        const adminCount = await tx.user.count({
+          where: { role: 'ADMIN', deleted_at: null },
+        });
+        if (adminCount <= 1) {
+          throw new AppError(
+            400,
+            'ERR_ADMIN_LAST_ADMIN',
+            'Hệ thống phải có ít nhất một quản trị viên.'
+          );
+        }
+      }
+
+      await tx.refreshToken.deleteMany({
+        where: { user_id: targetUser.id },
+      });
+
+      const deletedAt = new Date();
+      await tx.user.update({
+        where: { id: targetUser.id },
+        data: {
+          deleted_at: deletedAt,
+          reset_token: null,
+          reset_expires: null,
+        },
+      });
+
+      return {
+        id: targetUser.id.toString(),
+        deletedAt,
+      };
     });
   }
 }

@@ -37,11 +37,23 @@ const taskReminderSchema = Joi.object({
   message: Joi.string().trim().max(255).allow(null, '').optional(),
 });
 
+const verifyPasswordSchema = Joi.object({
+  userId: Joi.string().pattern(/^\d+$/).required(),
+  password: Joi.string().min(1).max(128).required(),
+});
+
 router.post(
   '/task-reminders/email',
   requireInternalToken,
   validate(taskReminderSchema),
   InternalController.sendTaskReminder
+);
+
+router.post(
+  '/auth/verify-password',
+  requireInternalToken,
+  validate(verifyPasswordSchema),
+  InternalController.verifyPassword
 );
 
 export default router;

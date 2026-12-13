@@ -112,8 +112,12 @@ services:
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET}
       UPLOAD_DIR: /app/uploads
       MAX_FILE_SIZE_MB: ${MAX_FILE_SIZE_MB:-20}
+      AUTH_USER_SERVICE_URL: http://auth-user-service:8001
+      TASK_SERVICE_URL: http://task-service:8003
       AI_SERVICE_URL: http://ai-assistant-service:8004
       AI_SYNC_TIMEOUT_MS: ${AI_SYNC_TIMEOUT_MS:-4000}
+      INTERNAL_HTTP_TIMEOUT_MS: ${INTERNAL_HTTP_TIMEOUT_MS:-8000}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
     volumes:
       - academic_uploads:/app/uploads
     healthcheck:
@@ -167,15 +171,24 @@ services:
       ACADEMIC_SERVICE_URL: http://academic-service:8002
       TASK_SERVICE_URL: http://task-service:8003
       INTERNAL_HTTP_TIMEOUT_MS: ${AI_INTERNAL_HTTP_TIMEOUT_MS:-8000}
+      INTERNAL_SERVICE_TOKEN: ${INTERNAL_SERVICE_TOKEN:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_API_KEY_2: ${AI_API_KEY_2:-}
+      AI_API_KEY_3: ${AI_API_KEY_3:-}
+      AI_API_KEYS: ${AI_API_KEYS:-}
+      AI_API_BASE_URL: ${AI_API_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
+      AI_TIMEOUT_MS: ${AI_TIMEOUT_MS:-45000}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-https://generativelanguage.googleapis.com/v1beta/openai}
-      OPENROUTER_APP_NAME: ${OPENROUTER_APP_NAME:-MentorAI}
-      OPENROUTER_SITE_URL: https://${DOMAIN:-mentorai.koreacentral.cloudapp.azure.com}
-      OPENROUTER_TIMEOUT_MS: ${OPENROUTER_TIMEOUT_MS:-45000}
+      OPENROUTER_BASE_URL: ${OPENROUTER_BASE_URL:-}
+      OPENROUTER_TIMEOUT_MS: ${OPENROUTER_TIMEOUT_MS:-}
       AI_MODEL_CHAT: ${AI_MODEL_CHAT:-gemini-3.5-flash-lite}
       AI_MODEL_REASONING: ${AI_MODEL_REASONING:-gemini-3.8-flash}
-      AI_MODEL_FALLBACK: ${AI_MODEL_FALLBACK:-gemini-3.5-flash-lite}
+      AI_MODEL_FALLBACK: ${AI_MODEL_FALLBACK:-gemini-2.5-flash,gemini-2.5-flash-lite}
+      AI_MODEL_CHAT_FALLBACKS: ${AI_MODEL_CHAT_FALLBACKS:-gemini-2.5-flash-lite,gemini-2.5-flash,gemini-3.8-flash}
+      AI_MODEL_REASONING_FALLBACKS: ${AI_MODEL_REASONING_FALLBACKS:-gemini-3.5-flash-lite,gemini-2.5-flash,gemini-2.5-pro}
       AI_MODEL_EMBEDDING: ${AI_MODEL_EMBEDDING:-gemini-embedding-001}
+      AI_KEY_COOLDOWN_RATE_LIMIT_MS: ${AI_KEY_COOLDOWN_RATE_LIMIT_MS:-60000}
+      AI_KEY_COOLDOWN_TRANSIENT_MS: ${AI_KEY_COOLDOWN_TRANSIENT_MS:-30000}
       RAG_CHUNK_SIZE_TOKENS: ${RAG_CHUNK_SIZE_TOKENS:-600}
       RAG_CHUNK_OVERLAP_TOKENS: ${RAG_CHUNK_OVERLAP_TOKENS:-120}
       RAG_TOP_K: ${RAG_TOP_K:-6}

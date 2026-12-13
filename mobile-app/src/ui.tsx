@@ -68,11 +68,13 @@ export function Page({
   refreshing,
   onRefresh,
   scrollEnabled = true,
+  scrollRef,
 }: React.PropsWithChildren<{
   style?: StyleProp<ViewStyle>;
   refreshing?: boolean;
   onRefresh?: () => void;
   scrollEnabled?: boolean;
+  scrollRef?: React.RefObject<React.ComponentRef<typeof ScrollView> | null>;
 }>) {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -82,6 +84,7 @@ export function Page({
   return (
     <SafeAreaView style={styles.safeArea} edges={['top', 'left', 'right']}>
       <ScrollView
+        ref={scrollRef}
         style={styles.page}
         scrollEnabled={scrollEnabled}
         contentContainerStyle={[
@@ -575,12 +578,14 @@ export function ModalSheet({
   title,
   subtitle,
   onClose,
+  footer,
   children,
 }: React.PropsWithChildren<{
   visible: boolean;
   title: string;
   subtitle?: string;
   onClose: () => void;
+  footer?: React.ReactNode;
 }>) {
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -642,18 +647,33 @@ export function ModalSheet({
             </Pressable>
           </View>
           <ScrollView
+            style={{ flexShrink: 1 }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
             showsVerticalScrollIndicator={false}
             contentContainerStyle={{
               paddingHorizontal: 18,
               paddingTop: 16,
-              paddingBottom: Math.max(24, insets.bottom + 16),
+              paddingBottom: footer ? 16 : Math.max(24, insets.bottom + 16),
               gap: 12,
             }}
           >
             {children}
           </ScrollView>
+          {footer ? (
+            <View
+              style={{
+                backgroundColor: colors.card,
+                borderTopWidth: 1,
+                borderTopColor: colors.line,
+                paddingHorizontal: 18,
+                paddingTop: 12,
+                paddingBottom: Math.max(16, insets.bottom + 10),
+              }}
+            >
+              {footer}
+            </View>
+          ) : null}
         </View>
       </KeyboardAvoidingView>
     </Modal>

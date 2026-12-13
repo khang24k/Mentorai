@@ -42,6 +42,7 @@
 | `GET` | `/api/v1/users/admin/overview` | JWT / `X-User-Id` (`ADMIN`) | Lấy thống kê tổng quan tài khoản và phiên đăng nhập hoạt động. |
 | `GET` | `/api/v1/users/admin/users` | JWT / `X-User-Id` (`ADMIN`) | Danh sách người dùng có tìm kiếm, lọc vai trò (`ALL`/`USER`/`ADMIN`) và phân trang. |
 | `PATCH` | `/api/v1/users/admin/users/:id/role` | JWT / `X-User-Id` (`ADMIN`) | Đổi vai trò người dùng (`USER` \| `ADMIN`), chặn tự hạ quyền hoặc gỡ admin cuối cùng. |
+| `DELETE` | `/api/v1/users/admin/users/:id` | JWT / `X-User-Id` (`ADMIN`) | Xóa mềm tài khoản người dùng (`deleted_at`), thu hồi toàn bộ phiên đăng nhập; chặn tự xóa hoặc xóa admin cuối cùng. |
 
 ### 3.3. Internal API
 

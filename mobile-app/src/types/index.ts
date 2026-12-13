@@ -151,6 +151,36 @@ export interface AcademicCourse {
   schedules?: AcademicSchedule[];
 }
 
+export interface GradeComponent {
+  id?: string;
+  name: string;
+  weightPercent: number;
+  score: number | null;
+  scores?: number[];
+  isFinalExam: boolean;
+  sortOrder: number;
+  notes?: string | null;
+}
+
+export interface GradeScaleRule {
+  minScore10: number;
+  maxScore10: number;
+  letterGrade: string;
+  gpa4: number;
+  isPass: boolean;
+}
+
+export interface CourseGradesData {
+  components?: GradeComponent[];
+  totalWeight?: number;
+  currentProvisionalAverage10?: number | null;
+  finalScore10?: number | null;
+  finalScore4?: number | null;
+  letterGrade?: string | null;
+  isPass?: boolean | null;
+  gradingScale?: GradeScaleRule[];
+}
+
 export type CurriculumGroupType = 'COMPULSORY' | 'ELECTIVE';
 export type PrerequisiteType = 'PREVIOUS' | 'PREREQUISITE' | 'COREQUISITE';
 

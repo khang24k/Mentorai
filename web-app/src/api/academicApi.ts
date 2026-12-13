@@ -20,6 +20,12 @@ export type { AcademicCourse, AcademicSchedule, AcademicSemester, GradeComponent
 export interface SaveCurriculumResponse {
   curriculum: CurriculumData;
   warnings: string[];
+  resetPerformed?: boolean;
+}
+
+export interface CurriculumResetConfirmation {
+  confirmReset?: boolean;
+  password?: string;
 }
 
 export interface EnrollCoursesResponse {
@@ -62,28 +68,42 @@ export const academicApi = {
       { templateCode }
     ),
 
-  applyCurriculumTemplate: (templateCode: string) =>
+  applyCurriculumTemplate: (templateCode: string, resetConfirm?: CurriculumResetConfirmation) =>
     axiosClient.post<unknown, ApiResponse<SaveCurriculumResponse>>('/academic/curriculum', {
       templateCode,
       replaceExisting: true,
+      ...(resetConfirm?.confirmReset
+        ? { confirmReset: true, password: resetConfirm.password || '' }
+        : {}),
     }),
 
-  saveCurriculum: (payload: Record<string, unknown>) =>
+  saveCurriculum: (
+    payload: Record<string, unknown>,
+    resetConfirm?: CurriculumResetConfirmation
+  ) =>
     axiosClient.post<unknown, ApiResponse<SaveCurriculumResponse>>('/academic/curriculum', {
       ...payload,
       replaceExisting: true,
+      ...(resetConfirm?.confirmReset
+        ? { confirmReset: true, password: resetConfirm.password || '' }
+        : {}),
     }),
 
   importCurriculum: (
     file: File,
-    metadata: { name?: string; university?: string; major?: string; cohort?: string } = {}
+    metadata: { name?: string; university?: string; major?: string; cohort?: string } = {},
+    options?: CurriculumResetConfirmation & { replaceExisting?: boolean }
   ) => {
     const form = new FormData();
     form.append('file', file);
     Object.entries(metadata).forEach(([key, value]) => {
       if (value?.trim()) form.append(key, value.trim());
     });
-    form.append('replaceExisting', 'false');
+    form.append('replaceExisting', options?.replaceExisting ? 'true' : 'false');
+    if (options?.confirmReset) {
+      form.append('confirmReset', 'true');
+      form.append('password', options.password || '');
+    }
     return axiosClient.post<unknown, ApiResponse<unknown>>('/academic/curriculum', form, {
       headers: { 'Content-Type': 'multipart/form-data' },
     });

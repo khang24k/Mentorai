@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import { Feather } from '@expo/vector-icons';
 import axios from 'axios';
 import { Pressable, Text, TextInput, View } from 'react-native';
@@ -127,13 +127,24 @@ export function CoursePickerModal({
 
   const normalizedQuery = normalizeSearchText(searchQuery);
 
-  const matchesSearch = (item: FlattenedCurriculumCourse) => {
-    if (!normalizedQuery) return true;
-    const haystack = normalizeSearchText(
-      `${item.course.subjectCode} ${item.course.courseCode || ''} ${item.course.name} ${item.groupName}`
-    );
-    return haystack.includes(normalizedQuery);
-  };
+  const matchesSearch = useCallback(
+    (item: FlattenedCurriculumCourse) => {
+      if (!normalizedQuery) return true;
+      const haystack = normalizeSearchText(
+        `${item.course.subjectCode} ${item.course.courseCode || ''} ${item.course.name} ${item.groupName}`
+      );
+      return haystack.includes(normalizedQuery);
+    },
+    [normalizedQuery]
+  );
+
+  const recommendedCurriculumSemester = useMemo(
+    () =>
+      semester
+        ? (curriculum?.semesters.find((sem) => sem.semesterOrder === semester.termOrder) ?? null)
+        : null,
+    [curriculum, semester]
+  );
 
   const recommendedCourses = useMemo(
     () =>
@@ -142,8 +153,120 @@ export function CoursePickerModal({
             (item) => item.semesterOrder === semester.termOrder && matchesSearch(item)
           )
         : [],
-    [allCurriculumCourses, semester, normalizedQuery]
+    [allCurriculumCourses, semester, matchesSearch]
   );
+
+  const { recommendedGroupSections, recommendedCreditSummary } = useMemo(() => {
+    if (!recommendedCurriculumSemester) {
+      return {
+        recommendedGroupSections: [] as Array<{
+          id: string;
+          name: string;
+          groupType: CurriculumGroupType;
+          requiredCredits: number;
+          activeCredits: number;
+          conditionalCredits: number;
+          enrolledOrSelectedCondCredits: number;
+          listedTotalCredits: number;
+          filteredItems: FlattenedCurriculumCourse[];
+        }>,
+        recommendedCreditSummary: {
+          hasCompulsory: false,
+          compulsoryRequired: 0,
+          compulsoryActive: 0,
+          compulsoryConditional: 0,
+          hasElective: false,
+          electiveRequired: 0,
+          electiveActive: 0,
+        },
+      };
+    }
+
+    let hasCompulsory = false;
+    let compulsoryRequired = 0;
+    let compulsoryActive = 0;
+    let compulsoryConditional = 0;
+    let hasElective = false;
+    let electiveRequired = 0;
+    let electiveActive = 0;
+
+    const sections = recommendedCurriculumSemester.groups
+      .map((grp) => {
+        let enrolledNonCondCredits = 0;
+        let selectedNonCondCredits = 0;
+        let conditionalCredits = 0;
+        let enrolledOrSelectedCondCredits = 0;
+        let listedTotalCredits = 0;
+
+        for (const course of grp.courses) {
+          listedTotalCredits += course.credits;
+          const inCurrent = Boolean(enrollmentStatusMap.get(course.id)?.inCurrentSemester);
+          const isSelected = selectedIds.has(course.id);
+
+          if (course.isConditional) {
+            conditionalCredits += course.credits;
+            if (inCurrent || isSelected) {
+              enrolledOrSelectedCondCredits += course.credits;
+            }
+          } else {
+            if (inCurrent) {
+              enrolledNonCondCredits += course.credits;
+            } else if (isSelected) {
+              selectedNonCondCredits += course.credits;
+            }
+          }
+        }
+
+        const activeCredits = enrolledNonCondCredits + selectedNonCondCredits;
+
+        if (grp.groupType === 'ELECTIVE') {
+          hasElective = true;
+          electiveRequired += grp.requiredCredits;
+          electiveActive += activeCredits;
+        } else {
+          hasCompulsory = true;
+          compulsoryRequired += grp.requiredCredits;
+          compulsoryActive += activeCredits;
+          compulsoryConditional += conditionalCredits;
+        }
+
+        const filteredItems: FlattenedCurriculumCourse[] = grp.courses
+          .map((course) => ({
+            course,
+            semesterOrder: recommendedCurriculumSemester.semesterOrder,
+            semesterName: recommendedCurriculumSemester.name,
+            groupName: grp.name,
+            groupType: grp.groupType,
+          }))
+          .filter(matchesSearch);
+
+        return {
+          id: grp.id,
+          name: grp.name,
+          groupType: grp.groupType,
+          requiredCredits: grp.requiredCredits,
+          activeCredits,
+          conditionalCredits,
+          enrolledOrSelectedCondCredits,
+          listedTotalCredits,
+          filteredItems,
+        };
+      })
+      .filter((sec) => sec.filteredItems.length > 0);
+
+    return {
+      recommendedGroupSections: sections,
+      recommendedCreditSummary: {
+        hasCompulsory,
+        compulsoryRequired,
+        compulsoryActive,
+        compulsoryConditional,
+        hasElective,
+        electiveRequired,
+        electiveActive,
+      },
+    };
+  }, [recommendedCurriculumSemester, enrollmentStatusMap, selectedIds, matchesSearch]);
 
   const otherCourses = useMemo(
     () =>
@@ -152,15 +275,24 @@ export function CoursePickerModal({
             (item) => item.semesterOrder !== semester.termOrder && matchesSearch(item)
           )
         : [],
-    [allCurriculumCourses, semester, normalizedQuery]
+    [allCurriculumCourses, semester, matchesSearch]
   );
 
-  const selectedCredits = useMemo(() => {
+  const selectedCreditBreakdown = useMemo(() => {
     let total = 0;
+    let compulsory = 0;
+    let elective = 0;
     for (const item of allCurriculumCourses) {
-      if (selectedIds.has(item.course.id)) total += item.course.credits;
+      if (selectedIds.has(item.course.id)) {
+        total += item.course.credits;
+        if (item.groupType === 'ELECTIVE') {
+          elective += item.course.credits;
+        } else {
+          compulsory += item.course.credits;
+        }
+      }
     }
-    return total;
+    return { total, compulsory, elective };
   }, [allCurriculumCourses, selectedIds]);
 
   if (!semester) return null;
@@ -328,12 +460,45 @@ export function CoursePickerModal({
     );
   };
 
+  const modalFooter =
+    mode === 'curriculum' && curriculum ? (
+      <View style={{ gap: 8 }}>
+        {selectedIds.size > 0 ? (
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+            <Badge
+              label={`Bắt buộc: ${selectedCreditBreakdown.compulsory} TC`}
+              tone="sky"
+              mono
+            />
+            <Badge
+              label={`Tự chọn: ${selectedCreditBreakdown.elective} TC`}
+              tone="violet"
+              mono
+            />
+          </View>
+        ) : null}
+        <Button
+          title={`Thêm ${selectedIds.size} môn (${selectedCreditBreakdown.total} tín chỉ)`}
+          disabled={selectedIds.size === 0}
+          loading={submitting}
+          onPress={handleEnrollSelected}
+        />
+      </View>
+    ) : mode === 'custom' ? (
+      <Button
+        title="Thêm môn vào học kỳ"
+        loading={submitting}
+        onPress={handleEnrollCustom}
+      />
+    ) : undefined;
+
   return (
     <ModalSheet
       visible={visible}
       title={`Thêm môn vào ${semester.name}`}
       subtitle={`Học kỳ thứ ${semester.termOrder} · chọn từ niên giám hoặc nhập môn ngoài.`}
       onClose={onClose}
+      footer={modalFooter}
     >
       <SegmentedControl
         items={[
@@ -418,10 +583,100 @@ export function CoursePickerModal({
                   </Pressable>
                 ) : null}
               </View>
+              {recommendedCurriculumSemester &&
+              (recommendedCreditSummary.hasCompulsory || recommendedCreditSummary.hasElective) ? (
+                <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                  {recommendedCreditSummary.hasCompulsory ? (
+                    <Badge
+                      label={
+                        recommendedCreditSummary.compulsoryConditional > 0
+                          ? `Bắt buộc: ${recommendedCreditSummary.compulsoryActive}/${recommendedCreditSummary.compulsoryRequired} TC (+${recommendedCreditSummary.compulsoryConditional} ĐK)`
+                          : `Bắt buộc: ${recommendedCreditSummary.compulsoryActive}/${recommendedCreditSummary.compulsoryRequired} TC`
+                      }
+                      tone="sky"
+                      mono
+                    />
+                  ) : null}
+                  {recommendedCreditSummary.hasElective ? (
+                    <Badge
+                      label={
+                        recommendedCreditSummary.electiveRequired > 0
+                          ? `Tự chọn: ${recommendedCreditSummary.electiveActive}/${recommendedCreditSummary.electiveRequired} TC`
+                          : `Tự chọn: ${recommendedCreditSummary.electiveActive} TC`
+                      }
+                      tone={
+                        recommendedCreditSummary.electiveRequired > 0 &&
+                        recommendedCreditSummary.electiveActive >=
+                          recommendedCreditSummary.electiveRequired
+                          ? 'green'
+                          : 'violet'
+                      }
+                      mono
+                    />
+                  ) : null}
+                </View>
+              ) : null}
               {recommendedCourses.length === 0 ? (
                 <Text style={styles.small}>Không có môn đề xuất khớp bộ lọc.</Text>
               ) : (
-                recommendedCourses.map(renderCourseItem)
+                <View style={{ gap: 10 }}>
+                  {recommendedGroupSections.map((group) => {
+                    const isElective = group.groupType === 'ELECTIVE';
+                    const electiveMet =
+                      isElective &&
+                      group.requiredCredits > 0 &&
+                      group.activeCredits >= group.requiredCredits;
+                    const creditLabel = isElective
+                      ? group.requiredCredits > 0
+                        ? `${group.activeCredits}/${group.requiredCredits} TC tự chọn`
+                        : `${group.activeCredits} TC tự chọn`
+                      : group.requiredCredits > 0
+                        ? `${group.activeCredits}/${group.requiredCredits} TC bắt buộc${
+                            group.conditionalCredits > 0
+                              ? ` · ${group.enrolledOrSelectedCondCredits}/${group.conditionalCredits} TC (*)`
+                              : ''
+                          }`
+                        : `${group.enrolledOrSelectedCondCredits}/${group.listedTotalCredits} TC ĐK (*)`;
+
+                    return (
+                      <Card key={group.id} style={{ backgroundColor: colors.surface, gap: 8 }}>
+                        <View
+                          style={{
+                            flexDirection: 'row',
+                            flexWrap: 'wrap',
+                            alignItems: 'center',
+                            justifyContent: 'space-between',
+                            gap: 6,
+                          }}
+                        >
+                          <View
+                            style={{
+                              flexDirection: 'row',
+                              flexWrap: 'wrap',
+                              alignItems: 'center',
+                              gap: 6,
+                              flex: 1,
+                            }}
+                          >
+                            <Badge
+                              label={isElective ? 'Tự chọn' : 'Bắt buộc'}
+                              tone={isElective ? 'violet' : 'sky'}
+                            />
+                            <Text style={{ fontSize: 13, fontWeight: '700', color: colors.ink }}>
+                              {group.name}
+                            </Text>
+                          </View>
+                          <Badge
+                            label={creditLabel}
+                            tone={isElective ? (electiveMet ? 'green' : 'violet') : 'sky'}
+                            mono
+                          />
+                        </View>
+                        {group.filteredItems.map(renderCourseItem)}
+                      </Card>
+                    );
+                  })}
+                </View>
               )}
             </View>
 
@@ -431,15 +686,6 @@ export function CoursePickerModal({
                 {otherCourses.map(renderCourseItem)}
               </View>
             ) : null}
-
-            <View style={{ marginTop: 4 }}>
-              <Button
-                title={`Thêm ${selectedIds.size} môn (${selectedCredits} tín chỉ)`}
-                disabled={selectedIds.size === 0}
-                loading={submitting}
-                onPress={handleEnrollSelected}
-              />
-            </View>
           </>
         )
       ) : (
@@ -505,12 +751,6 @@ export function CoursePickerModal({
             </View>
             <Text style={styles.label}>Môn điều kiện (*)</Text>
           </Pressable>
-
-          <Button
-            title="Thêm môn vào học kỳ"
-            loading={submitting}
-            onPress={handleEnrollCustom}
-          />
         </Card>
       )}
     </ModalSheet>

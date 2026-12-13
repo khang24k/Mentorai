@@ -30,5 +30,6 @@ router.patch(
   validate(updateRoleSchema),
   AdminController.updateUserRole
 );
+router.delete('/admin/users/:id', requireAdmin, AdminController.deleteUser);
 
 export default router;

@@ -16,7 +16,7 @@
 | :--- | :--- | :--- |
 | `GET` | `/api/v1/academic/curriculum/templates` | Lấy danh sách Template Niên giám mẫu (tự động đồng bộ từ `src/data/curriculum-templates.json`). |
 | `GET` | `/api/v1/academic/curriculum` | Lấy toàn bộ khung Niên giám của sinh viên kèm trạng thái Đạt & điểm cao nhất. |
-| `POST` | `/api/v1/academic/curriculum` | Khởi tạo từ Template (`templateCode`), import file (`.xlsx`/`.xls`/`.csv`/`.json`), JSON cây Niên giám hoặc thêm lẻ 1 môn (`mode: "ADD_COURSE"`). |
+| `POST` | `/api/v1/academic/curriculum` | Khởi tạo từ Template (`templateCode`), import file (`.xlsx`/`.xls`/`.csv`/`.json`), JSON cây Niên giám hoặc thêm lẻ 1 môn (`mode: "ADD_COURSE"`). Nếu đã thiết lập ít nhất 1 học kỳ và thay thế niên giám, bắt buộc truyền `confirmReset: true` và `password` để xác minh trước khi xóa toàn bộ dữ liệu trước đó. |
 | `PUT` | `/api/v1/academic/curriculum/courses/{curriculumCourseId}` | Cập nhật thông tin môn học trong Niên giám (tín chỉ, bắt buộc/tự chọn, môn tiên quyết). |
 | `DELETE` | `/api/v1/academic/curriculum/courses/{curriculumCourseId}` | Xóa môn học khỏi khung Niên giám. |
 | `GET` | `/api/v1/academic/curriculum/progress` | Xem tiến độ tích lũy tín chỉ, học phần điều kiện và các môn đủ điều kiện đăng ký tiếp theo. |
@@ -63,6 +63,9 @@ Chỉ cho phép gọi nội bộ giữa các service (`api-gateway` chặn `/int
 | `GET /internal/academic/users/{userId}/schedule` | `task-service`, `ai-assistant-service` | Lấy lịch học cố định trên trường để gộp vào `Calendar` hoặc tìm khung giờ trống. |
 | `GET /internal/academic/users/{userId}/performance-summary` | `ai-assistant-service` | Lấy dữ liệu CPA, GPA các kỳ, môn đang học và điểm thành phần để AI cố vấn học tập. |
 | `GET /internal/academic/materials/{materialId}/content` | `ai-assistant-service` | Lấy đường dẫn tệp hoặc văn bản đã bóc tách (`extracted_text`) để AI tóm tắt và tạo quiz. |
+| `POST /internal/auth/verify-password` (tại `auth-user-service`) | `academic-service` | Xác minh mật khẩu người dùng trước khi xóa toàn bộ dữ liệu khi thay đổi niên giám. |
+| `DELETE /internal/tasks/users/{userId}/data` (tại `task-service`) | `academic-service` | Xóa toàn bộ nhiệm vụ và nhắc nhở của người dùng khi reset niên giám. |
+| `DELETE /internal/ai/users/{userId}/data` (tại `ai-assistant-service`) | `academic-service` | Xóa toàn bộ hội thoại, tài liệu RAG và kế hoạch AI của người dùng khi reset niên giám. |
 
 ---
 

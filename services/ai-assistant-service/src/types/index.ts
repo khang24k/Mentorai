@@ -15,6 +15,7 @@ export interface AuthRequest extends Request {
   user?: {
     userId: bigint;
     email?: string;
+    role?: 'USER' | 'ADMIN';
   };
 }
 

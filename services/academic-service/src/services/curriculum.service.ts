@@ -8,6 +8,7 @@ import { loadCurriculumTemplatesFromFile } from '../config/curriculum-templates.
 import {
   CourseStatus,
   CurriculumGroupType,
+  MaterialType,
   PrerequisiteType,
 } from '../generated/client';
 import { AppError } from '../middlewares/error.middleware';
@@ -16,6 +17,7 @@ import {
   CurriculumImportPayload,
   GradingScaleRule,
 } from '../types';
+import { storageProvider } from '../utils/storage.provider';
 import {
   computeTotalRequiredCredits,
   normalizeCourseNameAndConditional,
@@ -25,6 +27,12 @@ import {
   formatPrereqFlag,
   formatPrerequisiteExpression,
 } from './prerequisite.service';
+import { userResetService } from './user-reset.service';
+
+export interface CurriculumReplaceOptions {
+  confirmReset?: boolean;
+  password?: string;
+}
 
 export class CurriculumService {
   private lastSyncedMtimeMs: number | null = null;
@@ -361,7 +369,12 @@ export class CurriculumService {
   /**
    * Khởi tạo Niên giám từ mã Template mẫu (VD: "IUH_KTPM")
    */
-  async initFromTemplate(userId: bigint, templateCode: string, replaceExisting = true) {
+  async initFromTemplate(
+    userId: bigint,
+    templateCode: string,
+    replaceExisting = true,
+    options?: CurriculumReplaceOptions
+  ) {
     await this.syncJsonTemplatesToDb(); // Đảm bảo template từ JSON đã được đồng bộ
 
     const tpl = await prisma.curriculumTemplate.findUnique({
@@ -384,7 +397,7 @@ export class CurriculumService {
       periodConfig: (tpl.period_config as any) || IUH_PERIOD_CONFIG,
     };
 
-    return this.importCurriculumPayload(userId, payload, replaceExisting);
+    return this.importCurriculumPayload(userId, payload, replaceExisting, options);
   }
 
   /**
@@ -393,11 +406,17 @@ export class CurriculumService {
   async importCurriculumPayload(
     userId: bigint,
     payload: CurriculumImportPayload,
-    replaceExisting = true
+    replaceExisting = true,
+    options?: CurriculumReplaceOptions
   ) {
-    const existing = await prisma.curriculum.findUnique({
-      where: { user_id: userId },
-    });
+    const [existing, semesterCount] = await Promise.all([
+      prisma.curriculum.findUnique({
+        where: { user_id: userId },
+      }),
+      prisma.semester.count({
+        where: { user_id: userId },
+      }),
+    ]);
 
     if (existing && !replaceExisting) {
       throw new AppError(
@@ -406,6 +425,35 @@ export class CurriculumService {
         'Sinh viên đã có khung Niên giám. Truyền replaceExisting=true nếu muốn ghi đè khung mới.'
       );
     }
+
+    const requiresDataReset = Boolean(existing && semesterCount > 0);
+    if (requiresDataReset) {
+      if (!options?.confirmReset || !options?.password || !options.password.trim()) {
+        throw new AppError(
+          400,
+          'ERR_ACAD_CURRICULUM_RESET_CONFIRMATION_REQUIRED',
+          'Bạn đã thiết lập học kỳ. Thay đổi niên giám sẽ xóa toàn bộ dữ liệu học tập, nhiệm vụ và lịch sử AI trước đó. Vui lòng xác nhận và nhập mật khẩu để tiếp tục.',
+          {
+            requiresPasswordConfirmation: true,
+            semesterCount,
+          }
+        );
+      }
+
+      await userResetService.verifyUserPassword(userId, options.password);
+    }
+
+    const localMaterialFiles = requiresDataReset
+      ? await prisma.courseMaterial.findMany({
+          where: {
+            user_id: userId,
+            material_type: MaterialType.FILE,
+            storage_provider: 'LOCAL',
+            file_path: { not: null },
+          },
+          select: { file_path: true },
+        })
+      : [];
 
     const totalRequired =
       payload.totalRequiredCredits && payload.totalRequiredCredits > 0
@@ -416,6 +464,12 @@ export class CurriculumService {
 
     await prisma.$transaction(
       async (tx) => {
+        if (requiresDataReset) {
+          await tx.courseMaterial.deleteMany({ where: { user_id: userId } });
+          await tx.course.deleteMany({ where: { user_id: userId } });
+          await tx.semester.deleteMany({ where: { user_id: userId } });
+        }
+
         if (existing) {
           await tx.curriculum.delete({ where: { id: existing.id } });
         }
@@ -633,8 +687,8 @@ export class CurriculumService {
           });
         }
 
-        // Tự động kết nối lại các lớp môn học (Course) đã tạo trước đó theo subject_code
-        if (subjectCodeToCourseId.size > 0) {
+        // Tự động kết nối lại các lớp môn học (Course) đã tạo trước đó theo subject_code (chỉ khi không reset toàn bộ dữ liệu)
+        if (!requiresDataReset && subjectCodeToCourseId.size > 0) {
           const matchingCourses = await tx.course.findMany({
             where: {
               user_id: userId,
@@ -671,8 +725,18 @@ export class CurriculumService {
       }
     );
 
+    if (requiresDataReset) {
+      await Promise.allSettled(
+        localMaterialFiles.map((m) =>
+          m.file_path ? storageProvider.deleteFile(m.file_path) : Promise.resolve()
+        )
+      );
+      const downstream = await userResetService.clearDownstreamUserData(userId);
+      warnings.push(...downstream.warnings);
+    }
+
     const curriculum = await this.getUserCurriculum(userId);
-    return { curriculum, warnings };
+    return { curriculum, warnings, resetPerformed: requiresDataReset };
   }
 
   /**

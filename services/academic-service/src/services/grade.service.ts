@@ -8,8 +8,9 @@ export type GradePresetType = 'THEORY_ONLY' | 'THEORY_PRACTICE';
 
 export interface GradeComponentInput {
   name: string;
-  weightPercent: number;
+  weightPercent?: number;
   score?: number | null;
+  scores?: number[];
   isFinalExam?: boolean;
   sortOrder?: number;
   notes?: string | null;
@@ -46,6 +47,58 @@ export const GRADE_COMPONENT_PRESETS: Record<GradePresetType, GradeComponentInpu
 
 export function roundTo2(value: number): number {
   return Math.round(value * 100) / 100;
+}
+
+export function serializeComponentScoresToNotes(
+  scores: number[],
+  plainNotes?: string | null
+): string | null {
+  const cleanNote = plainNotes?.trim() || null;
+  if (scores.length === 0) {
+    return cleanNote;
+  }
+
+  const roundedScores = scores.map(roundTo2);
+  if (cleanNote) {
+    const withNote = JSON.stringify({ scores: roundedScores, note: cleanNote });
+    if (withNote.length <= 255) {
+      return withNote;
+    }
+  }
+
+  const scoresOnly = JSON.stringify({ scores: roundedScores });
+  return scoresOnly.length <= 255 ? scoresOnly : null;
+}
+
+export function parseComponentScores(comp: {
+  score: any;
+  notes?: string | null;
+}): { scores: number[]; note: string | null } {
+  const rawNotes = typeof comp.notes === 'string' ? comp.notes.trim() : '';
+  if (rawNotes.startsWith('{')) {
+    try {
+      const parsed = JSON.parse(rawNotes) as { scores?: unknown; note?: unknown };
+      if (Array.isArray(parsed.scores)) {
+        const validScores = parsed.scores
+          .map((item) => Number(item))
+          .filter((n) => Number.isFinite(n) && n >= 0 && n <= 10)
+          .map(roundTo2);
+        return {
+          scores: validScores,
+          note: typeof parsed.note === 'string' && parsed.note.trim() ? parsed.note.trim() : null,
+        };
+      }
+    } catch {
+      // Fallback sang định dạng ghi chú văn bản thường
+    }
+  }
+
+  const singleScore =
+    comp.score !== null && comp.score !== undefined ? [roundTo2(Number(comp.score))] : [];
+  return {
+    scores: singleScore,
+    note: rawNotes || null,
+  };
 }
 
 export function getAcademicStandingLabel(gpa4: number | null): string | null {
@@ -98,6 +151,7 @@ export function computeCourseGradeBreakdown(
   const formattedComponents = components.map((c, idx) => {
     const weight = Number(c.weight_percent);
     const score = c.score !== null && c.score !== undefined ? Number(c.score) : null;
+    const parsed = parseComponentScores(c);
     const weightedContribution = score !== null ? roundTo2((score * weight) / 100) : null;
 
     totalWeight += weight;
@@ -111,10 +165,11 @@ export function computeCourseGradeBreakdown(
       name: c.name,
       weightPercent: roundTo2(weight),
       score,
+      scores: parsed.scores,
       weightedContribution,
       isFinalExam: Boolean(c.is_final_exam),
       sortOrder: c.sort_order,
-      notes: c.notes ?? null,
+      notes: parsed.note,
     };
   });
 
@@ -573,9 +628,23 @@ export class GradeService {
     }
 
     // Xác định danh sách cột điểm cần thay thế (nếu truyền `components` hoặc `preset`)
-    let replacementComponents: GradeComponentInput[] | undefined;
+    let replacementComponents:
+      | Array<{
+          name: string;
+          weightPercent: number;
+          score: number | null;
+          isFinalExam: boolean;
+          sortOrder: number;
+          notes: string | null;
+        }>
+      | undefined;
+    let isStorageOnlyComponentsUpdate = false;
+
     if (input.components !== undefined) {
-      if (input.components.length === 0) {
+      const hasWeights = input.components.some((c) => Number(c.weightPercent ?? 0) > 0);
+      isStorageOnlyComponentsUpdate = !hasWeights;
+
+      if (hasWeights && input.components.length === 0) {
         throw new AppError(
           400,
           'ERR_ACAD_INVALID_WEIGHT_SUM',
@@ -585,13 +654,23 @@ export class GradeService {
 
       let weightSum = 0;
       for (const comp of input.components) {
-        if (comp.weightPercent <= 0 || comp.weightPercent > 100) {
+        const weight = Number(comp.weightPercent ?? 0);
+        if (hasWeights) {
+          if (weight <= 0 || weight > 100) {
+            throw new AppError(
+              400,
+              'ERR_ACAD_INVALID_WEIGHT',
+              `Trọng số cột điểm "${comp.name}" phải lớn hơn 0 và nhỏ hơn hoặc bằng 100.`
+            );
+          }
+        } else if (weight < 0 || weight > 100) {
           throw new AppError(
             400,
             'ERR_ACAD_INVALID_WEIGHT',
-            `Trọng số cột điểm "${comp.name}" phải lớn hơn 0 và nhỏ hơn hoặc bằng 100.`
+            `Trọng số cột điểm "${comp.name}" phải nằm trong khoảng 0 đến 100.`
           );
         }
+
         if (comp.score !== undefined && comp.score !== null && (comp.score < 0 || comp.score > 10)) {
           throw new AppError(
             400,
@@ -599,10 +678,23 @@ export class GradeService {
             `Điểm của "${comp.name}" phải nằm trong khoảng 0 đến 10.`
           );
         }
-        weightSum += comp.weightPercent;
+
+        if (Array.isArray(comp.scores)) {
+          for (const s of comp.scores) {
+            if (!Number.isFinite(s) || s < 0 || s > 10) {
+              throw new AppError(
+                400,
+                'ERR_ACAD_INVALID_SCORE',
+                `Điểm của "${comp.name}" phải nằm trong khoảng 0 đến 10.`
+              );
+            }
+          }
+        }
+
+        weightSum += weight;
       }
 
-      if (Math.abs(weightSum - 100) > 0.01) {
+      if (hasWeights && Math.abs(weightSum - 100) > 0.01) {
         throw new AppError(
           400,
           'ERR_ACAD_INVALID_WEIGHT_SUM',
@@ -610,17 +702,36 @@ export class GradeService {
         );
       }
 
-      replacementComponents = input.components.map((c, idx) => ({
-        name: c.name.trim(),
-        weightPercent: roundTo2(c.weightPercent),
-        score: c.score !== undefined && c.score !== null ? roundTo2(c.score) : null,
-        isFinalExam: Boolean(c.isFinalExam),
-        sortOrder: c.sortOrder ?? idx + 1,
-        notes: c.notes?.trim() || null,
-      }));
+      replacementComponents = input.components.map((c, idx) => {
+        const normalizedScores = Array.isArray(c.scores)
+          ? c.scores.map((s) => roundTo2(Number(s)))
+          : c.score !== undefined && c.score !== null
+            ? [roundTo2(Number(c.score))]
+            : [];
+        const representativeScore =
+          normalizedScores.length > 0
+            ? roundTo2(normalizedScores.reduce((sum, val) => sum + val, 0) / normalizedScores.length)
+            : null;
+
+        return {
+          name: c.name.trim(),
+          weightPercent: roundTo2(Number(c.weightPercent ?? 0)),
+          score: representativeScore,
+          isFinalExam: Boolean(c.isFinalExam),
+          sortOrder: c.sortOrder ?? idx + 1,
+          notes: serializeComponentScoresToNotes(normalizedScores, c.notes),
+        };
+      });
     } else if (input.preset) {
       const presetTemplate = GRADE_COMPONENT_PRESETS[input.preset];
-      replacementComponents = presetTemplate.map((p) => ({ ...p }));
+      replacementComponents = presetTemplate.map((p, idx) => ({
+        name: p.name,
+        weightPercent: Number(p.weightPercent ?? 0),
+        score: p.score ?? null,
+        isFinalExam: Boolean(p.isFinalExam),
+        sortOrder: p.sortOrder ?? idx + 1,
+        notes: p.notes ?? null,
+      }));
     }
 
     await prisma.$transaction(async (tx) => {
@@ -725,8 +836,8 @@ export class GradeService {
         const allGraded =
           isWeight100 && finalComps.every((c) => c.score !== null);
 
-        const touchedGrades =
-          replacementComponents !== undefined ||
+        const touchedWeightedGrades =
+          (!isStorageOnlyComponentsUpdate && replacementComponents !== undefined) ||
           (input.scores && input.scores.length > 0) ||
           input.manualFinalScore10 === null;
 
@@ -746,8 +857,8 @@ export class GradeService {
               ? CourseStatus.PASSED
               : CourseStatus.FAILED;
           }
-        } else if (touchedGrades) {
-          // Chưa có đủ 100% điểm thành phần -> đặt lại điểm tổng kết về null
+        } else if (touchedWeightedGrades && (!isStorageOnlyComponentsUpdate || input.manualFinalScore10 === null)) {
+          // Chưa có đủ 100% điểm thành phần (hoặc người dùng xóa điểm tổng kết thủ công) -> đặt lại điểm tổng kết về null
           courseUpdateData.is_manual_final_score = false;
           courseUpdateData.final_score_10 = null;
           courseUpdateData.final_score_4 = null;

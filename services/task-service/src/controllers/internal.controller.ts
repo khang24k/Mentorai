@@ -83,6 +83,19 @@ export class InternalTaskController {
       data,
     });
   });
+
+  /**
+   * DELETE /internal/tasks/users/:userId/data
+   */
+  deleteUserData = asyncHandler(async (req: Request, res: Response<ApiResponse>) => {
+    const userId = parseBigIntParam(req.params.userId, 'userId');
+    const data = await internalTaskService.deleteUserData(userId);
+    return res.status(200).json({
+      success: true,
+      message: 'Đã xóa toàn bộ dữ liệu công việc của người dùng.',
+      data,
+    });
+  });
 }
 
 export const internalTaskController = new InternalTaskController();

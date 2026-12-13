@@ -1,4 +1,5 @@
 import { Request, Response, NextFunction } from 'express';
+import bcrypt from 'bcryptjs';
 import prisma from '../config/database';
 import { AppError } from '../middlewares/error.middleware';
 import { isEmailConfigured, sendEmail } from '../utils/mailer';
@@ -63,6 +64,27 @@ export class InternalController {
 
       await sendEmail(user.email, subject, text, html);
       res.json({ success: true, data: { sent: true } });
+    } catch (error) {
+      next(error);
+    }
+  }
+
+  static async verifyPassword(req: Request, res: Response, next: NextFunction) {
+    try {
+      const userId = BigInt(req.body.userId);
+      const password = String(req.body.password || '');
+
+      const user = await prisma.user.findFirst({
+        where: { id: userId, deleted_at: null },
+        select: { id: true, password_hash: true },
+      });
+
+      if (!user) {
+        throw new AppError(404, 'ERR_USER_003', 'Không tìm thấy tài khoản người dùng.');
+      }
+
+      const valid = await bcrypt.compare(password, user.password_hash);
+      res.status(200).json({ success: true, data: { valid } });
     } catch (error) {
       next(error);
     }

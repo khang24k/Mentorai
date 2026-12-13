@@ -38,6 +38,74 @@ const PRIORITY_META: Record<TaskPriority, { label: string; tone: 'slate' | 'ambe
   HIGH: { label: 'Cao', tone: 'red' },
 };
 
+const PRIORITY_RANK: Record<TaskPriority, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
+
+const getClosestTaskTimeMeta = (
+  task: Pick<TaskItem, 'scheduledStart' | 'dueDate'>,
+  nowMs: number
+): { distance: number; isUpcoming: boolean; timestamp: number } => {
+  const candidates: number[] = [];
+  if (task.scheduledStart) {
+    const ms = new Date(task.scheduledStart).getTime();
+    if (Number.isFinite(ms)) candidates.push(ms);
+  }
+  if (task.dueDate) {
+    const ms = new Date(task.dueDate).getTime();
+    if (Number.isFinite(ms)) candidates.push(ms);
+  }
+
+  if (candidates.length === 0) {
+    return {
+      distance: Number.POSITIVE_INFINITY,
+      isUpcoming: false,
+      timestamp: Number.POSITIVE_INFINITY,
+    };
+  }
+
+  let bestTimestamp = candidates[0];
+  let bestDistance = Math.abs(bestTimestamp - nowMs);
+  let bestUpcoming = bestTimestamp >= nowMs;
+
+  for (let i = 1; i < candidates.length; i++) {
+    const ts = candidates[i];
+    const dist = Math.abs(ts - nowMs);
+    const upcoming = ts >= nowMs;
+    if (dist < bestDistance || (dist === bestDistance && upcoming && !bestUpcoming)) {
+      bestTimestamp = ts;
+      bestDistance = dist;
+      bestUpcoming = upcoming;
+    }
+  }
+
+  return {
+    distance: bestDistance,
+    isUpcoming: bestUpcoming,
+    timestamp: bestTimestamp,
+  };
+};
+
+const compareTasksByClosestTime = (a: TaskItem, b: TaskItem, nowMs: number): number => {
+  const metaA = getClosestTaskTimeMeta(a, nowMs);
+  const metaB = getClosestTaskTimeMeta(b, nowMs);
+
+  if (metaA.distance !== metaB.distance) {
+    return metaA.distance - metaB.distance;
+  }
+  if (metaA.isUpcoming !== metaB.isUpcoming) {
+    return metaA.isUpcoming ? -1 : 1;
+  }
+  if (metaA.timestamp !== metaB.timestamp) {
+    return metaA.timestamp - metaB.timestamp;
+  }
+
+  const priorityDiff = (PRIORITY_RANK[b.priority] || 0) - (PRIORITY_RANK[a.priority] || 0);
+  if (priorityDiff !== 0) return priorityDiff;
+
+  const createdA = a.createdAt ? new Date(a.createdAt).getTime() : 0;
+  const createdB = b.createdAt ? new Date(b.createdAt).getTime() : 0;
+  return createdB - createdA;
+};
+
 const formatDateTime = (value?: string | null) =>
   value
     ? new Date(value).toLocaleString('vi-VN', {
@@ -158,7 +226,7 @@ export default function TasksScreen() {
   const normalizedQuery = normalizeSearchText(query);
 
   const filteredTasks = useMemo(() => {
-    const priorityRank: Record<TaskPriority, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
+    const nowMs = Date.now();
     const matched = tasks.filter((task) => {
       if (filterCourseId && task.courseId !== filterCourseId) return false;
       if (filterPriority !== 'ALL' && task.priority !== filterPriority) return false;
@@ -176,18 +244,20 @@ export default function TasksScreen() {
 
     if (sortBy === 'dueDate') {
       return [...matched].sort((a, b) => {
-        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate && !b.dueDate) return compareTasksByClosestTime(a, b, nowMs);
         if (!a.dueDate) return 1;
         if (!b.dueDate) return -1;
-        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+        const diff = new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+        return diff !== 0 ? diff : compareTasksByClosestTime(a, b, nowMs);
       });
     }
     if (sortBy === 'priority') {
-      return [...matched].sort(
-        (a, b) => (priorityRank[b.priority] || 0) - (priorityRank[a.priority] || 0)
-      );
+      return [...matched].sort((a, b) => {
+        const diff = (PRIORITY_RANK[b.priority] || 0) - (PRIORITY_RANK[a.priority] || 0);
+        return diff !== 0 ? diff : compareTasksByClosestTime(a, b, nowMs);
+      });
     }
-    return matched;
+    return [...matched].sort((a, b) => compareTasksByClosestTime(a, b, nowMs));
   }, [tasks, filterCourseId, filterPriority, activeTab, listStatusFilter, normalizedQuery, sortBy]);
 
   const counts = useMemo(
@@ -376,7 +446,7 @@ export default function TasksScreen() {
           Sắp xếp nhiệm vụ
         </Text>
         {([
-          { value: 'default' as const, label: 'Mặc định' },
+          { value: 'default' as const, label: 'Gần hiện tại nhất' },
           { value: 'dueDate' as const, label: 'Hạn chót gần nhất' },
           { value: 'priority' as const, label: 'Ưu tiên cao trước' },
         ]).map((option) => {

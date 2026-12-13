@@ -15,20 +15,30 @@ import type { CurriculumDraft, CurriculumTemplateSummary } from '../../types';
 import { importPreviewToDraft, normalizeSearchText } from '../../utils/academicHelpers';
 import { getApiErrorMessage } from '../../utils/errorHandler';
 import { Button } from '../common/Button';
+import { CurriculumResetConfirmModal } from './CurriculumResetConfirmModal';
 
 interface CurriculumImportModalProps {
   templates: CurriculumTemplateSummary[];
   initialTab?: 'file' | 'template';
   hasExistingCurriculum?: boolean;
+  semesterCount?: number;
   onClose: () => void;
   onPreviewReady: (draft: CurriculumDraft, sourceLabel: string) => void;
-  onTemplateApplied?: (template: CurriculumTemplateSummary) => Promise<void>;
+  onTemplateApplied?: (
+    template: CurriculumTemplateSummary,
+    resetPerformed?: boolean
+  ) => Promise<void>;
 }
+
+const getApiErrorCode = (err: unknown): string | undefined =>
+  (err as { response?: { data?: { error?: { code?: string } } } } | null)?.response?.data?.error
+    ?.code;
 
 export const CurriculumImportModal: React.FC<CurriculumImportModalProps> = ({
   templates,
   initialTab = 'file',
   hasExistingCurriculum = false,
+  semesterCount = 0,
   onClose,
   onPreviewReady,
   onTemplateApplied,
@@ -43,9 +53,15 @@ export const CurriculumImportModal: React.FC<CurriculumImportModalProps> = ({
   const [loadingTemplateCode, setLoadingTemplateCode] = useState<string | null>(null);
   const [applyingTemplateCode, setApplyingTemplateCode] = useState<string | null>(null);
   const [confirmReplaceCode, setConfirmReplaceCode] = useState<string | null>(null);
+  const [resetTargetTemplate, setResetTargetTemplate] = useState<CurriculumTemplateSummary | null>(
+    null
+  );
+  const [resetError, setResetError] = useState('');
   const [templateSearch, setTemplateSearch] = useState('');
   const [selectedUniversity, setSelectedUniversity] = useState<string>('ALL');
   const [error, setError] = useState('');
+
+  const requiresDataReset = hasExistingCurriculum && semesterCount > 0;
 
   useEffect(() => {
     setActiveTab(initialTab);
@@ -125,25 +141,49 @@ export const CurriculumImportModal: React.FC<CurriculumImportModalProps> = ({
     }
   };
 
-  const executeApplyTemplate = async (template: CurriculumTemplateSummary) => {
+  const executeApplyTemplate = async (
+    template: CurriculumTemplateSummary,
+    password?: string
+  ) => {
     setApplyingTemplateCode(template.code);
     setConfirmReplaceCode(null);
     setError('');
+    setResetError('');
     try {
-      await academicApi.applyCurriculumTemplate(template.code);
+      const res = await academicApi.applyCurriculumTemplate(
+        template.code,
+        password !== undefined ? { confirmReset: true, password } : undefined
+      );
+      const resetPerformed = Boolean(res.data?.resetPerformed || password !== undefined);
+      setResetTargetTemplate(null);
       if (onTemplateApplied) {
-        await onTemplateApplied(template);
+        await onTemplateApplied(template, resetPerformed);
       } else {
         onClose();
       }
     } catch (err: unknown) {
-      setError(getApiErrorMessage(err, 'Không thể áp dụng Niên giám mẫu.'));
+      if (getApiErrorCode(err) === 'ERR_ACAD_CURRICULUM_RESET_CONFIRMATION_REQUIRED') {
+        setResetTargetTemplate(template);
+        setResetError('');
+        return;
+      }
+      const message = getApiErrorMessage(err, 'Không thể áp dụng Niên giám mẫu.');
+      if (resetTargetTemplate || password !== undefined) {
+        setResetError(message);
+      } else {
+        setError(message);
+      }
     } finally {
       setApplyingTemplateCode(null);
     }
   };
 
   const handleApplyClick = (template: CurriculumTemplateSummary) => {
+    if (requiresDataReset) {
+      setResetTargetTemplate(template);
+      setResetError('');
+      return;
+    }
     if (hasExistingCurriculum && confirmReplaceCode !== template.code) {
       setConfirmReplaceCode(template.code);
       return;
@@ -152,14 +192,36 @@ export const CurriculumImportModal: React.FC<CurriculumImportModalProps> = ({
   };
 
   return (
-    <div
-      className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 py-6 backdrop-blur-xs"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !isBusy) {
-          onClose();
+    <>
+      <CurriculumResetConfirmModal
+        open={Boolean(resetTargetTemplate)}
+        semesterCount={semesterCount}
+        actionSummary={
+          resetTargetTemplate
+            ? `Áp dụng niên giám mẫu "${resetTargetTemplate.name}"`
+            : undefined
         }
-      }}
-    >
+        submitting={Boolean(applyingTemplateCode)}
+        error={resetError}
+        onCancel={() => {
+          if (applyingTemplateCode) return;
+          setResetTargetTemplate(null);
+          setResetError('');
+        }}
+        onConfirm={(password) => {
+          if (!resetTargetTemplate) return;
+          return executeApplyTemplate(resetTargetTemplate, password);
+        }}
+      />
+
+      <div
+        className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/40 px-4 py-6 backdrop-blur-xs"
+        onMouseDown={(event) => {
+          if (event.target === event.currentTarget && !isBusy && !resetTargetTemplate) {
+            onClose();
+          }
+        }}
+      >
       <section
         role="dialog"
         aria-modal="true"
@@ -520,6 +582,7 @@ export const CurriculumImportModal: React.FC<CurriculumImportModalProps> = ({
           )}
         </div>
       </section>
-    </div>
+      </div>
+    </>
   );
 };

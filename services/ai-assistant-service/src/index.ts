@@ -7,6 +7,7 @@ import prisma from './config/database';
 import { errorMiddleware, notFoundHandler } from './middlewares/error.middleware';
 import aiRoutes from './routes/ai.routes';
 import internalAiRoutes from './routes/internal.routes';
+import { aiKeyPoolService } from './services/ai-key-pool.service';
 import { openRouterService } from './services/openrouter.service';
 import { ragService } from './services/rag.service';
 import { logger } from './utils/logger';
@@ -27,11 +28,19 @@ app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 app.get('/health', async (_req: Request, res: Response) => {
   try {
     await prisma.$queryRaw`SELECT 1`;
+    const keySnapshot = aiKeyPoolService.getStatusSnapshot();
     res.status(200).json({
       status: 'ok',
       service: 'ai-assistant-service',
       database: 'connected',
       openrouterConfigured: openRouterService.isConfigured(),
+      keyPool: {
+        total: keySnapshot.summary.total,
+        active: keySnapshot.summary.active,
+        cooldown: keySnapshot.summary.cooldown,
+        invalid: keySnapshot.summary.invalid,
+        disabled: keySnapshot.summary.disabled,
+      },
       models: {
         chat: env.AI_MODEL_CHAT,
         reasoning: env.AI_MODEL_REASONING,
@@ -63,10 +72,11 @@ let server: ReturnType<Express['listen']> | undefined;
 
 const startServer = () => {
   server = app.listen(env.PORT, () => {
+    const keySummary = aiKeyPoolService.getStatusSnapshot().summary;
     logger.info(`AI Assistant Service is running on port ${env.PORT}`);
     logger.info(`Environment: ${env.NODE_ENV}`);
     logger.info(
-      `OpenRouter configured: ${openRouterService.isConfigured() ? 'YES' : 'NO (Grounded Fallback Mode)'}`
+      `OpenRouter configured: ${openRouterService.isConfigured() ? `YES (${keySummary.total} key(s), ${keySummary.active} active)` : 'NO (Grounded Fallback Mode)'}`
     );
   });
 };

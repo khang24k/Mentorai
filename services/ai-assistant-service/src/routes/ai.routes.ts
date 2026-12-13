@@ -10,8 +10,10 @@ import {
   summarizeMaterialSchema,
   syncKnowledgeSchema,
   taskBreakdownSchema,
+  testApiKeysSchema,
+  toggleApiKeySchema,
 } from '../controllers/ai.controller';
-import { authMiddleware } from '../middlewares/auth.middleware';
+import { authMiddleware, requireAdmin } from '../middlewares/auth.middleware';
 import { validate } from '../middlewares/validation.middleware';
 
 const router = Router();
@@ -52,5 +54,21 @@ router.post(
 // Nhóm API Embedding & Đồng bộ tri thức Niên giám, Học kỳ, Môn học (Điểm số)
 router.get('/knowledge/status', aiController.getKnowledgeStatus);
 router.post('/knowledge/sync', validate(syncKnowledgeSchema), aiController.syncAcademicKnowledge);
+
+// Nhóm API Quản trị giám sát API Key AI (chỉ ADMIN)
+router.get('/admin/keys/status', requireAdmin, aiController.getAdminKeysStatus);
+router.post(
+  '/admin/keys/test',
+  requireAdmin,
+  validate(testApiKeysSchema),
+  aiController.testAdminKeys
+);
+router.post('/admin/keys/:keyId/reset', requireAdmin, aiController.resetAdminKey);
+router.patch(
+  '/admin/keys/:keyId/toggle',
+  requireAdmin,
+  validate(toggleApiKeySchema),
+  aiController.toggleAdminKey
+);
 
 export default router;

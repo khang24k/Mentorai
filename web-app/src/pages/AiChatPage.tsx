@@ -21,6 +21,7 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { academicApi } from '../api/academicApi';
 import { aiApi } from '../api/aiApi';
 import { Button } from '../components/common/Button';
+import { AiErrorBanner } from '../components/ai/AiErrorBanner';
 import { AppLayout } from '../components/layout/AppLayout';
 import { PRIORITY_META } from '../components/tasks/TaskCard';
 import type {
@@ -84,6 +85,11 @@ export const AiChatPage: React.FC = () => {
   const [streamStatus, setStreamStatus] = useState('');
   const [streamingContent, setStreamingContent] = useState('');
   const [streamingCitations, setStreamingCitations] = useState<AiCitationSource[]>([]);
+  const [chatError, setChatError] = useState<{
+    code?: string;
+    message: string;
+    retryPrompt?: string;
+  } | null>(null);
 
   // Task Breakdown state
   const [goal, setGoal] = useState('');
@@ -99,12 +105,14 @@ export const AiChatPage: React.FC = () => {
   const [bdResult, setBdResult] = useState<AiTaskBreakdownResponse | null>(null);
   const [bdDraftTasks, setBdDraftTasks] = useState<BreakdownDraftTask[]>([]);
   const [bdIncludeDeadline, setBdIncludeDeadline] = useState(false);
+  const [bdError, setBdError] = useState<{ code?: string; message: string } | null>(null);
 
   // Academic Advisor state
   const [advQuestion, setAdvQuestion] = useState('');
   const [advTargetCpa, setAdvTargetCpa] = useState('');
   const [advLoading, setAdvLoading] = useState(false);
   const [advResult, setAdvResult] = useState<AiAcademicAdvisorResponse | null>(null);
+  const [advError, setAdvError] = useState<{ code?: string; message: string } | null>(null);
 
   const abortRef = useRef<AbortController | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
@@ -159,6 +167,7 @@ export const AiChatPage: React.FC = () => {
   }, [loadConversations]);
 
   useEffect(() => {
+    setChatError(null);
     if (!selectedConvId) {
       setMessages([]);
       return;
@@ -265,6 +274,7 @@ export const AiChatPage: React.FC = () => {
       createdAt: new Date().toISOString(),
     };
     setMessages((prev) => [...prev, optimisticUserMsg]);
+    setChatError(null);
     setIsStreaming(true);
     setStreamStatus('Đang gửi yêu cầu tới trợ lý AI...');
     setStreamingContent('');
@@ -315,7 +325,14 @@ export const AiChatPage: React.FC = () => {
             setStreamStatus('');
           },
           onError: (err) => {
-            toast.error(err.message || 'Lỗi phản hồi từ AI.');
+            const errMsg = err.message || 'Lỗi phản hồi từ AI.';
+            setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg.id));
+            setChatError({
+              code: err.code,
+              message: errMsg,
+              retryPrompt: text,
+            });
+            toast.error(errMsg, { duration: 5000 });
           },
         },
         controller.signal
@@ -337,7 +354,15 @@ export const AiChatPage: React.FC = () => {
           ]);
         }
       } else {
-        toast.error(getApiErrorMessage(err, 'Không gửi được tin nhắn tới AI.'));
+        const errMsg = getApiErrorMessage(err, 'Không gửi được tin nhắn tới AI.');
+        const errCode = (err as any)?.response?.data?.error?.code || (err as any)?.code;
+        setMessages((prev) => prev.filter((m) => m.id !== optimisticUserMsg.id));
+        setChatError({
+          code: typeof errCode === 'string' ? errCode : undefined,
+          message: errMsg,
+          retryPrompt: text,
+        });
+        toast.error(errMsg, { duration: 5000 });
       }
     } finally {
       abortRef.current = null;
@@ -348,11 +373,11 @@ export const AiChatPage: React.FC = () => {
     }
   };
 
-  const handleRunTaskBreakdown = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeTaskBreakdown = async () => {
     if (!goal.trim()) return;
     setBdLoading(true);
     setBdAppliedDone(false);
+    setBdError(null);
     try {
       const course = courses.find((c) => c.id === bdCourseId);
       const res = await aiApi.taskBreakdown({
@@ -381,10 +406,21 @@ export const AiChatPage: React.FC = () => {
       );
       toast.success('AI đã chia nhỏ mục tiêu thành các nhiệm vụ theo ngày.');
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Không thể chia nhỏ mục tiêu.'));
+      const errMsg = getApiErrorMessage(err, 'Không thể chia nhỏ mục tiêu.');
+      const errCode = (err as any)?.response?.data?.error?.code;
+      setBdError({
+        code: typeof errCode === 'string' ? errCode : undefined,
+        message: errMsg,
+      });
+      toast.error(errMsg, { duration: 5000 });
     } finally {
       setBdLoading(false);
     }
+  };
+
+  const handleRunTaskBreakdown = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeTaskBreakdown();
   };
 
   const updateDraftTaskDate = (index: number, nextDate: string) => {
@@ -396,6 +432,7 @@ export const AiChatPage: React.FC = () => {
   const handleApplyBreakdown = async () => {
     if (!bdResult || bdDraftTasks.length === 0) return;
     setBdApplying(true);
+    setBdError(null);
     try {
       const tasksPayload: AiProposedTaskItem[] = bdDraftTasks.map((item, idx) => {
         const cleanDate = item.scheduledDate.trim();
@@ -423,15 +460,21 @@ export const AiChatPage: React.FC = () => {
       setBdAppliedDone(true);
       toast.success(`Đã lưu ${res.data?.createdCount ?? 0} nhiệm vụ vào danh sách và Lịch tổng quan!`);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Không thể lưu nhiệm vụ vào Task Service.'));
+      const errMsg = getApiErrorMessage(err, 'Không thể lưu nhiệm vụ vào Task Service.');
+      const errCode = (err as any)?.response?.data?.error?.code;
+      setBdError({
+        code: typeof errCode === 'string' ? errCode : undefined,
+        message: errMsg,
+      });
+      toast.error(errMsg, { duration: 5000 });
     } finally {
       setBdApplying(false);
     }
   };
 
-  const handleRunAdvisor = async (e: React.FormEvent) => {
-    e.preventDefault();
+  const executeAdvisor = async () => {
     setAdvLoading(true);
+    setAdvError(null);
     try {
       const res = await aiApi.academicAdvisor({
         focusQuestion: advQuestion.trim() || undefined,
@@ -439,10 +482,21 @@ export const AiChatPage: React.FC = () => {
       });
       setAdvResult(res.data || null);
     } catch (err) {
-      toast.error(getApiErrorMessage(err, 'Không thể phân tích kết quả học tập.'));
+      const errMsg = getApiErrorMessage(err, 'Không thể phân tích kết quả học tập.');
+      const errCode = (err as any)?.response?.data?.error?.code;
+      setAdvError({
+        code: typeof errCode === 'string' ? errCode : undefined,
+        message: errMsg,
+      });
+      toast.error(errMsg, { duration: 5000 });
     } finally {
       setAdvLoading(false);
     }
+  };
+
+  const handleRunAdvisor = async (e: React.FormEvent) => {
+    e.preventDefault();
+    await executeAdvisor();
   };
 
   const toggleMaterialAttach = (id: string) => {
@@ -712,7 +766,7 @@ export const AiChatPage: React.FC = () => {
                       </div>
                     ))}
 
-                    {isStreaming && (
+                      {isStreaming && (
                       <div className="flex justify-start">
                         <div className="max-w-[82%] space-y-2 rounded-2xl rounded-bl-sm border border-[#E2EDF7] bg-white px-4 py-3 text-xs leading-5 text-slate-800 shadow-2xs">
                           {streamStatus && (
@@ -733,6 +787,23 @@ export const AiChatPage: React.FC = () => {
                       </div>
                     )}
                   </>
+                )}
+                {chatError && (
+                  <AiErrorBanner
+                    title="Trợ lý AI gặp sự cố"
+                    code={chatError.code}
+                    message={chatError.message}
+                    onRetry={
+                      chatError.retryPrompt
+                        ? () => {
+                            const prompt = chatError.retryPrompt;
+                            setChatError(null);
+                            if (prompt) void handleSendMessage(prompt);
+                          }
+                        : undefined
+                    }
+                    onDismiss={() => setChatError(null)}
+                  />
                 )}
                 <div ref={messagesEndRef} />
               </div>
@@ -858,7 +929,16 @@ export const AiChatPage: React.FC = () => {
               </Button>
             </form>
 
-            <section className="rounded-2xl border border-[#E2EDF7] bg-white p-5 shadow-2xs">
+            <section className="space-y-4 rounded-2xl border border-[#E2EDF7] bg-white p-5 shadow-2xs">
+              {bdError && (
+                <AiErrorBanner
+                  title="Không thể xử lý Chia nhỏ mục tiêu"
+                  code={bdError.code}
+                  message={bdError.message}
+                  onRetry={goal.trim() ? () => void executeTaskBreakdown() : undefined}
+                  onDismiss={() => setBdError(null)}
+                />
+              )}
               {!bdResult ? (
                 <div className="flex h-full min-h-[320px] flex-col items-center justify-center text-center text-xs text-slate-400">
                   <ListChecks className="mb-2 h-8 w-8 text-slate-300" />
@@ -1003,6 +1083,16 @@ export const AiChatPage: React.FC = () => {
                 Phân tích kết quả học tập
               </Button>
             </form>
+
+            {advError && (
+              <AiErrorBanner
+                title="Không thể phân tích kết quả học tập"
+                code={advError.code}
+                message={advError.message}
+                onRetry={() => void executeAdvisor()}
+                onDismiss={() => setAdvError(null)}
+              />
+            )}
 
             {advResult && (
               <div className="space-y-4">

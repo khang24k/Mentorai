@@ -76,3 +76,8 @@ export interface AdminUserListResult {
     totalPages: number;
   };
 }
+
+export interface AdminDeletedUserResult {
+  id: string;
+  deletedAt: Date;
+}

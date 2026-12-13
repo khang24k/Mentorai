@@ -14,7 +14,8 @@ import {
   View,
 } from 'react-native';
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
-import api, { aiClient, errorMessage } from '../../src/api/client';
+import api, { aiClient, errorCode, errorMessage } from '../../src/api/client';
+import { AiErrorBanner } from '../../src/components/ai/AiErrorBanner';
 import type {
   AcademicCourse,
   AiAcademicAdvisorResponse,
@@ -82,6 +83,11 @@ export default function AssistantScreen() {
   const [loadingChat, setLoadingChat] = useState(true);
   const [sending, setSending] = useState(false);
   const [chatError, setChatError] = useState('');
+  const [chatSendError, setChatSendError] = useState<{
+    message: string;
+    code?: string;
+    retryPrompt: string;
+  } | null>(null);
 
   // Breakdown state
   const [goal, setGoal] = useState('');
@@ -90,6 +96,7 @@ export default function AssistantScreen() {
   const [bdTargetDate, setBdTargetDate] = useState(() => formatIsoDate(addDays(new Date(), 7)));
   const [bdContextNotes, setBdContextNotes] = useState('');
   const [bdLoading, setBdLoading] = useState(false);
+  const [bdError, setBdError] = useState<{ message: string; code?: string } | null>(null);
   const [bdApplying, setBdApplying] = useState(false);
   const [bdApplied, setBdApplied] = useState(false);
   const [bdResult, setBdResult] = useState<AiTaskBreakdownResponse | null>(null);
@@ -103,6 +110,7 @@ export default function AssistantScreen() {
   const [advQuestion, setAdvQuestion] = useState('');
   const [advTargetCpa, setAdvTargetCpa] = useState('');
   const [advLoading, setAdvLoading] = useState(false);
+  const [advError, setAdvError] = useState<{ message: string; code?: string } | null>(null);
   const [advResult, setAdvResult] = useState<AiAcademicAdvisorResponse | null>(null);
 
   const activeConversation = useMemo(
@@ -233,6 +241,7 @@ export default function AssistantScreen() {
     if (!content || sending) return;
     if (!overrideText) setInput('');
     setSending(true);
+    setChatSendError(null);
 
     try {
       let id = selectedConvId;
@@ -272,8 +281,17 @@ export default function AssistantScreen() {
         setMessages(Array.isArray(history?.data?.messages) ? history.data.messages : []);
       }
     } catch (err) {
-      if (!overrideText) setInput(content);
-      Alert.alert('Chưa gửi được tin nhắn', errorMessage(err));
+      const errStatus = (err as { response?: { status?: number } } | null)?.response?.status;
+      const errCode = errorCode(err);
+      const errMsg = errorMessage(err, 'Không thể xử lý câu hỏi lúc này.');
+      const isConvNotFound =
+        errStatus === 404 ||
+        errCode === 'ERR_AI_CONVERSATION_NOT_FOUND' ||
+        /không tìm thấy cuộc hội thoại/i.test(errMsg);
+      if (isConvNotFound) {
+        setSelectedConvId('');
+      }
+      setChatSendError({ message: errMsg, code: errCode, retryPrompt: content });
     } finally {
       setSending(false);
     }
@@ -286,6 +304,7 @@ export default function AssistantScreen() {
     }
     setBdLoading(true);
     setBdApplied(false);
+    setBdError(null);
     try {
       const course = courses.find((c) => c.id === bdCourseId);
       const res = await aiClient.post<AiTaskBreakdownResponse>('/ai/task-breakdown', {
@@ -312,7 +331,10 @@ export default function AssistantScreen() {
         })
       );
     } catch (err) {
-      Alert.alert('Không chia nhỏ được mục tiêu', errorMessage(err));
+      setBdError({
+        message: errorMessage(err, 'Không thể chia nhỏ mục tiêu học tập lúc này.'),
+        code: errorCode(err),
+      });
     } finally {
       setBdLoading(false);
     }
@@ -357,6 +379,7 @@ export default function AssistantScreen() {
 
   const runAdvisor = async () => {
     setAdvLoading(true);
+    setAdvError(null);
     try {
       const res = await aiClient.post<AiAcademicAdvisorResponse>('/ai/academic-advisor', {
         focusQuestion: advQuestion.trim() || undefined,
@@ -364,7 +387,10 @@ export default function AssistantScreen() {
       });
       setAdvResult(res?.data || null);
     } catch (err) {
-      Alert.alert('Không phân tích được học tập', errorMessage(err));
+      setAdvError({
+        message: errorMessage(err, 'Không thể phân tích cố vấn học tập lúc này.'),
+        code: errorCode(err),
+      });
     } finally {
       setAdvLoading(false);
     }
@@ -608,6 +634,16 @@ export default function AssistantScreen() {
                   <Text style={styles.small}>Đang xử lý câu trả lời...</Text>
                 </Card>
               ) : null}
+
+              {chatSendError && !sending ? (
+                <AiErrorBanner
+                  title="Không nhận được phản hồi từ AI"
+                  code={chatSendError.code}
+                  message={chatSendError.message}
+                  onRetry={() => void sendMessage(chatSendError.retryPrompt)}
+                  onDismiss={() => setChatSendError(null)}
+                />
+              ) : null}
             </ScrollView>
 
             <View
@@ -756,6 +792,16 @@ export default function AssistantScreen() {
               />
             </Card>
 
+            {bdError ? (
+              <AiErrorBanner
+                title="Không thể tạo kế hoạch từ AI"
+                code={bdError.code}
+                message={bdError.message}
+                onRetry={() => void runTaskBreakdown()}
+                onDismiss={() => setBdError(null)}
+              />
+            ) : null}
+
             {bdDatePickerTarget ? (
               <DateTimePicker
                 value={
@@ -882,6 +928,16 @@ export default function AssistantScreen() {
                 onPress={() => void runAdvisor()}
               />
             </Card>
+
+            {advError ? (
+              <AiErrorBanner
+                title="Không thể phân tích cố vấn học tập"
+                code={advError.code}
+                message={advError.message}
+                onRetry={() => void runAdvisor()}
+                onDismiss={() => setAdvError(null)}
+              />
+            ) : null}
 
             {!advResult ? (
               <EmptyBox

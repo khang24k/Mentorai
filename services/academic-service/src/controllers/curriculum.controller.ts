@@ -39,6 +39,8 @@ const importPayloadSchema = Joi.object({
   totalRequiredCredits: Joi.number().integer().min(0).optional(),
   sourceTemplateCode: Joi.string().trim().max(50).allow('', null).optional(),
   replaceExisting: Joi.boolean().default(true),
+  confirmReset: Joi.boolean().optional(),
+  password: Joi.string().max(128).allow('', null).optional(),
   gradingScale: Joi.array().optional(),
   periodConfig: Joi.array().optional(),
   semesters: Joi.array()
@@ -203,6 +205,12 @@ export class CurriculumController {
         req.body?.replaceExisting === undefined
           ? true
           : String(req.body.replaceExisting) !== 'false';
+      const resetOptions = {
+        confirmReset:
+          req.body?.confirmReset === true ||
+          String(req.body?.confirmReset || '').toLowerCase() === 'true',
+        password: typeof req.body?.password === 'string' ? req.body.password : undefined,
+      };
 
       // Chế độ 1: Có tệp tải lên (.xlsx, .xls, .csv, .json)
       if (req.file) {
@@ -241,12 +249,18 @@ export class CurriculumController {
         const result = await curriculumService.importCurriculumPayload(
           userId,
           payload,
-          replaceExisting
+          replaceExisting,
+          resetOptions
         );
-        aiSyncService.notifyAcademicChanged(userId, 'curriculum_updated');
+        aiSyncService.notifyAcademicChanged(
+          userId,
+          result.resetPerformed ? 'curriculum_reset' : 'curriculum_updated'
+        );
         return res.status(201).json({
           success: true,
-          message: 'Nhập khung Niên giám từ tệp thành công.',
+          message: result.resetPerformed
+            ? 'Đã thay đổi Niên giám và xóa toàn bộ dữ liệu trước đó thành công.'
+            : 'Nhập khung Niên giám từ tệp thành công.',
           data: result,
         });
       }
@@ -256,12 +270,18 @@ export class CurriculumController {
         const result = await curriculumService.initFromTemplate(
           userId,
           String(req.body.templateCode).trim(),
-          replaceExisting
+          replaceExisting,
+          resetOptions
         );
-        aiSyncService.notifyAcademicChanged(userId, 'curriculum_updated');
+        aiSyncService.notifyAcademicChanged(
+          userId,
+          result.resetPerformed ? 'curriculum_reset' : 'curriculum_updated'
+        );
         return res.status(201).json({
           success: true,
-          message: 'Khởi tạo Niên giám từ Template mẫu thành công.',
+          message: result.resetPerformed
+            ? 'Đã thay đổi Niên giám từ Template mẫu và xóa toàn bộ dữ liệu trước đó thành công.'
+            : 'Khởi tạo Niên giám từ Template mẫu thành công.',
           data: result,
         });
       }
@@ -307,12 +327,18 @@ export class CurriculumController {
       const result = await curriculumService.importCurriculumPayload(
         userId,
         value,
-        value.replaceExisting
+        value.replaceExisting,
+        resetOptions
       );
-      aiSyncService.notifyAcademicChanged(userId, 'curriculum_updated');
+      aiSyncService.notifyAcademicChanged(
+        userId,
+        result.resetPerformed ? 'curriculum_reset' : 'curriculum_updated'
+      );
       return res.status(201).json({
         success: true,
-        message: 'Khởi tạo khung Niên giám thành công.',
+        message: result.resetPerformed
+          ? 'Đã thay đổi Niên giám và xóa toàn bộ dữ liệu trước đó thành công.'
+          : 'Khởi tạo khung Niên giám thành công.',
         data: result,
       });
     }

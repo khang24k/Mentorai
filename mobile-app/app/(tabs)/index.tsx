@@ -3,9 +3,17 @@ import { Feather } from '@expo/vector-icons';
 import { Href, Link, router, useFocusEffect } from 'expo-router';
 import { ActivityIndicator, Alert, Pressable, Text, View } from 'react-native';
 import api, { errorMessage } from '../../src/api/client';
+import { StudyOverviewCharts } from '../../src/components/academic/StudyOverviewCharts';
 import { TaskFormModal } from '../../src/components/tasks/TaskFormModal';
+import { TaskRemindersModal } from '../../src/components/tasks/TaskRemindersModal';
 import { useSession } from '../../src/session/SessionContext';
-import type { AcademicCourse, CalendarEventsData } from '../../src/types';
+import type {
+  AcademicCourse,
+  AcademicSemester,
+  CalendarEventsData,
+  CurriculumProgressData,
+  TaskItem,
+} from '../../src/types';
 import {
   Button,
   Card,
@@ -68,6 +76,9 @@ export default function TodayScreen() {
 
   const [calendarData, setCalendarData] = useState<CalendarEventsData | null>(null);
   const [courses, setCourses] = useState<AcademicCourse[]>([]);
+  const [semesters, setSemesters] = useState<AcademicSemester[]>([]);
+  const [curriculumProgress, setCurriculumProgress] = useState<CurriculumProgressData | null>(null);
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState('');
@@ -75,6 +86,7 @@ export default function TodayScreen() {
   const [showClasses, setShowClasses] = useState(true);
   const [showTasks, setShowTasks] = useState(true);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [reminderTaskId, setReminderTaskId] = useState<string | null>(null);
 
   const range = useMemo(() => {
     if (mode === 'week') {
@@ -108,11 +120,14 @@ export default function TodayScreen() {
       setError('');
 
       try {
-        const [eventsRes, coursesRes] = await Promise.allSettled([
+        const [eventsRes, coursesRes, tasksRes, semestersRes, progressRes] = await Promise.allSettled([
           api.get<CalendarEventsData>('/calendar/events', {
             params: { startDate: range.startDate, endDate: range.endDate },
           }),
           api.get<AcademicCourse[]>('/academic/courses'),
+          api.get<TaskItem[]>('/tasks'),
+          api.get<AcademicSemester[]>('/academic/semesters'),
+          api.get<CurriculumProgressData>('/academic/curriculum/progress'),
         ]);
 
         if (eventsRes.status === 'fulfilled') {
@@ -123,6 +138,18 @@ export default function TodayScreen() {
 
         if (coursesRes.status === 'fulfilled') {
           setCourses(Array.isArray(coursesRes.value?.data) ? coursesRes.value.data : []);
+        }
+
+        if (tasksRes.status === 'fulfilled') {
+          setTasks(Array.isArray(tasksRes.value?.data) ? tasksRes.value.data : []);
+        }
+
+        if (semestersRes.status === 'fulfilled') {
+          setSemesters(Array.isArray(semestersRes.value?.data) ? semestersRes.value.data : []);
+        }
+
+        if (progressRes.status === 'fulfilled') {
+          setCurriculumProgress(progressRes.value?.data ?? null);
         }
       } finally {
         setLoading(false);
@@ -246,6 +273,9 @@ export default function TodayScreen() {
     setSelectedDate(formatIsoDate(today));
   };
 
+  const tasksById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const reminderTask = reminderTaskId ? tasksById.get(reminderTaskId) ?? null : null;
+
   const handleToggleTaskDone = async (item: Extract<DisplayCalendarItem, { kind: 'TASK' }>) => {
     if (!item.taskId) return;
     const nextStatus = item.status === 'DONE' ? 'TODO' : 'DONE';
@@ -254,6 +284,27 @@ export default function TodayScreen() {
       await loadTodayData(true);
     } catch (err) {
       Alert.alert('Không cập nhật được', errorMessage(err));
+    }
+  };
+
+  const handleOpenReminderModal = async (taskId: string) => {
+    if (tasksById.has(taskId)) {
+      setReminderTaskId(taskId);
+      return;
+    }
+
+    try {
+      const response = await api.get<TaskItem>(`/tasks/${taskId}`);
+      const fetched = response.data;
+      if (fetched) {
+        setTasks((prev) => {
+          const exists = prev.some((t) => t.id === fetched.id);
+          return exists ? prev.map((t) => (t.id === fetched.id ? fetched : t)) : [...prev, fetched];
+        });
+        setReminderTaskId(fetched.id);
+      }
+    } catch (err) {
+      Alert.alert('Không tải được nhắc nhở', errorMessage(err));
     }
   };
 
@@ -314,6 +365,8 @@ export default function TodayScreen() {
 
     const isDone = item.status === 'DONE';
     const hasDeadlineOnly = !item.hasScheduled && item.deadlineTime !== null;
+    const fullTask = item.taskId ? tasksById.get(item.taskId) : undefined;
+    const enabledRemindersCount = (fullTask?.reminders || []).filter((r) => r.isEnabled).length;
     const cardBg = isDone ? colors.greenSoft : hasDeadlineOnly ? colors.redSoft : colors.indigoSoft;
     const cardBorder = isDone
       ? colors.greenBorder
@@ -347,18 +400,49 @@ export default function TodayScreen() {
             </Text>
           </View>
           {item.taskId ? (
-            <Pressable
-              onPress={() => void handleToggleTaskDone(item)}
-              hitSlop={8}
-              accessibilityRole="checkbox"
-              accessibilityState={{ checked: isDone }}
-            >
-              <Feather
-                name={isDone ? 'check-circle' : 'circle'}
-                size={18}
-                color={isDone ? colors.green : colors.muted}
-              />
-            </Pressable>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <Pressable
+                onPress={() => {
+                  if (item.taskId) {
+                    void handleOpenReminderModal(item.taskId);
+                  }
+                }}
+                hitSlop={8}
+                accessibilityRole="button"
+                accessibilityLabel="Tạo nhanh nhắc nhở"
+                style={{ flexDirection: 'row', alignItems: 'center', gap: 3 }}
+              >
+                <Feather
+                  name="bell"
+                  size={16}
+                  color={enabledRemindersCount > 0 ? colors.primary : colors.muted}
+                />
+                {enabledRemindersCount > 0 ? (
+                  <Text
+                    style={{
+                      fontSize: 11,
+                      fontWeight: '700',
+                      color: colors.primary,
+                      fontVariant: ['tabular-nums'],
+                    }}
+                  >
+                    {enabledRemindersCount}
+                  </Text>
+                ) : null}
+              </Pressable>
+              <Pressable
+                onPress={() => void handleToggleTaskDone(item)}
+                hitSlop={8}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: isDone }}
+              >
+                <Feather
+                  name={isDone ? 'check-circle' : 'circle'}
+                  size={18}
+                  color={isDone ? colors.green : colors.muted}
+                />
+              </Pressable>
+            </View>
           ) : null}
         </View>
 
@@ -733,12 +817,27 @@ export default function TodayScreen() {
         </Card>
       ) : null}
 
+      {!loading ? (
+        <StudyOverviewCharts
+          semesters={semesters}
+          courses={courses}
+          progress={curriculumProgress}
+        />
+      ) : null}
+
       <TaskFormModal
         visible={isTaskModalOpen}
         courses={courses}
         defaultScheduledDate={selectedDate}
         onClose={() => setIsTaskModalOpen(false)}
         onSaved={() => loadTodayData(true)}
+      />
+
+      <TaskRemindersModal
+        visible={Boolean(reminderTask)}
+        task={reminderTask}
+        onClose={() => setReminderTaskId(null)}
+        onChanged={() => loadTodayData(true)}
       />
     </Page>
   );

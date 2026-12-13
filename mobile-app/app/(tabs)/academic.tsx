@@ -1,4 +1,5 @@
-import { useCallback, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import type { ComponentRef } from 'react';
 import { Feather } from '@expo/vector-icons';
 import { Href, router, useFocusEffect } from 'expo-router';
 import {
@@ -21,6 +22,7 @@ import type {
   AcademicSemesterCourseSummary,
   CurriculumData,
   CurriculumGroupType,
+  CurriculumPrerequisiteItem,
   CurriculumProgressData,
   CurriculumSemesterItem,
   CurriculumTemplateSummary,
@@ -78,6 +80,16 @@ const SORT_OPTIONS: Array<{ id: SubjectSortOption; label: string }> = [
   { id: 'code_asc', label: 'Mã môn' },
 ];
 
+const PREREQ_TYPE_LABELS: Record<string, string> = {
+  PREVIOUS: 'Học trước (a)',
+  PREREQUISITE: 'Tiên quyết (b)',
+  COREQUISITE: 'Song hành (c)',
+};
+
+const resolvePrereqFlag = (prereq: CurriculumPrerequisiteItem): 'a' | 'b' | 'c' =>
+  prereq.flag ||
+  (prereq.type === 'PREREQUISITE' ? 'b' : prereq.type === 'COREQUISITE' ? 'c' : 'a');
+
 function compareCourses(a: AcademicCourse, b: AcademicCourse, sortBy: SubjectSortOption): number {
   const orderA = a.semester?.termOrder ?? 0;
   const orderB = b.semester?.termOrder ?? 0;
@@ -125,6 +137,7 @@ export default function AcademicScreen() {
   const [subjectSearch, setSubjectSearch] = useState('');
   const [selectedSemesterFilter, setSelectedSemesterFilter] = useState('');
   const [sortBy, setSortBy] = useState<SubjectSortOption>('semester_desc');
+  const hasInitializedSemesterFilterRef = useRef(false);
 
   // Semester planner state
   const [expandedSemesters, setExpandedSemesters] = useState<Set<string>>(new Set());
@@ -137,6 +150,16 @@ export default function AcademicScreen() {
   const [entryMode, setEntryMode] = useState<EntryMode | null>(null);
   const [editingCourse, setEditingCourse] = useState<CurriculumCourse | null>(null);
   const [templateModalOpen, setTemplateModalOpen] = useState(false);
+  const [highlightedCourseId, setHighlightedCourseId] = useState<string | null>(null);
+  const [pendingJumpCourseId, setPendingJumpCourseId] = useState<string | null>(null);
+  const [jumpNotice, setJumpNotice] = useState<string | null>(null);
+
+  const pageScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
+  const semCardYRef = useRef(new Map<string, number>());
+  const semBodyYRef = useRef(new Map<string, number>());
+  const groupYRef = useRef(new Map<string, number>());
+  const courseYRef = useRef(new Map<string, { groupId: string; y: number }>());
+  const highlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const load = useCallback(async (isRefresh = false) => {
     if (isRefresh) setRefreshing(true);
@@ -203,6 +226,115 @@ export default function AcademicScreen() {
     () => [...semesters].sort((a, b) => a.termOrder - b.termOrder),
     [semesters]
   );
+
+  const defaultSemesterId = useMemo(
+    () => sortedSemesters.find((s) => s.termOrder === 1)?.id ?? sortedSemesters[0]?.id ?? '',
+    [sortedSemesters]
+  );
+
+  useEffect(() => {
+    if (!hasInitializedSemesterFilterRef.current && defaultSemesterId) {
+      hasInitializedSemesterFilterRef.current = true;
+      setSelectedSemesterFilter(defaultSemesterId);
+    }
+  }, [defaultSemesterId]);
+
+  const courseLocationMap = useMemo(() => {
+    type CourseLocation = {
+      courseId: string;
+      semesterId: string;
+      groupId: string;
+      semesterOrder: number;
+      subjectCode: string;
+      name: string;
+    };
+    const byId = new Map<string, CourseLocation>();
+    const byCode = new Map<string, CourseLocation>();
+
+    if (!curriculum) return { byId, byCode };
+
+    for (const sem of curriculum.semesters) {
+      for (const grp of sem.groups) {
+        for (const c of grp.courses) {
+          const info: CourseLocation = {
+            courseId: c.id,
+            semesterId: sem.id,
+            groupId: grp.id,
+            semesterOrder: sem.semesterOrder,
+            subjectCode: c.subjectCode,
+            name: c.name,
+          };
+          byId.set(c.id, info);
+          const normalizedCode = c.subjectCode?.trim().toLowerCase();
+          if (normalizedCode) {
+            byCode.set(normalizedCode, info);
+          }
+        }
+      }
+    }
+
+    return { byId, byCode };
+  }, [curriculum]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!pendingJumpCourseId || activeTab !== 'curriculum') return;
+    const loc = courseLocationMap.byId.get(pendingJumpCourseId);
+    if (!loc) return;
+
+    const timer = setTimeout(() => {
+      const semY = semCardYRef.current.get(loc.semesterId) ?? 0;
+      const bodyY = semBodyYRef.current.get(loc.semesterId) ?? 0;
+      const grpY = groupYRef.current.get(loc.groupId) ?? 0;
+      const cEntry = courseYRef.current.get(loc.courseId);
+      const targetY = Math.max(0, semY + bodyY + grpY + (cEntry?.y ?? 0) - 16);
+
+      pageScrollRef.current?.scrollTo({ y: targetY, animated: true });
+      setHighlightedCourseId(loc.courseId);
+      setPendingJumpCourseId(null);
+
+      if (highlightTimerRef.current !== null) {
+        clearTimeout(highlightTimerRef.current);
+      }
+      highlightTimerRef.current = setTimeout(() => {
+        setHighlightedCourseId(null);
+      }, 2400);
+    }, 120);
+
+    return () => clearTimeout(timer);
+  }, [activeTab, courseLocationMap, expandedCurrSemesters, pendingJumpCourseId]);
+
+  const handleJumpToPrerequisite = (prereq: CurriculumPrerequisiteItem) => {
+    const rawCode = (prereq.requiredSubjectCode || prereq.subjectCode || '').trim();
+    const target =
+      (prereq.requiredCourseId && courseLocationMap.byId.get(prereq.requiredCourseId)) ||
+      (rawCode ? courseLocationMap.byCode.get(rawCode.toLowerCase()) : undefined);
+
+    const typeLabel = PREREQ_TYPE_LABELS[prereq.type] || 'Điều kiện';
+
+    if (!target) {
+      Alert.alert(
+        'Học phần điều kiện',
+        `${prereq.requiredCourseName || rawCode || 'Học phần'} (${typeLabel}) chưa có trong danh sách niên giám hiện tại.`
+      );
+      return;
+    }
+
+    setExpandedCurrSemesters((prev) => {
+      const next = new Set(prev);
+      next.add(target.semesterId);
+      return next;
+    });
+    setJumpNotice(`Đã chuyển tới: ${target.subjectCode} · ${target.name} (${typeLabel})`);
+    setPendingJumpCourseId(target.courseId);
+  };
 
   const normalizedSubjectQuery = normalizeSearchText(subjectSearch);
 
@@ -377,7 +509,7 @@ export default function AcademicScreen() {
     requiredCredits > 0 ? Math.min(100, Math.round((earnedCredits / requiredCredits) * 100)) : 0;
 
   return (
-    <Page refreshing={refreshing} onRefresh={() => void load(true)}>
+    <Page scrollRef={pageScrollRef} refreshing={refreshing} onRefresh={() => void load(true)}>
       <Title subtitle="Quản lý môn học, học kỳ và niên giám đào tạo.">Học tập</Title>
 
       <SegmentedControl
@@ -472,11 +604,13 @@ export default function AcademicScreen() {
                   Hiển thị <Text style={{ fontWeight: '700', color: colors.ink }}>{filteredCourses.length}</Text> / {courses.length} môn ·{' '}
                   <Text style={{ fontWeight: '700', color: colors.ink }}>{filteredCredits}</Text> tín chỉ
                 </Text>
-                {subjectSearch || selectedSemesterFilter || sortBy !== 'semester_desc' ? (
+                {Boolean(subjectSearch.trim()) ||
+                selectedSemesterFilter !== defaultSemesterId ||
+                sortBy !== 'semester_desc' ? (
                   <Pressable
                     onPress={() => {
                       setSubjectSearch('');
-                      setSelectedSemesterFilter('');
+                      setSelectedSemesterFilter(defaultSemesterId);
                       setSortBy('semester_desc');
                     }}
                   >
@@ -502,10 +636,11 @@ export default function AcademicScreen() {
               icon="search"
               title="Không có môn học phù hợp"
               description="Không tìm thấy môn học nào khớp với học kỳ hoặc từ khóa đang chọn."
-              actionTitle="Xóa bộ lọc"
+              actionTitle="Xem tất cả học kỳ"
               onAction={() => {
                 setSubjectSearch('');
                 setSelectedSemesterFilter('');
+                setSortBy('semester_desc');
               }}
             />
           ) : (
@@ -802,6 +937,30 @@ export default function AcademicScreen() {
             </View>
           </Card>
 
+          {jumpNotice ? (
+            <View
+              style={{
+                flexDirection: 'row',
+                alignItems: 'center',
+                gap: 8,
+                borderRadius: 12,
+                borderWidth: 1,
+                borderColor: colors.skyBorder,
+                backgroundColor: colors.skySoft,
+                paddingHorizontal: 12,
+                paddingVertical: 9,
+              }}
+            >
+              <Feather name="navigation" size={14} color={colors.primary} />
+              <Text style={{ flex: 1, fontSize: 12, fontWeight: '600', color: colors.primaryDeep }}>
+                {jumpNotice}
+              </Text>
+              <Pressable onPress={() => setJumpNotice(null)} hitSlop={8}>
+                <Feather name="x" size={14} color={colors.primary} />
+              </Pressable>
+            </View>
+          ) : null}
+
           {!curriculum ? (
             <EmptyBox
               icon="book"
@@ -817,103 +976,186 @@ export default function AcademicScreen() {
               const expanded = expandedCurrSemesters.has(sem.id);
               const totalInSem = sem.groups.reduce((sum, g) => sum + g.courses.length, 0);
               return (
-                <Card key={sem.id} style={{ gap: 10 }}>
-                  <Pressable onPress={() => toggleCurrSemesterExpand(sem.id)} style={styles.row}>
-                    <View style={{ flex: 1, gap: 2 }}>
-                      <Text style={styles.heading}>
-                        Kỳ {sem.semesterOrder} · {sem.name}
-                      </Text>
-                      <Text style={[styles.small, { fontVariant: ['tabular-nums'] }]}>
-                        {totalInSem} môn
-                        {sem.requiredCredits != null ? ` · ${sem.earnedCredits ?? 0}/${sem.requiredCredits} TC` : ''}
-                      </Text>
-                    </View>
-                    <Feather
-                      name={expanded ? 'chevron-up' : 'chevron-down'}
-                      size={18}
-                      color={colors.muted}
-                    />
-                  </Pressable>
+                <View
+                  key={sem.id}
+                  onLayout={(e) => {
+                    semCardYRef.current.set(sem.id, e.nativeEvent.layout.y);
+                  }}
+                >
+                  <Card style={{ gap: 10 }}>
+                    <Pressable onPress={() => toggleCurrSemesterExpand(sem.id)} style={styles.row}>
+                      <View style={{ flex: 1, gap: 2 }}>
+                        <Text style={styles.heading}>
+                          Kỳ {sem.semesterOrder} · {sem.name}
+                        </Text>
+                        <Text style={[styles.small, { fontVariant: ['tabular-nums'] }]}>
+                          {totalInSem} môn
+                          {sem.requiredCredits != null ? ` · ${sem.earnedCredits ?? 0}/${sem.requiredCredits} TC` : ''}
+                        </Text>
+                      </View>
+                      <Feather
+                        name={expanded ? 'chevron-up' : 'chevron-down'}
+                        size={18}
+                        color={colors.muted}
+                      />
+                    </Pressable>
 
-                  {expanded ? (
-                    <View style={{ gap: 10, borderTopWidth: 1, borderTopColor: colors.lineSubtle, paddingTop: 10 }}>
-                      {sem.groups.map((grp) => (
-                        <View key={grp.id} style={{ gap: 6 }}>
-                          <View style={styles.row}>
-                            <Badge
-                              label={`${grp.name} (${grp.groupType === 'ELECTIVE' ? 'Tự chọn' : 'Bắt buộc'})`}
-                              tone={grp.groupType === 'ELECTIVE' ? 'violet' : 'sky'}
-                            />
-                            <Text style={[styles.small, { fontVariant: ['tabular-nums'] }]}>
-                              {grp.requiredCredits} TC
-                            </Text>
-                          </View>
+                    {expanded ? (
+                      <View
+                        onLayout={(e) => {
+                          semBodyYRef.current.set(sem.id, e.nativeEvent.layout.y);
+                        }}
+                        style={{ gap: 10, borderTopWidth: 1, borderTopColor: colors.lineSubtle, paddingTop: 10 }}
+                      >
+                        {sem.groups.map((grp) => (
+                          <View
+                            key={grp.id}
+                            onLayout={(e) => {
+                              groupYRef.current.set(grp.id, e.nativeEvent.layout.y);
+                            }}
+                            style={{ gap: 6 }}
+                          >
+                            <View style={styles.row}>
+                              <Badge
+                                label={`${grp.name} (${grp.groupType === 'ELECTIVE' ? 'Tự chọn' : 'Bắt buộc'})`}
+                                tone={grp.groupType === 'ELECTIVE' ? 'violet' : 'sky'}
+                              />
+                              <Text style={[styles.small, { fontVariant: ['tabular-nums'] }]}>
+                                {grp.requiredCredits} TC
+                              </Text>
+                            </View>
 
-                          {grp.courses.map((course) => (
-                            <View
-                              key={course.id}
-                              style={{
-                                padding: 11,
-                                borderRadius: 12,
-                                backgroundColor: colors.surface,
-                                borderWidth: 1,
-                                borderColor: colors.line,
-                                gap: 5,
-                              }}
-                            >
-                              <View style={styles.row}>
-                                <View style={{ flex: 1, gap: 3 }}>
-                                  <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
-                                    <Badge label={course.subjectCode} tone="slate" mono />
-                                    <Badge label={`${course.credits} TC`} tone="sky" mono />
-                                    {course.isPassed ? (
-                                      <Badge label="Đã đạt" tone="green" />
-                                    ) : course.currentStatus === 'IN_PROGRESS' ? (
-                                      <Badge label="Đang học" tone="amber" />
-                                    ) : null}
+                            {grp.courses.map((course) => {
+                              const isHighlighted = highlightedCourseId === course.id;
+                              return (
+                                <View
+                                  key={course.id}
+                                  onLayout={(e) => {
+                                    courseYRef.current.set(course.id, {
+                                      groupId: grp.id,
+                                      y: e.nativeEvent.layout.y,
+                                    });
+                                  }}
+                                  style={{
+                                    padding: 11,
+                                    borderRadius: 12,
+                                    backgroundColor: isHighlighted ? colors.skySoft : colors.surface,
+                                    borderWidth: isHighlighted ? 1.5 : 1,
+                                    borderColor: isHighlighted ? colors.primary : colors.line,
+                                    gap: 6,
+                                  }}
+                                >
+                                  <View style={styles.row}>
+                                    <View style={{ flex: 1, gap: 4 }}>
+                                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                                        <Badge label={course.subjectCode} tone="slate" mono />
+                                        <Badge label={`${course.credits} TC`} tone="sky" mono />
+                                        {course.isPassed ? (
+                                          <Badge label="Đã đạt" tone="green" />
+                                        ) : course.currentStatus === 'IN_PROGRESS' ? (
+                                          <Badge label="Đang học" tone="amber" />
+                                        ) : null}
+                                      </View>
+                                      <Text style={{ fontSize: 13, fontWeight: '700', color: colors.ink }}>
+                                        {course.name}
+                                      </Text>
+                                    </View>
+                                    <View style={{ flexDirection: 'row', gap: 8 }}>
+                                      <Pressable
+                                        onPress={() => openEditCurriculumCourse(course, sem, grp)}
+                                        hitSlop={8}
+                                      >
+                                        <Feather name="edit-2" size={15} color={colors.primary} />
+                                      </Pressable>
+                                      <Pressable
+                                        onPress={() =>
+                                          deleteCurriculumCourse({
+                                            id: course.id,
+                                            subjectCode: course.subjectCode,
+                                            courseCode: course.courseCode,
+                                            name: course.name,
+                                            credits: course.credits,
+                                            theoryPeriods: course.theoryPeriods,
+                                            practicePeriods: course.practicePeriods,
+                                            isConditional: course.isConditional,
+                                          })
+                                        }
+                                        hitSlop={8}
+                                      >
+                                        <Feather name="trash-2" size={15} color={colors.red} />
+                                      </Pressable>
+                                    </View>
                                   </View>
-                                  <Text style={{ fontSize: 13, fontWeight: '700', color: colors.ink }}>
-                                    {course.name}
-                                  </Text>
-                                  {course.prerequisiteExpression ? (
+
+                                  {course.prerequisites && course.prerequisites.length > 0 ? (
+                                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6, paddingTop: 2 }}>
+                                      {course.prerequisites.map((prereq, idx) => {
+                                        const code = (prereq.requiredSubjectCode || prereq.subjectCode || '').trim();
+                                        const flag = resolvePrereqFlag(prereq);
+                                        const target =
+                                          (prereq.requiredCourseId &&
+                                            courseLocationMap.byId.get(prereq.requiredCourseId)) ||
+                                          (code ? courseLocationMap.byCode.get(code.toLowerCase()) : undefined);
+                                        const targetName =
+                                          target?.name || prereq.requiredCourseName || code;
+                                        return (
+                                          <Pressable
+                                            key={prereq.id || `${code}-${idx}`}
+                                            onPress={() => handleJumpToPrerequisite(prereq)}
+                                            style={{
+                                              flexDirection: 'row',
+                                              alignItems: 'center',
+                                              gap: 4,
+                                              borderRadius: 8,
+                                              borderWidth: 1,
+                                              borderColor: colors.skyBorder,
+                                              backgroundColor: colors.skySoft,
+                                              paddingHorizontal: 8,
+                                              paddingVertical: 4,
+                                            }}
+                                          >
+                                            <Text
+                                              style={{
+                                                fontSize: 11,
+                                                fontWeight: '700',
+                                                color: colors.primary,
+                                                fontVariant: ['tabular-nums'],
+                                              }}
+                                            >
+                                              {code}({flag})
+                                            </Text>
+                                            {targetName && targetName !== code ? (
+                                              <Text
+                                                numberOfLines={1}
+                                                style={{
+                                                  maxWidth: 180,
+                                                  fontSize: 11,
+                                                  fontWeight: '500',
+                                                  color: colors.primaryDeep,
+                                                }}
+                                              >
+                                                · {targetName}
+                                              </Text>
+                                            ) : null}
+                                            <Feather name="arrow-up-right" size={11} color={colors.primary} />
+                                          </Pressable>
+                                        );
+                                      })}
+                                    </View>
+                                  ) : course.prerequisiteExpression ? (
                                     <Text style={styles.small}>
                                       Điều kiện: {course.prerequisiteExpression}
                                     </Text>
                                   ) : null}
                                 </View>
-                                <View style={{ flexDirection: 'row', gap: 8 }}>
-                                  <Pressable
-                                    onPress={() => openEditCurriculumCourse(course, sem, grp)}
-                                    hitSlop={8}
-                                  >
-                                    <Feather name="edit-2" size={15} color={colors.primary} />
-                                  </Pressable>
-                                  <Pressable
-                                    onPress={() =>
-                                      deleteCurriculumCourse({
-                                        id: course.id,
-                                        subjectCode: course.subjectCode,
-                                        courseCode: course.courseCode,
-                                        name: course.name,
-                                        credits: course.credits,
-                                        theoryPeriods: course.theoryPeriods,
-                                        practicePeriods: course.practicePeriods,
-                                        isConditional: course.isConditional,
-                                      })
-                                    }
-                                    hitSlop={8}
-                                  >
-                                    <Feather name="trash-2" size={15} color={colors.red} />
-                                  </Pressable>
-                                </View>
-                              </View>
-                            </View>
-                          ))}
-                        </View>
-                      ))}
-                    </View>
-                  ) : null}
-                </Card>
+                              );
+                            })}
+                          </View>
+                        ))}
+                      </View>
+                    ) : null}
+                  </Card>
+                </View>
               );
             })
           )}
@@ -941,6 +1183,7 @@ export default function AcademicScreen() {
         visible={templateModalOpen}
         templates={templates}
         hasExistingCurriculum={Boolean(curriculum)}
+        semesterCount={semesters.length}
         onClose={() => setTemplateModalOpen(false)}
         onApplied={() => load(true)}
       />

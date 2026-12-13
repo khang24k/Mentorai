@@ -6,6 +6,7 @@ import {
   Search,
   ShieldAlert,
   ShieldCheck,
+  Trash2,
   UserCog,
   X,
 } from 'lucide-react';
@@ -43,7 +44,9 @@ export const AdminUsersPage: React.FC = () => {
   const [data, setData] = useState<AdminUserListResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [updatingUserId, setUpdatingUserId] = useState<string | null>(null);
+  const [deletingUserId, setDeletingUserId] = useState<string | null>(null);
   const [pendingRoleChange, setPendingRoleChange] = useState<PendingRoleChange | null>(null);
+  const [pendingDeleteUser, setPendingDeleteUser] = useState<User | null>(null);
 
   useEffect(() => {
     const timer = window.setTimeout(() => {
@@ -112,6 +115,28 @@ export const AdminUsersPage: React.FC = () => {
     }
   };
 
+  const handleConfirmDeleteUser = async () => {
+    if (!pendingDeleteUser) return;
+    const targetUser = pendingDeleteUser;
+    const shouldGoToPrevPage = users.length <= 1 && page > 1;
+
+    setDeletingUserId(targetUser.id);
+    try {
+      await adminApi.deleteUser(targetUser.id);
+      toast.success(`Đã xóa tài khoản ${targetUser.fullName}.`);
+      setPendingDeleteUser(null);
+      if (shouldGoToPrevPage) {
+        setPage((prev) => Math.max(1, prev - 1));
+      } else {
+        await fetchUsers();
+      }
+    } catch (error: unknown) {
+      toast.error(getApiErrorMessage(error, 'Không xóa được tài khoản người dùng.'));
+    } finally {
+      setDeletingUserId(null);
+    }
+  };
+
   const users = data?.items ?? [];
   const pagination = data?.pagination ?? { page: 1, limit, total: 0, totalPages: 1 };
 
@@ -168,6 +193,61 @@ export const AdminUsersPage: React.FC = () => {
                 className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-slate-900 px-4 text-sm font-semibold text-white transition hover:bg-slate-800 disabled:opacity-60 cursor-pointer"
               >
                 {updatingUserId ? 'Đang cập nhật…' : 'Xác nhận'}
+              </button>
+            </div>
+          </section>
+        </div>
+      )}
+
+      {pendingDeleteUser && (
+        <div
+          className="fixed inset-0 z-[60] flex items-center justify-center bg-slate-950/45 px-4 py-6 backdrop-blur-sm"
+          onMouseDown={(event) => {
+            if (event.target === event.currentTarget && !deletingUserId) {
+              setPendingDeleteUser(null);
+            }
+          }}
+        >
+          <section
+            role="dialog"
+            aria-modal="true"
+            aria-labelledby="delete-user-title"
+            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl shadow-slate-950/20"
+          >
+            <div className="mb-4 flex h-11 w-11 items-center justify-center rounded-xl border border-rose-200 bg-rose-50 text-rose-700">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <h2 id="delete-user-title" className="text-lg font-bold text-slate-900">
+              Xóa tài khoản người dùng?
+            </h2>
+            <p className="mt-2 text-sm leading-6 text-slate-600">
+              Tài khoản <strong>{pendingDeleteUser.fullName}</strong> (
+              <span className="text-slate-500">@{pendingDeleteUser.username}</span> —{' '}
+              <span className="text-slate-500">{pendingDeleteUser.email}</span>) sẽ bị xóa khỏi hệ
+              thống. Toàn bộ phiên đăng nhập đang hoạt động sẽ bị thu hồi và người dùng này sẽ
+              không thể đăng nhập lại.
+            </p>
+            {pendingDeleteUser.role === 'ADMIN' && (
+              <div className="mt-3 rounded-xl border border-amber-200 bg-amber-50 px-3.5 py-2.5 text-xs font-medium text-amber-800">
+                Lưu ý: Tài khoản này đang có quyền <strong>ADMIN</strong>.
+              </div>
+            )}
+            <div className="mt-6 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
+              <button
+                type="button"
+                disabled={Boolean(deletingUserId)}
+                onClick={() => setPendingDeleteUser(null)}
+                className="min-h-10 rounded-xl border border-slate-200 px-4 text-sm font-semibold text-slate-700 transition hover:bg-slate-50 disabled:opacity-50"
+              >
+                Hủy
+              </button>
+              <button
+                type="button"
+                disabled={Boolean(deletingUserId)}
+                onClick={() => void handleConfirmDeleteUser()}
+                className="inline-flex min-h-10 items-center justify-center gap-2 rounded-xl bg-rose-600 px-4 text-sm font-semibold text-white transition hover:bg-rose-700 disabled:opacity-60 cursor-pointer"
+              >
+                {deletingUserId ? 'Đang xóa…' : 'Xóa tài khoản'}
               </button>
             </div>
           </section>
@@ -252,6 +332,7 @@ export const AdminUsersPage: React.FC = () => {
                   {users.map((row) => {
                     const isSelf = row.id === currentUser?.id;
                     const nextRole: UserRole = row.role === 'ADMIN' ? 'USER' : 'ADMIN';
+                    const isRowBusy = updatingUserId === row.id || deletingUserId === row.id;
 
                     return (
                       <tr key={row.id} className="hover:bg-slate-50/60 transition-colors">
@@ -281,21 +362,32 @@ export const AdminUsersPage: React.FC = () => {
                               Tài khoản hiện tại
                             </span>
                           ) : (
-                            <button
-                              type="button"
-                              disabled={updatingUserId === row.id}
-                              onClick={() => setPendingRoleChange({ user: row, nextRole })}
-                              className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
-                                row.role === 'USER'
-                                  ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
-                                  : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                              }`}
-                            >
-                              <UserCog className="h-3.5 w-3.5" />
-                              <span>
-                                {row.role === 'USER' ? 'Cấp quyền Admin' : 'Hạ về User'}
-                              </span>
-                            </button>
+                            <div className="inline-flex items-center justify-end gap-2">
+                              <button
+                                type="button"
+                                disabled={isRowBusy}
+                                onClick={() => setPendingRoleChange({ user: row, nextRole })}
+                                className={`inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border px-3 py-1.5 text-xs font-semibold transition cursor-pointer disabled:opacity-50 ${
+                                  row.role === 'USER'
+                                    ? 'border-amber-200 bg-amber-50 text-amber-800 hover:bg-amber-100'
+                                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                                }`}
+                              >
+                                <UserCog className="h-3.5 w-3.5" />
+                                <span>
+                                  {row.role === 'USER' ? 'Cấp quyền Admin' : 'Hạ về User'}
+                                </span>
+                              </button>
+                              <button
+                                type="button"
+                                disabled={isRowBusy}
+                                onClick={() => setPendingDeleteUser(row)}
+                                className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-rose-200 bg-rose-50 px-3 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100 cursor-pointer disabled:opacity-50"
+                              >
+                                <Trash2 className="h-3.5 w-3.5" />
+                                <span>Xóa</span>
+                              </button>
+                            </div>
                           )}
                         </td>
                       </tr>

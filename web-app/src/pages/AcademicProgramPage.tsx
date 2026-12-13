@@ -126,6 +126,7 @@ export const AcademicProgramPage: React.FC = () => {
         ) : (
           <CurriculumWorkspace
             curriculum={curriculum}
+            semesterCount={semesters.length}
             templates={templates}
             onSaved={loadAll}
           />

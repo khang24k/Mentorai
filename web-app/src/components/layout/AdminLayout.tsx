@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowLeftRight,
+  KeyRound,
   LayoutDashboard,
   LogOut,
   Menu,
@@ -55,6 +56,12 @@ export const AdminLayout: React.FC<AdminLayoutProps> = ({ children }) => {
       name: 'Quản lý người dùng',
       href: '/admin/users',
       icon: Users,
+      exact: false,
+    },
+    {
+      name: 'API Key AI',
+      href: '/admin/ai-keys',
+      icon: KeyRound,
       exact: false,
     },
   ];

@@ -1,5 +1,16 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Bot, ExternalLink, GripHorizontal, Loader2, Send, Sparkles, X } from 'lucide-react';
+import {
+  AlertTriangle,
+  Bot,
+  ExternalLink,
+  GripHorizontal,
+  Loader2,
+  RotateCcw,
+  Send,
+  Sparkles,
+  X,
+} from 'lucide-react';
+import { toast } from 'react-hot-toast';
 import { Link } from 'react-router-dom';
 import { aiApi } from '../../api/aiApi';
 import type { AiCitationSource } from '../../types';
@@ -15,6 +26,8 @@ interface ChatMessageItem {
   sender: 'assistant' | 'user';
   text: string;
   citations?: AiCitationSource[];
+  isError?: boolean;
+  retryPrompt?: string;
 }
 
 const BUBBLE_SIZE = 56;
@@ -228,31 +241,48 @@ export const AiChatBubble: React.FC = () => {
             ]);
           },
           onError: (err) => {
+            const errMsg = err.message || 'Không thể xử lý câu hỏi lúc này.';
+            toast.error(errMsg, { duration: 5000 });
             setMessages((prev) => [
               ...prev,
               {
                 id: `err-${Date.now()}`,
                 sender: 'assistant',
-                text: err.message || 'Không thể xử lý câu hỏi lúc này.',
+                text: errMsg,
+                isError: true,
+                retryPrompt: content,
               },
             ]);
           },
         }
       );
     } catch (error: unknown) {
-      // Nếu convId cũ không còn tồn tại trên DB, reset lại để lần sau tạo mới
-      setConversationId(null);
-      try {
-        sessionStorage.removeItem(CONV_STORAGE_KEY);
-      } catch {
-        // ignore
+      const errStatus = (error as any)?.response?.status;
+      const errCode = (error as any)?.response?.data?.error?.code;
+      const errMsg = getApiErrorMessage(error, 'Trợ lý AI tạm thời chưa phản hồi. Bạn thử lại nhé.');
+      const isConvNotFound =
+        errStatus === 404 ||
+        errCode === 'ERR_AI_CONVERSATION_NOT_FOUND' ||
+        /không tìm thấy cuộc hội thoại/i.test(errMsg);
+
+      if (isConvNotFound) {
+        setConversationId(null);
+        try {
+          sessionStorage.removeItem(CONV_STORAGE_KEY);
+        } catch {
+          // ignore
+        }
       }
+
+      toast.error(errMsg, { duration: 5000 });
       setMessages((prev) => [
         ...prev,
         {
           id: `err-${Date.now()}`,
           sender: 'assistant',
-          text: getApiErrorMessage(error, 'Trợ lý AI tạm thời chưa phản hồi. Bạn thử lại nhé.'),
+          text: errMsg,
+          isError: true,
+          retryPrompt: content,
         },
       ]);
     } finally {
@@ -335,10 +365,30 @@ export const AiChatBubble: React.FC = () => {
                   className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-5 whitespace-pre-wrap ${
                     msg.sender === 'user'
                       ? 'rounded-br-sm bg-sky-800 text-white'
-                      : 'rounded-bl-sm border border-[#E2EDF7] bg-white text-slate-700 shadow-2xs'
+                      : msg.isError
+                        ? 'rounded-bl-sm border border-rose-200 bg-rose-50 text-rose-800 shadow-2xs'
+                        : 'rounded-bl-sm border border-[#E2EDF7] bg-white text-slate-700 shadow-2xs'
                   }`}
                 >
+                  {msg.isError && (
+                    <div className="mb-1 flex items-center gap-1.5 font-bold text-rose-900">
+                      <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-rose-600" />
+                      <span>Lỗi xử lý AI</span>
+                    </div>
+                  )}
                   {msg.text}
+                  {msg.isError && msg.retryPrompt && !isSending && (
+                    <div className="mt-2">
+                      <button
+                        type="button"
+                        onClick={() => void sendMessage(msg.retryPrompt)}
+                        className="inline-flex items-center gap-1 rounded-lg bg-rose-700 px-2 py-1 text-[11px] font-semibold text-white transition hover:bg-rose-800 cursor-pointer"
+                      >
+                        <RotateCcw className="h-3 w-3" />
+                        Thử lại
+                      </button>
+                    </div>
+                  )}
                   {msg.citations && msg.citations.length > 0 && (
                     <p className="mt-1.5 border-t border-slate-100 pt-1 text-[10px] font-medium text-sky-800">
                       Trích dẫn: {msg.citations.map((c) => c.title).join(', ')}

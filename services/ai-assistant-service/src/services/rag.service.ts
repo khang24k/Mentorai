@@ -894,6 +894,46 @@ export class RagService {
     return { deletedCount: result.count };
   }
 
+  cancelPendingAcademicSync(userId: bigint) {
+    const key = userId.toString();
+    const timer = this.pendingAcademicSyncTimers.get(key);
+    if (timer) {
+      clearTimeout(timer);
+      this.pendingAcademicSyncTimers.delete(key);
+    }
+    this.rerunAcademicSyncUsers.delete(key);
+  }
+
+  async deleteAllUserData(userId: bigint) {
+    this.cancelPendingAcademicSync(userId);
+
+    const [
+      messagesResult,
+      conversationsResult,
+      docChunksResult,
+      artifactsResult,
+      proposalsResult,
+      academicChunksResult,
+    ] = await prisma.$transaction([
+      prisma.aiMessage.deleteMany({ where: { user_id: userId } }),
+      prisma.aiConversation.deleteMany({ where: { user_id: userId } }),
+      prisma.aiDocumentChunk.deleteMany({ where: { user_id: userId } }),
+      prisma.aiMaterialArtifact.deleteMany({ where: { user_id: userId } }),
+      prisma.aiPlanProposal.deleteMany({ where: { user_id: userId } }),
+      prisma.aiAcademicChunk.deleteMany({ where: { user_id: userId } }),
+    ]);
+
+    return {
+      userId: userId.toString(),
+      deletedConversations: conversationsResult.count,
+      deletedMessages: messagesResult.count,
+      deletedDocumentChunks: docChunksResult.count,
+      deletedMaterialArtifacts: artifactsResult.count,
+      deletedPlanProposals: proposalsResult.count,
+      deletedAcademicChunks: academicChunksResult.count,
+    };
+  }
+
   clearScheduledSyncs() {
     for (const timer of this.pendingAcademicSyncTimers.values()) {
       clearTimeout(timer);

@@ -62,4 +62,18 @@ export class AdminController {
       next(error);
     }
   }
+
+  static async deleteUser(req: AuthRequest, res: Response, next: NextFunction) {
+    try {
+      const targetUserId = parsePositiveId(req.params.id);
+      const data = await AdminService.deleteUser(req.user!.userId, targetUserId);
+      res.json({
+        success: true,
+        data,
+        message: 'Xóa tài khoản người dùng thành công.',
+      });
+    } catch (error) {
+      next(error);
+    }
+  }
 }

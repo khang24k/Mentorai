@@ -18,10 +18,21 @@ const extractEmailFromBearer = (authHeader?: string): string | undefined => {
   return typeof decoded?.email === 'string' ? decoded.email : undefined;
 };
 
+const parseRole = (value: unknown): 'USER' | 'ADMIN' | undefined => {
+  return value === 'ADMIN' || value === 'USER' ? value : undefined;
+};
+
 const unauthorized = (res: Response<ApiResponse>, message: string) => {
   return res.status(401).json({
     success: false,
     error: { code: 'ERR_AUTH_002', message },
+  });
+};
+
+const forbidden = (res: Response<ApiResponse>, message: string) => {
+  return res.status(403).json({
+    success: false,
+    error: { code: 'ERR_AUTH_FORBIDDEN', message },
   });
 };
 
@@ -57,6 +68,7 @@ export const authMiddleware = (
       }) as {
         userId?: string | number;
         email?: string;
+        role?: string;
       };
 
       const tokenUserId =
@@ -66,7 +78,12 @@ export const authMiddleware = (
         return unauthorized(res, 'Thông tin định danh trong token không hợp lệ.');
       }
 
-      req.user = { userId: tokenUserId, email: decoded.email };
+      const role = parseRole(decoded.role);
+      req.user = {
+        userId: tokenUserId,
+        email: decoded.email,
+        ...(role ? { role } : {}),
+      };
       return next();
     }
 
@@ -76,5 +93,52 @@ export const authMiddleware = (
     );
   } catch {
     return unauthorized(res, 'Token hết hạn hoặc thông tin định danh không hợp lệ.');
+  }
+};
+
+export const requireAdmin = (
+  req: AuthRequest,
+  res: Response<ApiResponse>,
+  next: NextFunction
+) => {
+  try {
+    const authHeader = req.headers.authorization;
+    if (typeof authHeader !== 'string' || !authHeader.startsWith('Bearer ')) {
+      return unauthorized(res, 'Thiếu Bearer Token để xác thực quyền quản trị.');
+    }
+
+    const token = authHeader.slice(7).trim();
+    if (!token) {
+      return unauthorized(res, 'Token xác thực quản trị không hợp lệ.');
+    }
+
+    const decoded = jwt.verify(token, env.JWT_ACCESS_SECRET, {
+      algorithms: ['HS256'],
+    }) as {
+      userId?: string | number;
+      role?: string;
+    };
+
+    const tokenUserId =
+      decoded?.userId !== undefined ? parsePositiveBigInt(String(decoded.userId)) : null;
+    if (!tokenUserId) {
+      return unauthorized(res, 'Thông tin định danh trong token không hợp lệ.');
+    }
+
+    if (req.user?.userId && req.user.userId !== tokenUserId) {
+      return unauthorized(res, 'Thông tin định danh không khớp.');
+    }
+
+    const role = parseRole(decoded.role);
+    if (role !== 'ADMIN') {
+      return forbidden(res, 'Bạn không có quyền truy cập chức năng quản trị.');
+    }
+
+    if (req.user) {
+      req.user.role = role;
+    }
+    return next();
+  } catch {
+    return unauthorized(res, 'Token hết hạn hoặc không hợp lệ.');
   }
 };

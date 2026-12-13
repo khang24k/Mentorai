@@ -28,7 +28,6 @@ Because `expo-notifications` includes native code, install a newly built APK aft
    ```powershell
    npm install
    ```
-
 3. Copy `.env.example` to `.env` if needed. By default, `mobile-app` points `EXPO_PUBLIC_API_BASE_URL` to the shared MentorAI production server (`https://mentorai.koreacentral.cloudapp.azure.com/api/v1`, the same server used by `web-app`). To develop against a local API Gateway instead, override `EXPO_PUBLIC_API_BASE_URL` in `.env` (`http://10.0.2.2:8000/api/v1` for the Android Emulator, or your computer's LAN IP such as `http://192.168.1.20:8000/api/v1` for a physical phone).
 4. Ensure the target backend server is reachable (or start your local backend services and Gateway if developing locally), then start the app:
 

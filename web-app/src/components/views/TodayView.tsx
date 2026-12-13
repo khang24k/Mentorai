@@ -2,6 +2,7 @@ import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import dayjs, { Dayjs } from 'dayjs';
 import {
   AlertTriangle,
+  Bell,
   BookOpen,
   CalendarDays,
   CheckCircle2,
@@ -17,11 +18,18 @@ import { Link } from 'react-router-dom';
 import { academicApi, AcademicCourse } from '../../api/academicApi';
 import { taskApi } from '../../api/taskApi';
 import { useAuthStore } from '../../stores/authStore';
-import type { CalendarEventsData } from '../../types';
+import type {
+  AcademicSemester,
+  CalendarEventsData,
+  CurriculumProgressData,
+  TaskItem,
+} from '../../types';
 import { getApiErrorMessage } from '../../utils/errorHandler';
 import { WEEKDAY_OPTIONS } from '../../utils/scheduleHelpers';
 import { Button } from '../common/Button';
 import { TaskFormModal } from '../tasks/TaskFormModal';
+import { TaskRemindersModal } from '../tasks/TaskRemindersModal';
+import { StudyOverviewCharts } from './StudyOverviewCharts';
 
 type CalendarMode = 'week' | 'month';
 
@@ -71,12 +79,16 @@ export const TodayView: React.FC = () => {
 
   const [calendarData, setCalendarData] = useState<CalendarEventsData | null>(null);
   const [courses, setCourses] = useState<AcademicCourse[]>([]);
+  const [semesters, setSemesters] = useState<AcademicSemester[]>([]);
+  const [curriculumProgress, setCurriculumProgress] = useState<CurriculumProgressData | null>(null);
+  const [tasks, setTasks] = useState<TaskItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
 
   const [showClasses, setShowClasses] = useState(true);
   const [showTasks, setShowTasks] = useState(true);
   const [isTaskModalOpen, setIsTaskModalOpen] = useState(false);
+  const [reminderTaskId, setReminderTaskId] = useState<string | null>(null);
 
   const range = useMemo(() => {
     if (mode === 'week') {
@@ -105,12 +117,15 @@ export const TodayView: React.FC = () => {
 
   const loadTodayData = useCallback(async () => {
     setError('');
-    const [eventsRes, coursesRes] = await Promise.allSettled([
+    const [eventsRes, coursesRes, tasksRes, semestersRes, progressRes] = await Promise.allSettled([
       taskApi.getCalendarEvents({
         startDate: range.startDate,
         endDate: range.endDate,
       }),
       academicApi.getCourses(),
+      taskApi.getTasks(),
+      academicApi.getSemesters(),
+      academicApi.getCurriculumProgress(),
     ]);
 
     if (eventsRes.status === 'fulfilled') {
@@ -122,7 +137,22 @@ export const TodayView: React.FC = () => {
     if (coursesRes.status === 'fulfilled') {
       setCourses(coursesRes.value.data ?? []);
     }
+
+    if (tasksRes.status === 'fulfilled') {
+      setTasks(tasksRes.value.data ?? []);
+    }
+
+    if (semestersRes.status === 'fulfilled') {
+      setSemesters(semestersRes.value.data ?? []);
+    }
+
+    if (progressRes.status === 'fulfilled') {
+      setCurriculumProgress(progressRes.value.data ?? null);
+    }
   }, [range.startDate, range.endDate]);
+
+  const tasksById = useMemo(() => new Map(tasks.map((t) => [t.id, t])), [tasks]);
+  const reminderTask = reminderTaskId ? tasksById.get(reminderTaskId) ?? null : null;
 
   useEffect(() => {
     setLoading(true);
@@ -267,6 +297,27 @@ export const TodayView: React.FC = () => {
     }
   };
 
+  const handleOpenReminderModal = async (taskId: string) => {
+    if (tasksById.has(taskId)) {
+      setReminderTaskId(taskId);
+      return;
+    }
+
+    try {
+      const response = await taskApi.getTask(taskId);
+      const fetched = response.data;
+      if (fetched) {
+        setTasks((prev) => {
+          const exists = prev.some((t) => t.id === fetched.id);
+          return exists ? prev.map((t) => (t.id === fetched.id ? fetched : t)) : [...prev, fetched];
+        });
+        setReminderTaskId(fetched.id);
+      }
+    } catch (err: unknown) {
+      toast.error(getApiErrorMessage(err, 'Không tải được thông tin nhắc nhở của nhiệm vụ.'));
+    }
+  };
+
   const renderEventCard = (item: DisplayCalendarItem, compact = false) => {
     if (item.kind === 'CLASS') {
       return (
@@ -314,6 +365,10 @@ export const TodayView: React.FC = () => {
 
     const isDone = item.status === 'DONE';
     const hasDeadlineOnly = !item.hasScheduled && item.deadlineTime !== null;
+    const fullTask = item.taskId ? tasksById.get(item.taskId) : undefined;
+    const enabledRemindersCount = fullTask
+      ? fullTask.reminders.filter((r) => r.isEnabled).length
+      : 0;
 
     const styleClass = isDone
       ? 'border-emerald-200 bg-emerald-50/70 text-emerald-900 opacity-75'
@@ -342,19 +397,46 @@ export const TodayView: React.FC = () => {
           </span>
 
           {item.taskId && (
-            <button
-              type="button"
-              onClick={(e) => {
-                e.stopPropagation();
-                void handleToggleTaskDone(item);
-              }}
-              title={isDone ? 'Đánh dấu chưa xong' : 'Đánh dấu hoàn thành'}
-              className={`rounded p-0.5 transition ${
-                isDone ? 'text-emerald-700' : 'text-slate-400 hover:text-emerald-700'
-              }`}
-            >
-              <CheckCircle2 className="h-3.5 w-3.5" />
-            </button>
+            <div className="flex shrink-0 items-center gap-0.5">
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  if (item.taskId) {
+                    void handleOpenReminderModal(item.taskId);
+                  }
+                }}
+                title={
+                  enabledRemindersCount > 0
+                    ? `Cài đặt nhắc nhở (${enabledRemindersCount})`
+                    : 'Tạo nhanh nhắc nhở'
+                }
+                aria-label="Tạo nhanh nhắc nhở"
+                className={`inline-flex items-center gap-0.5 rounded px-1 py-0.5 text-[10px] transition ${
+                  enabledRemindersCount > 0
+                    ? 'bg-sky-100/80 text-sky-800 hover:bg-sky-200/80'
+                    : 'text-slate-400 hover:bg-white/70 hover:text-sky-700'
+                }`}
+              >
+                <Bell className="h-3.5 w-3.5" />
+                {enabledRemindersCount > 0 && (
+                  <span className="font-bold tabular-nums">{enabledRemindersCount}</span>
+                )}
+              </button>
+              <button
+                type="button"
+                onClick={(e) => {
+                  e.stopPropagation();
+                  void handleToggleTaskDone(item);
+                }}
+                title={isDone ? 'Đánh dấu chưa xong' : 'Đánh dấu hoàn thành'}
+                className={`rounded p-0.5 transition ${
+                  isDone ? 'text-emerald-700' : 'text-slate-400 hover:text-emerald-700'
+                }`}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" />
+              </button>
+            </div>
           )}
         </div>
 
@@ -403,6 +485,14 @@ export const TodayView: React.FC = () => {
           defaultScheduledDate={selectedDate}
           onClose={() => setIsTaskModalOpen(false)}
           onSaved={loadTodayData}
+        />
+      )}
+
+      {reminderTask && (
+        <TaskRemindersModal
+          task={reminderTask}
+          onClose={() => setReminderTaskId(null)}
+          onChanged={loadTodayData}
         />
       )}
 
@@ -706,6 +796,14 @@ export const TodayView: React.FC = () => {
             )}
           </section>
         </div>
+      )}
+
+      {!loading && (
+        <StudyOverviewCharts
+          semesters={semesters}
+          courses={courses}
+          progress={curriculumProgress}
+        />
       )}
     </div>
   );

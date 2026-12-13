@@ -73,6 +73,21 @@ export class InternalAiController {
       data,
     });
   });
+
+  /**
+   * DELETE /internal/ai/users/:userId/data
+   */
+  deleteUserData = asyncHandler(async (req: Request, res: Response<ApiResponse>) => {
+    const userId = parseBigIntParam(req.params.userId, 'userId');
+
+    const data = await ragService.deleteAllUserData(userId);
+
+    return res.status(200).json({
+      success: true,
+      message: 'Đã xóa toàn bộ dữ liệu AI của người dùng.',
+      data,
+    });
+  });
 }
 
 export const internalAiController = new InternalAiController();

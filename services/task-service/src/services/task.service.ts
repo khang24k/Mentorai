@@ -101,6 +101,80 @@ function assertValidScheduleRange(start: Date | null, end: Date | null) {
   }
 }
 
+const PRIORITY_RANK: Record<TaskPriority, number> = {
+  HIGH: 3,
+  MEDIUM: 2,
+  LOW: 1,
+};
+
+function getClosestTaskTimeMeta(
+  task: { scheduled_start: Date | null; due_date: Date | null },
+  nowMs: number
+): { distance: number; isUpcoming: boolean; timestamp: number } {
+  const candidates: number[] = [];
+  if (task.scheduled_start) {
+    const ms = new Date(task.scheduled_start).getTime();
+    if (Number.isFinite(ms)) candidates.push(ms);
+  }
+  if (task.due_date) {
+    const ms = new Date(task.due_date).getTime();
+    if (Number.isFinite(ms)) candidates.push(ms);
+  }
+
+  if (candidates.length === 0) {
+    return {
+      distance: Number.POSITIVE_INFINITY,
+      isUpcoming: false,
+      timestamp: Number.POSITIVE_INFINITY,
+    };
+  }
+
+  let bestTimestamp = candidates[0];
+  let bestDistance = Math.abs(bestTimestamp - nowMs);
+  let bestUpcoming = bestTimestamp >= nowMs;
+
+  for (let i = 1; i < candidates.length; i++) {
+    const ts = candidates[i];
+    const dist = Math.abs(ts - nowMs);
+    const upcoming = ts >= nowMs;
+    if (dist < bestDistance || (dist === bestDistance && upcoming && !bestUpcoming)) {
+      bestTimestamp = ts;
+      bestDistance = dist;
+      bestUpcoming = upcoming;
+    }
+  }
+
+  return {
+    distance: bestDistance,
+    isUpcoming: bestUpcoming,
+    timestamp: bestTimestamp,
+  };
+}
+
+function compareTasksByClosestTime(
+  a: { scheduled_start: Date | null; due_date: Date | null; priority: TaskPriority; created_at: Date },
+  b: { scheduled_start: Date | null; due_date: Date | null; priority: TaskPriority; created_at: Date },
+  nowMs: number
+): number {
+  const metaA = getClosestTaskTimeMeta(a, nowMs);
+  const metaB = getClosestTaskTimeMeta(b, nowMs);
+
+  if (metaA.distance !== metaB.distance) {
+    return metaA.distance - metaB.distance;
+  }
+  if (metaA.isUpcoming !== metaB.isUpcoming) {
+    return metaA.isUpcoming ? -1 : 1;
+  }
+  if (metaA.timestamp !== metaB.timestamp) {
+    return metaA.timestamp - metaB.timestamp;
+  }
+
+  const priorityDiff = (PRIORITY_RANK[b.priority] || 0) - (PRIORITY_RANK[a.priority] || 0);
+  if (priorityDiff !== 0) return priorityDiff;
+
+  return new Date(b.created_at).getTime() - new Date(a.created_at).getTime();
+}
+
 export class TaskService {
   async listTasks(
     userId: bigint,
@@ -202,6 +276,11 @@ export class TaskService {
         },
       },
     });
+
+    if (!filters.sortBy) {
+      const nowMs = Date.now();
+      tasks.sort((a, b) => compareTasksByClosestTime(a, b, nowMs));
+    }
 
     return tasks.map((t) => this.formatTask(t));
   }

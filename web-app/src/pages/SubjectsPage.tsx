@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowUpDown, CalendarRange, RotateCcw, Search } from 'lucide-react';
 import { academicApi } from '../api/academicApi';
@@ -74,6 +74,7 @@ export const SubjectsPage: React.FC = () => {
   const [search, setSearch] = useState('');
   const [selectedSemesterId, setSelectedSemesterId] = useState('');
   const [sortBy, setSortBy] = useState<SubjectSortOption>('semester_desc');
+  const hasInitializedSemesterRef = useRef(false);
 
   useEffect(() => {
     void fetchCourses();
@@ -127,6 +128,18 @@ export const SubjectsPage: React.FC = () => {
     return Array.from(map.values()).sort((a, b) => a.termOrder - b.termOrder);
   }, [semesters, courses]);
 
+  const defaultSemesterId = useMemo(
+    () => semesterOptions.find((s) => s.termOrder === 1)?.id ?? semesterOptions[0]?.id ?? '',
+    [semesterOptions]
+  );
+
+  useEffect(() => {
+    if (!hasInitializedSemesterRef.current && defaultSemesterId) {
+      hasInitializedSemesterRef.current = true;
+      setSelectedSemesterId(defaultSemesterId);
+    }
+  }, [defaultSemesterId]);
+
   const normalizedQuery = normalizeSearchText(search);
 
   const filteredCourses = useMemo(() => {
@@ -153,9 +166,17 @@ export const SubjectsPage: React.FC = () => {
   );
 
   const hasActiveFilter =
-    Boolean(search.trim()) || Boolean(selectedSemesterId) || sortBy !== 'semester_desc';
+    Boolean(search.trim()) ||
+    selectedSemesterId !== defaultSemesterId ||
+    sortBy !== 'semester_desc';
 
   const resetFilters = () => {
+    setSearch('');
+    setSelectedSemesterId(defaultSemesterId);
+    setSortBy('semester_desc');
+  };
+
+  const showAllCourses = () => {
     setSearch('');
     setSelectedSemesterId('');
     setSortBy('semester_desc');
@@ -265,11 +286,11 @@ export const SubjectsPage: React.FC = () => {
             </p>
             <button
               type="button"
-              onClick={resetFilters}
+              onClick={showAllCourses}
               className="mt-4 inline-flex items-center gap-1.5 rounded-xl border border-sky-200 bg-sky-50 px-3.5 py-2 text-xs font-semibold text-sky-900 transition hover:bg-sky-100"
             >
               <RotateCcw className="h-3.5 w-3.5" />
-              Xóa bộ lọc
+              Xem tất cả học kỳ
             </button>
           </section>
         ) : (

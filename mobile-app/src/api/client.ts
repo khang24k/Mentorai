@@ -112,14 +112,110 @@ export async function uploadForm<T = unknown>(url: string, formData: FormData): 
   return parsed;
 }
 
-export function errorMessage(error: unknown): string {
+export function errorCode(error: unknown): string | undefined {
   if (axios.isAxiosError(error)) {
     const body = error.response?.data as ApiResponse | undefined;
-    if (typeof body?.error?.message === 'string') return body.error.message;
+    return typeof body?.error?.code === 'string' ? body.error.code : undefined;
+  }
+  return undefined;
+}
+
+export function errorMessage(
+  error: unknown,
+  fallback = 'Đã xảy ra lỗi. Vui lòng thử lại.'
+): string {
+  if (axios.isAxiosError(error)) {
+    const body = error.response?.data as ApiResponse | undefined;
+    const code = typeof body?.error?.code === 'string' ? body.error.code : undefined;
+    const serverMessage = typeof body?.error?.message === 'string' ? body.error.message : '';
+    const status = error.response?.status;
+
+    switch (code) {
+      case 'ERR_AUTH_FORBIDDEN':
+        return serverMessage || 'Bạn không có quyền thực hiện thao tác quản trị này.';
+      case 'ERR_AI_TIMEOUT':
+        return serverMessage || 'Yêu cầu tới AI quá thời gian chờ. Vui lòng thử lại sau.';
+      case 'ERR_AI_ALL_KEYS_EXHAUSTED':
+        return (
+          serverMessage ||
+          'Tất cả API key AI hiện đều đang bận hoặc không khả dụng. Vui lòng thử lại sau hoặc kiểm tra trong trang Quản trị.'
+        );
+      case 'ERR_AI_RATE_LIMITED':
+        return serverMessage || 'API key AI đang vượt giới hạn tần suất (429). Vui lòng thử lại sau ít phút.';
+      case 'ERR_AI_KEY_INVALID':
+        return serverMessage || 'API key AI không hợp lệ hoặc đã bị thu hồi.';
+      case 'ERR_AI_QUOTA_EXCEEDED':
+        return serverMessage || 'API key AI đã hết hạn mức sử dụng (quota).';
+      case 'ERR_AI_PROVIDER_OVERLOADED':
+        return serverMessage || 'Hệ thống AI đang quá tải tạm thời. Vui lòng thử lại sau.';
+      case 'ERR_AI_NETWORK_ERROR':
+        return serverMessage || 'Không thể kết nối tới máy chủ AI.';
+      case 'ERR_AI_MODEL_UNAVAILABLE':
+        return serverMessage || 'Model AI hiện không khả dụng.';
+      case 'ERR_AI_INVALID_OUTPUT':
+        return serverMessage || 'AI trả về định dạng dữ liệu chưa hợp lệ. Vui lòng thử lại.';
+      case 'ERR_AI_NOT_CONFIGURED':
+        return serverMessage || 'Dịch vụ AI chưa được cấu hình API key.';
+      case 'ERR_OPENROUTER_FAILED':
+      case 'ERR_OPENROUTER_STREAM_FAILED':
+      case 'ERR_AI_STREAM_FAILED':
+        return serverMessage || 'Lỗi kết nối hoặc xử lý phản hồi từ AI.';
+      case 'ERR_AI_MATERIAL_NO_TEXT':
+        return serverMessage || 'Tài liệu này chưa có văn bản trích xuất để AI xử lý.';
+      case 'ERR_ACAD_CURRICULUM_RESET_CONFIRMATION_REQUIRED':
+        return (
+          serverMessage ||
+          'Bạn đã thiết lập học kỳ. Vui lòng xác nhận xóa toàn bộ dữ liệu trước đó và nhập mật khẩu để tiếp tục.'
+        );
+      case 'ERR_AUTH_VERIFICATION_UNAVAILABLE':
+        return (
+          serverMessage ||
+          'Không thể kết nối dịch vụ xác thực để kiểm tra mật khẩu. Vui lòng thử lại sau.'
+        );
+      case 'ERR_INTERNAL_NOT_CONFIGURED':
+        return serverMessage || 'Hệ thống chưa cấu hình xác thực nội bộ.';
+      case 'ERR_SYS_503':
+        return serverMessage && !/^Service Unavailable$/i.test(serverMessage)
+          ? serverMessage
+          : 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.';
+      case 'ERR_SYS_500':
+        return 'Lỗi máy chủ hệ thống. Vui lòng thử lại sau.';
+      default:
+        break;
+    }
+
+    const isGenericEnglishPlaceholder =
+      !serverMessage || /^(Internal Server Error|Service Unavailable)$/i.test(serverMessage.trim());
+
+    switch (status) {
+      case 401:
+        return 'Phiên đăng nhập đã hết hạn hoặc không hợp lệ. Vui lòng đăng nhập lại.';
+      case 429:
+        return !isGenericEnglishPlaceholder
+          ? serverMessage
+          : 'Bạn đã gửi quá nhiều yêu cầu. Vui lòng thử lại sau ít phút.';
+      case 500:
+        return !isGenericEnglishPlaceholder
+          ? serverMessage
+          : 'Lỗi máy chủ hệ thống. Vui lòng thử lại sau.';
+      case 502:
+      case 503:
+        return !isGenericEnglishPlaceholder
+          ? serverMessage
+          : 'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau.';
+      case 504:
+        return !isGenericEnglishPlaceholder
+          ? serverMessage
+          : 'Yêu cầu tới dịch vụ AI quá thời gian chờ. Vui lòng thử lại sau.';
+      default:
+        if (serverMessage) return serverMessage;
+        break;
+    }
+
     if (error.code === 'ECONNABORTED') return 'Kết nối quá thời gian. Vui lòng thử lại.';
     if (!error.response) return `Không kết nối được API (${API_BASE_URL}). Hãy kiểm tra cấu hình EXPO_PUBLIC_API_BASE_URL và mạng.`;
   }
-  return error instanceof Error ? error.message : 'Đã xảy ra lỗi. Vui lòng thử lại.';
+  return error instanceof Error ? error.message : fallback;
 }
 
 export default client;

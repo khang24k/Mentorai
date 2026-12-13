@@ -14,6 +14,72 @@ import { getApiErrorMessage } from '../utils/errorHandler';
 
 type TasksTab = 'kanban' | 'list';
 
+const PRIORITY_RANK: Record<TaskPriority, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
+
+const getClosestTaskTimeMeta = (
+  task: Pick<TaskItem, 'scheduledStart' | 'dueDate'>,
+  nowMs: number
+): { distance: number; isUpcoming: boolean; timestamp: number } => {
+  const candidates: number[] = [];
+  if (task.scheduledStart) {
+    const ms = new Date(task.scheduledStart).getTime();
+    if (Number.isFinite(ms)) candidates.push(ms);
+  }
+  if (task.dueDate) {
+    const ms = new Date(task.dueDate).getTime();
+    if (Number.isFinite(ms)) candidates.push(ms);
+  }
+
+  if (candidates.length === 0) {
+    return {
+      distance: Number.POSITIVE_INFINITY,
+      isUpcoming: false,
+      timestamp: Number.POSITIVE_INFINITY,
+    };
+  }
+
+  let bestTimestamp = candidates[0];
+  let bestDistance = Math.abs(bestTimestamp - nowMs);
+  let bestUpcoming = bestTimestamp >= nowMs;
+
+  for (let i = 1; i < candidates.length; i++) {
+    const ts = candidates[i];
+    const dist = Math.abs(ts - nowMs);
+    const upcoming = ts >= nowMs;
+    if (dist < bestDistance || (dist === bestDistance && upcoming && !bestUpcoming)) {
+      bestTimestamp = ts;
+      bestDistance = dist;
+      bestUpcoming = upcoming;
+    }
+  }
+
+  return {
+    distance: bestDistance,
+    isUpcoming: bestUpcoming,
+    timestamp: bestTimestamp,
+  };
+};
+
+const compareTasksByClosestTime = (a: TaskItem, b: TaskItem, nowMs: number): number => {
+  const metaA = getClosestTaskTimeMeta(a, nowMs);
+  const metaB = getClosestTaskTimeMeta(b, nowMs);
+
+  if (metaA.distance !== metaB.distance) {
+    return metaA.distance - metaB.distance;
+  }
+  if (metaA.isUpcoming !== metaB.isUpcoming) {
+    return metaA.isUpcoming ? -1 : 1;
+  }
+  if (metaA.timestamp !== metaB.timestamp) {
+    return metaA.timestamp - metaB.timestamp;
+  }
+
+  const priorityDiff = (PRIORITY_RANK[b.priority] || 0) - (PRIORITY_RANK[a.priority] || 0);
+  if (priorityDiff !== 0) return priorityDiff;
+
+  return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
+};
+
 const KANBAN_COLUMNS: Array<{
   status: TaskStatus;
   title: string;
@@ -98,7 +164,7 @@ export const TasksPage: React.FC = () => {
   const normalizedQuery = normalizeSearchText(searchQuery);
 
   const filteredTasks = useMemo(() => {
-    const priorityRank: Record<TaskPriority, number> = { HIGH: 3, MEDIUM: 2, LOW: 1 };
+    const nowMs = Date.now();
 
     const result = tasks.filter((task) => {
       if (filterCourseId && task.courseId !== filterCourseId) return false;
@@ -115,18 +181,22 @@ export const TasksPage: React.FC = () => {
 
     if (sortBy === 'dueDate') {
       return [...result].sort((a, b) => {
-        if (!a.dueDate && !b.dueDate) return 0;
+        if (!a.dueDate && !b.dueDate) return compareTasksByClosestTime(a, b, nowMs);
         if (!a.dueDate) return 1;
         if (!b.dueDate) return -1;
-        return new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+        const diff = new Date(a.dueDate).getTime() - new Date(b.dueDate).getTime();
+        return diff !== 0 ? diff : compareTasksByClosestTime(a, b, nowMs);
       });
     }
 
     if (sortBy === 'priority') {
-      return [...result].sort((a, b) => priorityRank[b.priority] - priorityRank[a.priority]);
+      return [...result].sort((a, b) => {
+        const diff = PRIORITY_RANK[b.priority] - PRIORITY_RANK[a.priority];
+        return diff !== 0 ? diff : compareTasksByClosestTime(a, b, nowMs);
+      });
     }
 
-    return result;
+    return [...result].sort((a, b) => compareTasksByClosestTime(a, b, nowMs));
   }, [tasks, filterCourseId, filterPriority, filterStatus, activeTab, normalizedQuery, sortBy]);
 
   const handleStatusChange = async (task: TaskItem, nextStatus: TaskStatus) => {
@@ -326,7 +396,7 @@ export const TasksPage: React.FC = () => {
               onChange={(e) => setSortBy(e.target.value as 'default' | 'dueDate' | 'priority')}
               className="rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-700 focus:border-sky-500 focus:outline-none"
             >
-              <option value="default">Sắp xếp mặc định</option>
+              <option value="default">Gần hiện tại nhất</option>
               <option value="dueDate">Theo hạn chót</option>
               <option value="priority">Theo độ ưu tiên</option>
             </select>

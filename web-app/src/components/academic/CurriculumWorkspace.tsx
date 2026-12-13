@@ -1,6 +1,7 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertCircle,
+  AlertTriangle,
   BookOpen,
   BookTemplate,
   Check,
@@ -20,6 +21,7 @@ import {
 } from 'lucide-react';
 import { toast } from 'react-hot-toast';
 import { academicApi } from '../../api/academicApi';
+import { useSubjectStore } from '../../stores/subjectStore';
 import type {
   CurriculumData,
   CurriculumDraft,
@@ -27,6 +29,7 @@ import type {
   CurriculumDraftGroup,
   CurriculumDraftSemester,
   CurriculumGroupType,
+  CurriculumPrerequisiteItem,
   CurriculumTemplateSummary,
 } from '../../types';
 import {
@@ -45,15 +48,32 @@ import {
 import { getApiErrorMessage } from '../../utils/errorHandler';
 import { Button } from '../common/Button';
 import { CurriculumImportModal } from './CurriculumImportModal';
+import { CurriculumResetConfirmModal } from './CurriculumResetConfirmModal';
 
 interface CurriculumWorkspaceProps {
   curriculum: CurriculumData | null;
+  semesterCount: number;
   templates: CurriculumTemplateSummary[];
   onSaved: () => Promise<void>;
 }
 
+const getApiErrorCode = (err: unknown): string | undefined =>
+  (err as { response?: { data?: { error?: { code?: string } } } } | null)?.response?.data?.error
+    ?.code;
+
+const PREREQ_TYPE_LABELS: Record<string, string> = {
+  PREVIOUS: 'Học trước (a)',
+  PREREQUISITE: 'Tiên quyết (b)',
+  COREQUISITE: 'Song hành (c)',
+};
+
+const resolvePrereqFlag = (prereq: CurriculumPrerequisiteItem): 'a' | 'b' | 'c' =>
+  prereq.flag ||
+  (prereq.type === 'PREREQUISITE' ? 'b' : prereq.type === 'COREQUISITE' ? 'c' : 'a');
+
 export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
   curriculum,
+  semesterCount,
   templates,
   onSaved,
 }) => {
@@ -72,6 +92,23 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState('');
   const [confirmCancelOpen, setConfirmCancelOpen] = useState(false);
+  const [pendingResetPayload, setPendingResetPayload] = useState<Record<string, unknown> | null>(
+    null
+  );
+  const [resetModalError, setResetModalError] = useState('');
+  const [highlightedCourseId, setHighlightedCourseId] = useState<string | null>(null);
+  const [pendingJumpCourseId, setPendingJumpCourseId] = useState<string | null>(null);
+  const [hoveredPrereq, setHoveredPrereq] = useState<{
+    code: string;
+    name: string;
+    meta: string;
+    x: number;
+    y: number;
+    placement: 'top' | 'bottom';
+  } | null>(null);
+  const highlightTimerRef = useRef<number | null>(null);
+
+  const requiresDataReset = Boolean(curriculum) && semesterCount > 0;
 
   const toggleCollapse = (key: string) => {
     setCollapsedSemesters((prev) => {
@@ -118,12 +155,22 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
     toast.success(`Đã đọc dữ liệu từ ${sourceLabel}. Hãy kiểm tra và nhấn "Lưu niên giám" để xác nhận.`);
   };
 
-  const handleTemplateApplied = async (template: CurriculumTemplateSummary) => {
+  const handleTemplateApplied = async (
+    template: CurriculumTemplateSummary,
+    resetPerformed?: boolean
+  ) => {
     setImportModalTab(null);
     setIsEditing(false);
     setDraft(null);
     setImportedSourceLabel(null);
-    toast.success(`Đã áp dụng niên giám mẫu "${template.name}".`);
+    if (resetPerformed) {
+      toast.success(
+        `Đã áp dụng niên giám mẫu "${template.name}" và xóa toàn bộ dữ liệu trước đó.`
+      );
+      void useSubjectStore.getState().fetchCourses();
+    } else {
+      toast.success(`Đã áp dụng niên giám mẫu "${template.name}".`);
+    }
     await onSaved();
   };
 
@@ -334,6 +381,52 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
     });
   };
 
+  const executeSaveCurriculum = async (
+    payload: Record<string, unknown>,
+    password?: string
+  ) => {
+    setSaving(true);
+    setResetModalError('');
+    try {
+      const res = await academicApi.saveCurriculum(
+        payload,
+        password !== undefined ? { confirmReset: true, password } : undefined
+      );
+      const resetPerformed = Boolean(res.data?.resetPerformed || password !== undefined);
+      toast.success(
+        resetPerformed
+          ? 'Đã thay đổi niên giám và xóa toàn bộ dữ liệu trước đó.'
+          : 'Đã lưu Niên giám đào tạo thành công.'
+      );
+      if (res.data?.warnings && res.data.warnings.length > 0) {
+        toast(res.data.warnings[0], { icon: '⚠️' });
+      }
+      setPendingResetPayload(null);
+      setIsEditing(false);
+      setDraft(null);
+      setImportedSourceLabel(null);
+      if (resetPerformed) {
+        void useSubjectStore.getState().fetchCourses();
+      }
+      await onSaved();
+    } catch (err: unknown) {
+      if (getApiErrorCode(err) === 'ERR_ACAD_CURRICULUM_RESET_CONFIRMATION_REQUIRED') {
+        setPendingResetPayload(payload);
+        setResetModalError('');
+        return;
+      }
+      const message = getApiErrorMessage(err, 'Không lưu được Niên giám.');
+      if (pendingResetPayload || password !== undefined) {
+        setResetModalError(message);
+      } else {
+        setSaveError(message);
+        toast.error(message);
+      }
+    } finally {
+      setSaving(false);
+    }
+  };
+
   const handleSaveCurriculum = async () => {
     if (!draft) return;
     setSaveError('');
@@ -348,25 +441,14 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
       return;
     }
 
-    setSaving(true);
-    try {
-      const payload = draftToSavePayload(draft);
-      const res = await academicApi.saveCurriculum(payload);
-      toast.success('Đã lưu Niên giám đào tạo thành công.');
-      if (res.data?.warnings && res.data.warnings.length > 0) {
-        toast(res.data.warnings[0], { icon: '⚠️' });
-      }
-      setIsEditing(false);
-      setDraft(null);
-      setImportedSourceLabel(null);
-      await onSaved();
-    } catch (err: unknown) {
-      const message = getApiErrorMessage(err, 'Không lưu được Niên giám.');
-      setSaveError(message);
-      toast.error(message);
-    } finally {
-      setSaving(false);
+    const payload = draftToSavePayload(draft);
+    if (requiresDataReset) {
+      setPendingResetPayload(payload);
+      setResetModalError('');
+      return;
     }
+
+    await executeSaveCurriculum(payload);
   };
 
   const draftStats = useMemo(() => {
@@ -400,6 +482,137 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
 
   const normalizedQuery = normalizeSearchText(searchQuery);
 
+  const courseLocationMap = useMemo(() => {
+    const byId = new Map<
+      string,
+      {
+        courseId: string;
+        semesterId: string;
+        semesterOrder: number;
+        semesterName: string;
+        name: string;
+        subjectCode: string;
+      }
+    >();
+    const byCode = new Map<
+      string,
+      {
+        courseId: string;
+        semesterId: string;
+        semesterOrder: number;
+        semesterName: string;
+        name: string;
+        subjectCode: string;
+      }
+    >();
+
+    if (!curriculum) return { byId, byCode };
+
+    for (const sem of curriculum.semesters) {
+      for (const grp of sem.groups) {
+        for (const course of grp.courses) {
+          const info = {
+            courseId: course.id,
+            semesterId: sem.id,
+            semesterOrder: sem.semesterOrder,
+            semesterName: sem.name,
+            name: course.name,
+            subjectCode: course.subjectCode,
+          };
+          byId.set(course.id, info);
+          byCode.set(course.subjectCode.trim().toLowerCase(), info);
+        }
+      }
+    }
+
+    return { byId, byCode };
+  }, [curriculum]);
+
+  useEffect(() => {
+    return () => {
+      if (highlightTimerRef.current !== null) {
+        window.clearTimeout(highlightTimerRef.current);
+      }
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!hoveredPrereq) return;
+    const hideTooltip = () => setHoveredPrereq(null);
+    window.addEventListener('scroll', hideTooltip, true);
+    return () => window.removeEventListener('scroll', hideTooltip, true);
+  }, [hoveredPrereq]);
+
+  useEffect(() => {
+    if (!pendingJumpCourseId) return;
+    const targetEl = document.getElementById(`curriculum-course-${pendingJumpCourseId}`);
+    if (!targetEl) return;
+
+    targetEl.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    setHighlightedCourseId(pendingJumpCourseId);
+    if (highlightTimerRef.current !== null) {
+      window.clearTimeout(highlightTimerRef.current);
+    }
+    highlightTimerRef.current = window.setTimeout(() => {
+      setHighlightedCourseId((current) =>
+        current === pendingJumpCourseId ? null : current
+      );
+      highlightTimerRef.current = null;
+    }, 2200);
+    setPendingJumpCourseId(null);
+  }, [pendingJumpCourseId, collapsedSemesters, searchQuery]);
+
+  const showPrereqTooltip = (
+    event: React.MouseEvent<HTMLButtonElement> | React.FocusEvent<HTMLButtonElement>,
+    prereq: CurriculumPrerequisiteItem
+  ) => {
+    const rect = event.currentTarget.getBoundingClientRect();
+    const target =
+      (prereq.requiredCourseId && courseLocationMap.byId.get(prereq.requiredCourseId)) ||
+      courseLocationMap.byCode.get(prereq.requiredSubjectCode.trim().toLowerCase());
+    const flag = resolvePrereqFlag(prereq);
+    const typeLabel = PREREQ_TYPE_LABELS[prereq.type] || 'Điều kiện';
+    const name = target?.name || prereq.requiredCourseName || prereq.requiredSubjectCode;
+    const placement: 'top' | 'bottom' = rect.top < 84 ? 'bottom' : 'top';
+
+    setHoveredPrereq({
+      code: `${prereq.requiredSubjectCode}(${flag})`,
+      name,
+      meta: `${typeLabel}${target ? ` · Kỳ ${target.semesterOrder}` : ''} · Nhấn để đi tới`,
+      x: rect.left + rect.width / 2,
+      y: placement === 'top' ? rect.top - 8 : rect.bottom + 8,
+      placement,
+    });
+  };
+
+  const handleJumpToPrerequisite = (prereq: CurriculumPrerequisiteItem) => {
+    setHoveredPrereq(null);
+    const target =
+      (prereq.requiredCourseId && courseLocationMap.byId.get(prereq.requiredCourseId)) ||
+      courseLocationMap.byCode.get(prereq.requiredSubjectCode.trim().toLowerCase());
+
+    if (!target) {
+      toast.error('Không tìm thấy môn học điều kiện trong niên giám.');
+      return;
+    }
+
+    setCollapsedSemesters((prev) => {
+      if (!prev.has(target.semesterId)) return prev;
+      const next = new Set(prev);
+      next.delete(target.semesterId);
+      return next;
+    });
+
+    if (
+      normalizedQuery &&
+      !normalizeSearchText(`${target.subjectCode} ${target.name}`).includes(normalizedQuery)
+    ) {
+      setSearchQuery('');
+    }
+
+    setPendingJumpCourseId(target.courseId);
+  };
+
   const filteredQuickTemplates = useMemo(() => {
     const q = normalizeSearchText(templateGallerySearch);
     if (!q) return templates;
@@ -427,11 +640,33 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
           templates={templates}
           initialTab={importModalTab}
           hasExistingCurriculum={Boolean(curriculum)}
+          semesterCount={semesterCount}
           onClose={() => setImportModalTab(null)}
           onPreviewReady={handleImportPreviewReady}
           onTemplateApplied={handleTemplateApplied}
         />
       )}
+
+      <CurriculumResetConfirmModal
+        open={Boolean(pendingResetPayload)}
+        semesterCount={semesterCount}
+        actionSummary={
+          importedSourceLabel
+            ? `Thay thế niên giám từ ${importedSourceLabel}`
+            : 'Lưu thay đổi niên giám đào tạo'
+        }
+        submitting={saving}
+        error={resetModalError}
+        onCancel={() => {
+          if (saving) return;
+          setPendingResetPayload(null);
+          setResetModalError('');
+        }}
+        onConfirm={(password) => {
+          if (!pendingResetPayload) return;
+          return executeSaveCurriculum(pendingResetPayload, password);
+        }}
+      />
 
       {confirmCancelOpen && (
         <div
@@ -539,6 +774,17 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
                   Dữ liệu từ <strong>{importedSourceLabel}</strong> hiện chỉ mới ở chế độ xem trước và{' '}
                   <strong>chưa được lưu</strong>. Bạn có thể kiểm tra, chỉnh sửa trực tiếp các môn học và nhấn{' '}
                   <strong>Lưu niên giám</strong> để lưu chính thức.
+                </div>
+              </div>
+            )}
+
+            {requiresDataReset && (
+              <div className="mt-3 flex items-start gap-2.5 rounded-xl border border-rose-200 bg-rose-50/90 px-3.5 py-2.5 text-xs text-rose-950">
+                <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-rose-700" />
+                <div>
+                  <strong>Cảnh báo:</strong> Bạn đã thiết lập {semesterCount} học kỳ. Khi lưu thay đổi niên giám,{' '}
+                  <strong>toàn bộ dữ liệu học kỳ, môn học, thời khóa biểu, điểm số, tài liệu, nhiệm vụ và lịch sử AI trước đó sẽ bị xóa</strong>{' '}
+                  và hệ thống sẽ yêu cầu bạn nhập mật khẩu để xác nhận.
                 </div>
               </div>
             )}
@@ -1323,7 +1569,15 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
                               </thead>
                               <tbody className="divide-y divide-slate-100 bg-white">
                                 {grp.courses.map((course) => (
-                                  <tr key={course.id} className="hover:bg-slate-50/70">
+                                  <tr
+                                    key={course.id}
+                                    id={`curriculum-course-${course.id}`}
+                                    className={
+                                      highlightedCourseId === course.id
+                                        ? 'bg-sky-100/90 ring-2 ring-inset ring-sky-400 transition-colors duration-300'
+                                        : 'transition-colors duration-300 hover:bg-slate-50/70'
+                                    }
+                                  >
                                     <td className="px-3 py-2.5 font-mono text-[11px] font-semibold text-slate-700">
                                       {course.subjectCode}
                                     </td>
@@ -1345,7 +1599,48 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
                                       {course.theoryPeriods}/{course.practicePeriods}
                                     </td>
                                     <td className="px-3 py-2.5 font-mono text-[11px] text-slate-600">
-                                      {course.prerequisiteExpression || '—'}
+                                      {course.prerequisites && course.prerequisites.length > 0 ? (
+                                        <div className="flex flex-wrap items-center gap-1.5">
+                                          {course.prerequisites.map((prereq, idx) => {
+                                            const flag = resolvePrereqFlag(prereq);
+                                            const typeLabel =
+                                              PREREQ_TYPE_LABELS[prereq.type] || 'Điều kiện';
+                                            const target =
+                                              (prereq.requiredCourseId &&
+                                                courseLocationMap.byId.get(
+                                                  prereq.requiredCourseId
+                                                )) ||
+                                              courseLocationMap.byCode.get(
+                                                prereq.requiredSubjectCode.trim().toLowerCase()
+                                              );
+                                            const courseName =
+                                              target?.name ||
+                                              prereq.requiredCourseName ||
+                                              prereq.requiredSubjectCode;
+
+                                            return (
+                                              <button
+                                                key={
+                                                  prereq.id ||
+                                                  `${prereq.requiredSubjectCode}-${idx}`
+                                                }
+                                                type="button"
+                                                title={`${courseName} (${typeLabel}) — Nhấn để đi tới`}
+                                                onMouseEnter={(e) => showPrereqTooltip(e, prereq)}
+                                                onFocus={(e) => showPrereqTooltip(e, prereq)}
+                                                onMouseLeave={() => setHoveredPrereq(null)}
+                                                onBlur={() => setHoveredPrereq(null)}
+                                                onClick={() => handleJumpToPrerequisite(prereq)}
+                                                className="inline-flex cursor-pointer items-center rounded-md border border-sky-200/80 bg-sky-50/70 px-1.5 py-0.5 font-mono text-[11px] font-medium text-sky-800 transition hover:border-sky-400 hover:bg-sky-100 hover:text-sky-950 focus:outline-none focus:ring-2 focus:ring-sky-400"
+                                              >
+                                                {prereq.requiredSubjectCode}({flag})
+                                              </button>
+                                            );
+                                          })}
+                                        </div>
+                                      ) : (
+                                        course.prerequisiteExpression || '—'
+                                      )}
                                     </td>
                                     <td className="px-3 py-2.5">
                                       {course.isPassed ? (
@@ -1386,6 +1681,22 @@ export const CurriculumWorkspace: React.FC<CurriculumWorkspaceProps> = ({
               );
             })}
           </div>
+        </div>
+      )}
+      {hoveredPrereq && (
+        <div
+          role="tooltip"
+          style={{ left: hoveredPrereq.x, top: hoveredPrereq.y }}
+          className={`pointer-events-none fixed z-50 max-w-xs -translate-x-1/2 rounded-lg bg-slate-900 px-3 py-2 text-left text-white shadow-lg ring-1 ring-white/10 ${
+            hoveredPrereq.placement === 'top' ? '-translate-y-full' : ''
+          }`}
+        >
+          <p className="text-xs font-semibold leading-snug text-white">
+            {hoveredPrereq.name}
+          </p>
+          <p className="mt-0.5 text-[11px] text-slate-300">
+            {hoveredPrereq.code} · {hoveredPrereq.meta}
+          </p>
         </div>
       )}
     </div>

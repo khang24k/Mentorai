@@ -143,6 +143,23 @@ export class InternalTaskService {
       tasks: createdTasks,
     };
   }
+
+  /**
+   * DELETE /internal/tasks/users/:userId/data
+   * Xóa toàn bộ Task và TaskReminder của người dùng khi reset niên giám
+   */
+  async deleteUserData(userId: bigint) {
+    const [remindersResult, tasksResult] = await prisma.$transaction([
+      prisma.taskReminder.deleteMany({ where: { user_id: userId } }),
+      prisma.task.deleteMany({ where: { user_id: userId } }),
+    ]);
+
+    return {
+      userId: userId.toString(),
+      deletedTasks: tasksResult.count,
+      deletedReminders: remindersResult.count,
+    };
+  }
 }
 
 export const internalTaskService = new InternalTaskService();

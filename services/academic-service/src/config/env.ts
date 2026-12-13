@@ -36,6 +36,27 @@ const parsedAiSyncTimeout = Number.parseInt(process.env.AI_SYNC_TIMEOUT_MS || ''
 const aiSyncTimeoutMs =
   Number.isFinite(parsedAiSyncTimeout) && parsedAiSyncTimeout > 0 ? parsedAiSyncTimeout : 4000;
 
+const parsedInternalHttpTimeout = Number.parseInt(process.env.INTERNAL_HTTP_TIMEOUT_MS || '', 10);
+const internalHttpTimeoutMs =
+  Number.isFinite(parsedInternalHttpTimeout) && parsedInternalHttpTimeout > 0
+    ? parsedInternalHttpTimeout
+    : 8000;
+
+const resolveInternalServiceToken = (): string => {
+  const direct = (process.env.INTERNAL_SERVICE_TOKEN || '').trim();
+  if (direct) return direct;
+  const rootEnvPath = path.join(__dirname, '../../../../.env');
+  if (fs.existsSync(rootEnvPath)) {
+    try {
+      const parsed = dotenv.parse(fs.readFileSync(rootEnvPath));
+      return (parsed.INTERNAL_SERVICE_TOKEN || '').trim();
+    } catch {
+      return '';
+    }
+  }
+  return '';
+};
+
 export const env = {
   PORT: port,
   NODE_ENV: process.env.NODE_ENV || 'development',
@@ -43,10 +64,17 @@ export const env = {
   JWT_ACCESS_SECRET: jwtAccessSecret,
   UPLOAD_DIR: process.env.UPLOAD_DIR || path.join(__dirname, '../../uploads'),
   MAX_FILE_SIZE_MB: maxFileSizeMb,
+  AUTH_USER_SERVICE_URL: (process.env.AUTH_USER_SERVICE_URL || 'http://localhost:8001').replace(
+    /\/+$/,
+    ''
+  ),
+  TASK_SERVICE_URL: (process.env.TASK_SERVICE_URL || 'http://localhost:8003').replace(/\/+$/, ''),
   AI_SERVICE_URL: (
     process.env.AI_SERVICE_URL ||
     process.env.AI_ASSISTANT_SERVICE_URL ||
     'http://localhost:8004'
   ).replace(/\/+$/, ''),
   AI_SYNC_TIMEOUT_MS: aiSyncTimeoutMs,
+  INTERNAL_HTTP_TIMEOUT_MS: internalHttpTimeoutMs,
+  INTERNAL_SERVICE_TOKEN: resolveInternalServiceToken(),
 };

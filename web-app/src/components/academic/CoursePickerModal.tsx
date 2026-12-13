@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useMemo, useState } from 'react';
 import {
   AlertTriangle,
   Check,
@@ -118,22 +118,144 @@ export const CoursePickerModal: React.FC<CoursePickerModalProps> = ({
 
   const normalizedQuery = normalizeSearchText(searchQuery);
 
-  const matchesSearch = (item: FlattenedCurriculumCourse): boolean => {
-    if (!normalizedQuery) return true;
-    const haystack = normalizeSearchText(
-      `${item.course.subjectCode} ${item.course.courseCode || ''} ${item.course.name} ${item.groupName}`
-    );
-    return haystack.includes(normalizedQuery);
-  };
+  const matchesSearch = useCallback(
+    (item: FlattenedCurriculumCourse): boolean => {
+      if (!normalizedQuery) return true;
+      const haystack = normalizeSearchText(
+        `${item.course.subjectCode} ${item.course.courseCode || ''} ${item.course.name} ${item.groupName}`
+      );
+      return haystack.includes(normalizedQuery);
+    },
+    [normalizedQuery]
+  );
 
   // Môn đề xuất đúng kỳ theo Niên giám (semesterOrder === semester.termOrder)
+  const recommendedCurriculumSemester = useMemo(
+    () =>
+      curriculum?.semesters.find((sem) => sem.semesterOrder === semester.termOrder) ?? null,
+    [curriculum, semester.termOrder]
+  );
+
   const recommendedCourses = useMemo(
     () =>
       allCurriculumCourses.filter(
         (item) => item.semesterOrder === semester.termOrder && matchesSearch(item)
       ),
-    [allCurriculumCourses, semester.termOrder, normalizedQuery]
+    [allCurriculumCourses, semester.termOrder, matchesSearch]
   );
+
+  // Các nhóm đề xuất kèm thống kê tín chỉ Bắt buộc / Tự chọn (tính trên toàn nhóm để chính xác khi tìm kiếm)
+  const { recommendedGroupSections, recommendedCreditSummary } = useMemo(() => {
+    if (!recommendedCurriculumSemester) {
+      return {
+        recommendedGroupSections: [] as Array<{
+          id: string;
+          name: string;
+          groupType: CurriculumGroupType;
+          requiredCredits: number;
+          activeCredits: number;
+          conditionalCredits: number;
+          enrolledOrSelectedCondCredits: number;
+          listedTotalCredits: number;
+          filteredItems: FlattenedCurriculumCourse[];
+        }>,
+        recommendedCreditSummary: {
+          hasCompulsory: false,
+          compulsoryRequired: 0,
+          compulsoryActive: 0,
+          compulsoryConditional: 0,
+          hasElective: false,
+          electiveRequired: 0,
+          electiveActive: 0,
+        },
+      };
+    }
+
+    let hasCompulsory = false;
+    let compulsoryRequired = 0;
+    let compulsoryActive = 0;
+    let compulsoryConditional = 0;
+    let hasElective = false;
+    let electiveRequired = 0;
+    let electiveActive = 0;
+
+    const sections = recommendedCurriculumSemester.groups
+      .map((grp) => {
+        let enrolledNonCondCredits = 0;
+        let selectedNonCondCredits = 0;
+        let conditionalCredits = 0;
+        let enrolledOrSelectedCondCredits = 0;
+        let listedTotalCredits = 0;
+
+        for (const course of grp.courses) {
+          listedTotalCredits += course.credits;
+          const inCurrent = Boolean(enrollmentStatusMap.get(course.id)?.inCurrentSemester);
+          const isSelected = selectedIds.has(course.id);
+
+          if (course.isConditional) {
+            conditionalCredits += course.credits;
+            if (inCurrent || isSelected) {
+              enrolledOrSelectedCondCredits += course.credits;
+            }
+          } else {
+            if (inCurrent) {
+              enrolledNonCondCredits += course.credits;
+            } else if (isSelected) {
+              selectedNonCondCredits += course.credits;
+            }
+          }
+        }
+
+        const activeCredits = enrolledNonCondCredits + selectedNonCondCredits;
+
+        if (grp.groupType === 'ELECTIVE') {
+          hasElective = true;
+          electiveRequired += grp.requiredCredits;
+          electiveActive += activeCredits;
+        } else {
+          hasCompulsory = true;
+          compulsoryRequired += grp.requiredCredits;
+          compulsoryActive += activeCredits;
+          compulsoryConditional += conditionalCredits;
+        }
+
+        const filteredItems: FlattenedCurriculumCourse[] = grp.courses
+          .map((course) => ({
+            course,
+            semesterOrder: recommendedCurriculumSemester.semesterOrder,
+            semesterName: recommendedCurriculumSemester.name,
+            groupName: grp.name,
+            groupType: grp.groupType,
+          }))
+          .filter(matchesSearch);
+
+        return {
+          id: grp.id,
+          name: grp.name,
+          groupType: grp.groupType,
+          requiredCredits: grp.requiredCredits,
+          activeCredits,
+          conditionalCredits,
+          enrolledOrSelectedCondCredits,
+          listedTotalCredits,
+          filteredItems,
+        };
+      })
+      .filter((sec) => sec.filteredItems.length > 0);
+
+    return {
+      recommendedGroupSections: sections,
+      recommendedCreditSummary: {
+        hasCompulsory,
+        compulsoryRequired,
+        compulsoryActive,
+        compulsoryConditional,
+        hasElective,
+        electiveRequired,
+        electiveActive,
+      },
+    };
+  }, [recommendedCurriculumSemester, enrollmentStatusMap, selectedIds, matchesSearch]);
 
   // Các môn ở kỳ khác trong Niên giám
   const otherCurriculumCourses = useMemo(
@@ -141,7 +263,7 @@ export const CoursePickerModal: React.FC<CoursePickerModalProps> = ({
       allCurriculumCourses.filter(
         (item) => item.semesterOrder !== semester.termOrder && matchesSearch(item)
       ),
-    [allCurriculumCourses, semester.termOrder, normalizedQuery]
+    [allCurriculumCourses, semester.termOrder, matchesSearch]
   );
 
   const selectableRecommendedIds = useMemo(
@@ -187,14 +309,21 @@ export const CoursePickerModal: React.FC<CoursePickerModalProps> = ({
   const itemInOtherSem = (status?: { otherSemesters: string[] }) =>
     Boolean(status && status.otherSemesters.length > 0);
 
-  const selectedCoursesCredits = useMemo(() => {
+  const selectedCreditBreakdown = useMemo(() => {
     let total = 0;
+    let compulsory = 0;
+    let elective = 0;
     for (const item of allCurriculumCourses) {
       if (selectedIds.has(item.course.id)) {
         total += item.course.credits;
+        if (item.groupType === 'ELECTIVE') {
+          elective += item.course.credits;
+        } else {
+          compulsory += item.course.credits;
+        }
       }
     }
-    return total;
+    return { total, compulsory, elective };
   }, [allCurriculumCourses, selectedIds]);
 
   const executeEnroll = async (
@@ -592,6 +721,38 @@ export const CoursePickerModal: React.FC<CoursePickerModalProps> = ({
                   )}
                 </div>
 
+                {recommendedCurriculumSemester &&
+                  (recommendedCreditSummary.hasCompulsory || recommendedCreditSummary.hasElective) && (
+                    <div className="flex flex-wrap items-center gap-2 text-[11px] tabular-nums">
+                      {recommendedCreditSummary.hasCompulsory && (
+                        <span className="inline-flex items-center gap-1 rounded-full bg-sky-50 px-2.5 py-1 font-semibold text-sky-800 ring-1 ring-sky-200/70">
+                          Bắt buộc: {recommendedCreditSummary.compulsoryActive}/
+                          {recommendedCreditSummary.compulsoryRequired} TC
+                          {recommendedCreditSummary.compulsoryConditional > 0 && (
+                            <span className="font-normal text-sky-700">
+                              (+{recommendedCreditSummary.compulsoryConditional} TC ĐK)
+                            </span>
+                          )}
+                        </span>
+                      )}
+                      {recommendedCreditSummary.hasElective && (
+                        <span
+                          className={`inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-semibold ring-1 ${
+                            recommendedCreditSummary.electiveRequired > 0 &&
+                            recommendedCreditSummary.electiveActive >=
+                              recommendedCreditSummary.electiveRequired
+                              ? 'bg-emerald-50 text-emerald-700 ring-emerald-200/80'
+                              : 'bg-violet-50 text-violet-700 ring-violet-200/80'
+                          }`}
+                        >
+                          {recommendedCreditSummary.electiveRequired > 0
+                            ? `Tự chọn: ${recommendedCreditSummary.electiveActive}/${recommendedCreditSummary.electiveRequired} TC`
+                            : `Tự chọn: ${recommendedCreditSummary.electiveActive} TC`}
+                        </span>
+                      )}
+                    </div>
+                  )}
+
                 {recommendedCourses.length === 0 ? (
                   <p className="rounded-xl border border-dashed border-slate-200 px-4 py-4 text-center text-xs text-slate-500">
                     {normalizedQuery
@@ -599,8 +760,65 @@ export const CoursePickerModal: React.FC<CoursePickerModalProps> = ({
                       : `Niên giám chưa có môn nào được xếp ở Học kỳ ${semester.termOrder}.`}
                   </p>
                 ) : (
-                  <div className="space-y-2">
-                    {recommendedCourses.map((item) => renderCourseRow(item, false))}
+                  <div className="space-y-3">
+                    {recommendedGroupSections.map((group) => {
+                      const isElective = group.groupType === 'ELECTIVE';
+                      const electiveMet =
+                        isElective &&
+                        group.requiredCredits > 0 &&
+                        group.activeCredits >= group.requiredCredits;
+
+                      return (
+                        <div
+                          key={group.id}
+                          className="rounded-xl border border-slate-200/80 bg-slate-50/40 p-3"
+                        >
+                          <div className="mb-2.5 flex flex-wrap items-center justify-between gap-2 px-0.5">
+                            <div className="flex flex-wrap items-center gap-2">
+                              <span
+                                className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold ${
+                                  isElective
+                                    ? 'bg-violet-50 text-violet-700'
+                                    : 'bg-sky-50 text-sky-800'
+                                }`}
+                              >
+                                {isElective ? 'Tự chọn' : 'Bắt buộc'}
+                              </span>
+                              <h4 className="text-xs font-bold text-slate-800">{group.name}</h4>
+                              <span className="text-[11px] text-slate-500">
+                                ({group.filteredItems.length} môn)
+                              </span>
+                            </div>
+
+                            <span
+                              className={`rounded-full px-2.5 py-0.5 text-[11px] font-semibold tabular-nums ${
+                                isElective
+                                  ? electiveMet
+                                    ? 'bg-emerald-50 text-emerald-700'
+                                    : 'bg-violet-50 text-violet-700'
+                                  : 'bg-sky-50 text-sky-800'
+                              }`}
+                            >
+                              {isElective
+                                ? group.requiredCredits > 0
+                                  ? `Đã chọn/xếp: ${group.activeCredits}/${group.requiredCredits} TC tự chọn`
+                                  : `${group.activeCredits} TC tự chọn`
+                                : group.requiredCredits > 0
+                                  ? `${group.activeCredits}/${group.requiredCredits} TC bắt buộc${
+                                      group.conditionalCredits > 0
+                                        ? ` · ${group.enrolledOrSelectedCondCredits}/${group.conditionalCredits} TC (*)`
+                                        : ''
+                                    }`
+                                  : `${group.enrolledOrSelectedCondCredits}/${group.listedTotalCredits} TC điều kiện (*)`}
+                            </span>
+                          </div>
+
+                          <div className="space-y-2">
+                            {group.filteredItems.map((item) => renderCourseRow(item, false))}
+                          </div>
+                        </div>
+                      );
+                    })}
                   </div>
                 )}
               </div>
@@ -629,10 +847,22 @@ export const CoursePickerModal: React.FC<CoursePickerModalProps> = ({
         {/* Footer for curriculum selection mode */}
         {!showCustomForm && (
           <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[#E2EDF7] bg-slate-50/70 px-6 py-3.5">
-            <p className="text-xs text-slate-600 tabular-nums">
-              Đã chọn <strong className="text-slate-900">{selectedIds.size}</strong> môn (
-              <strong className="text-slate-900">{selectedCoursesCredits}</strong> tín chỉ)
-            </p>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600 tabular-nums">
+              <span>
+                Đã chọn <strong className="text-slate-900">{selectedIds.size}</strong> môn (
+                <strong className="text-slate-900">{selectedCreditBreakdown.total}</strong> TC)
+              </span>
+              {selectedIds.size > 0 && (
+                <>
+                  <span className="rounded-full bg-sky-50 px-2 py-0.5 text-[11px] font-semibold text-sky-800">
+                    Bắt buộc: {selectedCreditBreakdown.compulsory} TC
+                  </span>
+                  <span className="rounded-full bg-violet-50 px-2 py-0.5 text-[11px] font-semibold text-violet-700">
+                    Tự chọn: {selectedCreditBreakdown.elective} TC
+                  </span>
+                </>
+              )}
+            </div>
             <div className="flex items-center gap-2">
               <Button type="button" variant="outline" size="sm" onClick={onClose} disabled={submitting}>
                 Hủy

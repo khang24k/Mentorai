@@ -3,7 +3,9 @@ import Joi from 'joi';
 import { asyncHandler } from '../middlewares/error.middleware';
 import { parseBigIntParam } from '../middlewares/validation.middleware';
 import { aiFeaturesService } from '../services/ai-features.service';
+import { aiKeyPoolService } from '../services/ai-key-pool.service';
 import { conversationService } from '../services/conversation.service';
+import { openRouterService } from '../services/openrouter.service';
 import { ragService } from '../services/rag.service';
 import { ApiResponse, AuthRequest } from '../types';
 
@@ -92,6 +94,14 @@ export const generateQuizzesSchema = Joi.object({
 
 export const syncKnowledgeSchema = Joi.object({
   force: Joi.boolean().optional(),
+});
+
+export const testApiKeysSchema = Joi.object({
+  keyId: Joi.string().trim().max(64).optional(),
+});
+
+export const toggleApiKeySchema = Joi.object({
+  enabled: Joi.boolean().required(),
 });
 
 export class AiController {
@@ -262,6 +272,47 @@ export class AiController {
       success: true,
       message: `Đã đồng bộ ${data.totalDocs} mục tri thức học vụ (cập nhật embedding ${data.embeddedOrUpdatedCount} mục).`,
       data,
+    });
+  });
+
+  getAdminKeysStatus = asyncHandler(async (_req: AuthRequest, res: Response<ApiResponse>) => {
+    const data = aiKeyPoolService.getStatusSnapshot();
+    return res.status(200).json({ success: true, data });
+  });
+
+  testAdminKeys = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
+    const keyId = typeof req.body?.keyId === 'string' && req.body.keyId.trim() ? req.body.keyId.trim() : undefined;
+    const data = await openRouterService.testApiKey(keyId);
+    const passed = data.results.filter((r) => r.ok).length;
+    return res.status(200).json({
+      success: true,
+      message: `Đã kiểm tra ${data.results.length} API key (${passed}/${data.results.length} hoạt động bình thường).`,
+      data,
+    });
+  });
+
+  resetAdminKey = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
+    const key = aiKeyPoolService.resetKey(req.params.keyId);
+    return res.status(200).json({
+      success: true,
+      message: `Đã đặt lại trạng thái cho ${key.label}.`,
+      data: {
+        key,
+        status: aiKeyPoolService.getStatusSnapshot(),
+      },
+    });
+  });
+
+  toggleAdminKey = asyncHandler(async (req: AuthRequest, res: Response<ApiResponse>) => {
+    const enabled = Boolean(req.body.enabled);
+    const key = aiKeyPoolService.setKeyEnabled(req.params.keyId, enabled);
+    return res.status(200).json({
+      success: true,
+      message: enabled ? `Đã bật ${key.label}.` : `Đã tạm tắt ${key.label}.`,
+      data: {
+        key,
+        status: aiKeyPoolService.getStatusSnapshot(),
+      },
     });
   });
 }

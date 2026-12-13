@@ -763,6 +763,7 @@ export class ConversationService {
                   streamedAnyToken = true;
                   writeSseEvent(res, 'token', { delta });
                 },
+                onFailover: (info) => emitStatus('failover', info.message),
               });
 
               modelUsed = stepResult.modelUsed;
@@ -804,6 +805,7 @@ export class ConversationService {
                 taskType: 'chat',
                 messages: llmMessages,
                 tools: AGENT_TOOLS,
+                onFailover: (info) => emitStatus('failover', info.message),
               });
 
               modelUsed = stepResult.modelUsed;
@@ -847,6 +849,7 @@ export class ConversationService {
               taskType: 'chat',
               messages: llmMessages,
               toolChoice: 'none',
+              onFailover: (info) => emitStatus('failover', info.message),
             });
             finalContent = finalStep.content;
             modelUsed = finalStep.modelUsed;
@@ -860,36 +863,36 @@ export class ConversationService {
           const msg = String(err?.message || err);
           logger.warn(`OpenRouter tool/stream error: ${msg}`);
 
-          const fallback = await this.runGroundedFallback({
-            userId: options.userId,
-            conversationCourseId: conversation.course_id,
-            materialIds,
-            userPrompt: options.content,
-            collectedCitations,
-            emitStatus,
-          });
+          // Chỉ thử gọi lại chat thuần (không kèm tools) nếu model không hỗ trợ tool calling / lỗi 400
+          const isToolCallingCompatError =
+            err?.statusCode === 400 ||
+            /\b(tool|tools|function_call|tool_calls|stream_options)\b/i.test(msg);
 
-          // Nếu model không hỗ trợ tool calling hoặc stream_options, thử gọi lại chat thuần không kèm tools
-          const canRetryPlainChat =
-            !msg.includes('Request path cannot be relayed') &&
-            !msg.includes('401') &&
-            !msg.includes('402');
+          if (isToolCallingCompatError) {
+            const fallback = await this.runGroundedFallback({
+              userId: options.userId,
+              conversationCourseId: conversation.course_id,
+              materialIds,
+              userPrompt: options.content,
+              collectedCitations,
+              emitStatus,
+            });
 
-          if (canRetryPlainChat) {
+            const plainMessages: OpenRouterMessage[] = [
+              ...baseMessages,
+              {
+                role: 'system',
+                content: `Ngữ cảnh dữ liệu thực đã thu thập từ hệ thống:\n${fallback.content}`,
+              },
+            ];
+
             try {
-              const plainMessages: OpenRouterMessage[] = [
-                ...baseMessages,
-                {
-                  role: 'system',
-                  content: `Ngữ cảnh dữ liệu thực đã thu thập từ hệ thống:\n${fallback.content}`,
-                },
-              ];
-
               if (sseMode && res) {
                 const plainStream = await openRouterService.streamChatCompletion({
                   taskType: 'chat',
                   messages: plainMessages,
                   onToken: (delta) => writeSseEvent(res, 'token', { delta }),
+                  onFailover: (info) => emitStatus('failover', info.message),
                 });
                 finalContent = plainStream.content;
                 modelUsed = plainStream.modelUsed;
@@ -899,6 +902,7 @@ export class ConversationService {
                 const plainRes = await openRouterService.createChatCompletion({
                   taskType: 'chat',
                   messages: plainMessages,
+                  onFailover: (info) => emitStatus('failover', info.message),
                 });
                 finalContent = plainRes.content;
                 modelUsed = plainRes.modelUsed;
@@ -906,21 +910,23 @@ export class ConversationService {
                 totalCompletionTokens += plainRes.completionTokens;
               }
               toolTrace.push(...fallback.toolTrace);
-            } catch {
-              finalContent = fallback.content;
-              toolTrace.push(...fallback.toolTrace);
-              modelUsed = 'grounded-fallback';
-              if (sseMode && res) {
-                writeSseEvent(res, 'token', { delta: finalContent });
+            } catch (retryErr: any) {
+              await prisma.aiMessage.delete({ where: { id: userMessage.id } }).catch(() => {});
+              if (retryErr instanceof AppError) {
+                throw retryErr;
               }
+              throw new AppError(
+                502,
+                'ERR_AI_STREAM_FAILED',
+                String(retryErr?.message || retryErr || 'Lỗi kết nối AI.')
+              );
             }
           } else {
-            finalContent = fallback.content;
-            toolTrace.push(...fallback.toolTrace);
-            modelUsed = 'grounded-fallback';
-            if (sseMode && res) {
-              writeSseEvent(res, 'token', { delta: finalContent });
+            await prisma.aiMessage.delete({ where: { id: userMessage.id } }).catch(() => {});
+            if (err instanceof AppError) {
+              throw err;
             }
+            throw new AppError(502, 'ERR_AI_STREAM_FAILED', msg || 'Lỗi xử lý hội thoại AI.');
           }
         }
       }
@@ -991,6 +997,7 @@ export class ConversationService {
         writeSseEvent(res, 'error', {
           code: error?.code || 'ERR_AI_STREAM_FAILED',
           message: error?.message || 'Lỗi xử lý hội thoại AI.',
+          ...(error?.details ? { details: error.details } : {}),
         });
         res.end();
         return null;

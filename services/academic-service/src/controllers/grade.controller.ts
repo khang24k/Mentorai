@@ -8,8 +8,9 @@ import { ApiResponse, AuthRequest } from '../types';
 
 const gradeComponentItemSchema = Joi.object({
   name: Joi.string().trim().min(1).max(100).required(),
-  weightPercent: Joi.number().greater(0).max(100).required(),
+  weightPercent: Joi.number().min(0).max(100).default(0).optional(),
   score: Joi.number().min(0).max(10).allow(null).optional(),
+  scores: Joi.array().items(Joi.number().min(0).max(10)).max(30).optional(),
   isFinalExam: Joi.boolean().default(false),
   sortOrder: Joi.number().integer().min(1).optional(),
   notes: Joi.string().trim().max(255).allow('', null).optional(),
@@ -23,7 +24,7 @@ const gradeScorePatchSchema = Joi.object({
 }).or('componentId', 'id', 'name');
 
 export const updateCourseGradesSchema = Joi.object({
-  components: Joi.array().items(gradeComponentItemSchema).min(1).optional(),
+  components: Joi.array().items(gradeComponentItemSchema).optional(),
   preset: Joi.string().valid('THEORY_ONLY', 'THEORY_PRACTICE').optional(),
   scores: Joi.array().items(gradeScorePatchSchema).min(1).optional(),
   manualFinalScore10: Joi.number().min(0).max(10).allow(null).optional(),

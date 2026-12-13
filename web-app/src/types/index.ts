@@ -48,6 +48,11 @@ export interface AdminUserListResponse {
   };
 }
 
+export interface AdminDeleteUserResponse {
+  id: string;
+  deletedAt: string;
+}
+
 export interface LoginInput {
   email: string;
   password: string;
@@ -364,9 +369,18 @@ export interface GradeComponent {
   name: string;
   weightPercent: number;
   score: number | null;
+  scores?: number[];
   isFinalExam: boolean;
   sortOrder: number;
   notes?: string | null;
+}
+
+export interface GradeScaleRule {
+  minScore10: number;
+  maxScore10: number;
+  letterGrade: string;
+  gpa4: number;
+  isPass: boolean;
 }
 
 export interface CourseGradesData {
@@ -374,6 +388,10 @@ export interface CourseGradesData {
   totalWeight?: number;
   currentProvisionalAverage10?: number | null;
   finalScore10?: number | null;
+  finalScore4?: number | null;
+  letterGrade?: string | null;
+  isPass?: boolean | null;
+  gradingScale?: GradeScaleRule[];
 }
 
 export interface GpaSemesterTrend {
@@ -796,4 +814,83 @@ export interface AiKnowledgeSyncResult {
   hasEmbeddings: boolean;
   vectorDimensions: number | null;
   status: AiKnowledgeStatus;
+}
+
+export type AiApiKeyStatus = 'ACTIVE' | 'COOLDOWN' | 'INVALID' | 'DISABLED';
+
+export interface AiApiKeyItem {
+  id: string;
+  label: string;
+  maskedKey: string;
+  sourceEnv: string;
+  status: AiApiKeyStatus;
+  isCurrent: boolean;
+  cooldownUntil: string | null;
+  cooldownRemainingMs: number;
+  totalRequests: number;
+  successCount: number;
+  failureCount: number;
+  consecutiveFailures: number;
+  rateLimitCount: number;
+  timeoutCount: number;
+  lastUsedAt: string | null;
+  lastSuccessAt: string | null;
+  lastErrorAt: string | null;
+  lastHttpStatus: number | null;
+  lastErrorCode: string | null;
+  lastErrorMessage: string | null;
+  lastModelUsed: string | null;
+  lastLatencyMs: number | null;
+}
+
+export interface AiFailoverEvent {
+  id: string;
+  timestamp: string;
+  type: 'KEY_SWITCH' | 'MODEL_SWITCH' | 'KEY_ERROR' | 'KEY_RECOVERED' | 'KEY_TEST';
+  keyId?: string;
+  keyLabel?: string;
+  model?: string;
+  httpStatus?: number | null;
+  message: string;
+}
+
+export interface AiKeyPoolStatus {
+  provider: string;
+  baseUrl: string;
+  timeoutMs: number;
+  currentKeyId: string | null;
+  models: {
+    chat: string;
+    reasoning: string;
+    embedding: string;
+    chatFallbacks: string[];
+    reasoningFallbacks: string[];
+  };
+  summary: {
+    total: number;
+    active: number;
+    cooldown: number;
+    invalid: number;
+    disabled: number;
+    totalRequests: number;
+    totalSuccess: number;
+    totalFailures: number;
+  };
+  keys: AiApiKeyItem[];
+  recentEvents: AiFailoverEvent[];
+}
+
+export interface AiKeyTestResult {
+  results: Array<{
+    keyId: string;
+    label: string;
+    maskedKey: string;
+    ok: boolean;
+    status: number | null;
+    latencyMs: number;
+    modelUsed: string;
+    errorCode: string | null;
+    message: string;
+  }>;
+  status: AiKeyPoolStatus;
 }
