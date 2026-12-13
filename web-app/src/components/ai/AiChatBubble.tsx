@@ -15,6 +15,7 @@ import { Link } from 'react-router-dom';
 import { aiApi } from '../../api/aiApi';
 import type { AiCitationSource } from '../../types';
 import { getApiErrorMessage } from '../../utils/errorHandler';
+import { MarkdownMessage } from './MarkdownMessage';
 
 interface BubblePosition {
   x: number;
@@ -362,11 +363,11 @@ export const AiChatBubble: React.FC = () => {
                 className={`flex ${msg.sender === 'user' ? 'justify-end' : 'justify-start'}`}
               >
                 <div
-                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-5 whitespace-pre-wrap ${
+                  className={`max-w-[85%] rounded-2xl px-3.5 py-2.5 text-xs leading-5 ${
                     msg.sender === 'user'
-                      ? 'rounded-br-sm bg-sky-800 text-white'
+                      ? 'rounded-br-sm bg-sky-800 text-white whitespace-pre-wrap break-words'
                       : msg.isError
-                        ? 'rounded-bl-sm border border-rose-200 bg-rose-50 text-rose-800 shadow-2xs'
+                        ? 'rounded-bl-sm border border-rose-200 bg-rose-50 text-rose-800 shadow-2xs whitespace-pre-wrap break-words'
                         : 'rounded-bl-sm border border-[#E2EDF7] bg-white text-slate-700 shadow-2xs'
                   }`}
                 >
@@ -376,7 +377,11 @@ export const AiChatBubble: React.FC = () => {
                       <span>Lỗi xử lý AI</span>
                     </div>
                   )}
-                  {msg.text}
+                  {msg.sender === 'assistant' && !msg.isError ? (
+                    <MarkdownMessage content={msg.text} compact />
+                  ) : (
+                    msg.text
+                  )}
                   {msg.isError && msg.retryPrompt && !isSending && (
                     <div className="mt-2">
                       <button
@@ -407,7 +412,7 @@ export const AiChatBubble: React.FC = () => {
                       {statusLabel}
                     </p>
                   )}
-                  {streamingText && <div className="whitespace-pre-wrap">{streamingText}</div>}
+                  {streamingText && <MarkdownMessage content={streamingText} compact />}
                 </div>
               </div>
             )}

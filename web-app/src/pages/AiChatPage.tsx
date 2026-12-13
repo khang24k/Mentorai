@@ -5,7 +5,10 @@ import {
   ArrowRight,
   BookOpen,
   Bot,
+  Check,
   CheckCircle2,
+  Copy,
+  Database,
   FileText,
   GraduationCap,
   ListChecks,
@@ -22,6 +25,7 @@ import { academicApi } from '../api/academicApi';
 import { aiApi } from '../api/aiApi';
 import { Button } from '../components/common/Button';
 import { AiErrorBanner } from '../components/ai/AiErrorBanner';
+import { MarkdownMessage } from '../components/ai/MarkdownMessage';
 import { AppLayout } from '../components/layout/AppLayout';
 import { PRIORITY_META } from '../components/tasks/TaskCard';
 import type {
@@ -61,6 +65,14 @@ const URGENCY_LABELS: Record<'HIGH' | 'MEDIUM' | 'LOW', string> = {
   LOW: 'Thấp',
 };
 
+const TOOL_LABELS: Record<string, string> = {
+  get_student_schedule: 'Thời khóa biểu',
+  get_academic_performance: 'Điểm số & Tiến độ',
+  get_pending_workload: 'Nhiệm vụ & Deadline',
+  search_course_materials: 'Tài liệu môn học',
+  search_academic_knowledge: 'Niên giám & Điểm chi tiết',
+};
+
 export const AiChatPage: React.FC = () => {
   const [searchParams, setSearchParams] = useSearchParams();
   const initialTab = (searchParams.get('tab') as AiTab) || 'chat';
@@ -90,6 +102,7 @@ export const AiChatPage: React.FC = () => {
     message: string;
     retryPrompt?: string;
   } | null>(null);
+  const [copiedMsgId, setCopiedMsgId] = useState<string | null>(null);
 
   // Task Breakdown state
   const [goal, setGoal] = useState('');
@@ -238,6 +251,18 @@ export const AiChatPage: React.FC = () => {
     abortRef.current = null;
     setIsStreaming(false);
     setStreamStatus('');
+  };
+
+  const handleCopyMessage = async (msgId: string, content: string) => {
+    try {
+      await navigator.clipboard.writeText(content);
+      setCopiedMsgId(msgId);
+      window.setTimeout(() => {
+        setCopiedMsgId((prev) => (prev === msgId ? null : prev));
+      }, 1800);
+    } catch {
+      toast.error('Không thể sao chép vào bộ nhớ tạm.');
+    }
   };
 
   const handleSendMessage = async (promptOverride?: string) => {
@@ -548,7 +573,7 @@ export const AiChatPage: React.FC = () => {
         {activeTab === 'chat' && (
           <div className="grid gap-4 lg:grid-cols-[280px_1fr]">
             {/* Conversations Sidebar */}
-            <aside className="flex h-[640px] flex-col rounded-2xl border border-[#E2EDF7] bg-white p-3.5 shadow-2xs">
+            <aside className="flex h-[calc(100vh-170px)] min-h-[560px] max-h-[820px] flex-col rounded-2xl border border-[#E2EDF7] bg-white p-3.5 shadow-2xs">
               <div className="space-y-2 border-b border-slate-100 pb-3">
                 <label className="block text-[11px] font-semibold text-slate-500">
                   Ngữ cảnh môn học (tùy chọn)
@@ -632,7 +657,7 @@ export const AiChatPage: React.FC = () => {
             </aside>
 
             {/* Chat Workspace */}
-            <section className="flex h-[640px] flex-col overflow-hidden rounded-2xl border border-[#E2EDF7] bg-white shadow-2xs">
+            <section className="flex h-[calc(100vh-170px)] min-h-[560px] max-h-[820px] flex-col overflow-hidden rounded-2xl border border-[#E2EDF7] bg-white shadow-2xs">
               <header className="flex flex-wrap items-center justify-between gap-2 border-b border-[#E2EDF7] bg-[#F8FAFC] px-4 py-3">
                 <div className="flex items-center gap-2.5">
                   <div className="flex h-8 w-8 items-center justify-center rounded-xl bg-sky-900 text-white">
@@ -711,39 +736,47 @@ export const AiChatPage: React.FC = () => {
                   </div>
                 ) : (
                   <>
-                    {messages.map((msg) => (
-                      <div
-                        key={msg.id}
-                        className={`flex ${msg.role === 'USER' ? 'justify-end' : 'justify-start'}`}
-                      >
-                        <div
-                          className={`max-w-[82%] space-y-2 rounded-2xl px-4 py-3 text-xs leading-5 ${
-                            msg.role === 'USER'
-                              ? 'rounded-br-sm bg-sky-800 text-white'
-                              : 'rounded-bl-sm border border-[#E2EDF7] bg-white text-slate-800 shadow-2xs'
-                          }`}
-                        >
-                          <div className="whitespace-pre-wrap">{msg.content}</div>
+                    {messages.map((msg) => {
+                      if (msg.role === 'USER') {
+                        return (
+                          <div key={msg.id} className="flex justify-end">
+                            <div className="max-w-[78%] rounded-2xl rounded-br-sm bg-sky-800 px-4 py-2.5 text-[0.78rem] leading-relaxed text-white whitespace-pre-wrap break-words shadow-2xs">
+                              {msg.content}
+                            </div>
+                          </div>
+                        );
+                      }
 
-                          {msg.role === 'ASSISTANT' &&
-                            msg.toolCalls &&
-                            msg.toolCalls.length > 0 && (
-                              <div className="flex flex-wrap gap-1 border-t border-slate-100 pt-2">
+                      const isCopied = copiedMsgId === msg.id;
+
+                      return (
+                        <div key={msg.id} className="flex items-start justify-start gap-2.5">
+                          <div className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800 sm:flex">
+                            <Bot className="h-4 w-4" />
+                          </div>
+
+                          <div className="min-w-0 max-w-[88%] space-y-2.5 rounded-2xl rounded-bl-sm border border-[#E2EDF7] bg-white px-4 py-3.5 text-slate-800 shadow-2xs">
+                            <MarkdownMessage content={msg.content} />
+
+                            {msg.toolCalls && msg.toolCalls.length > 0 && (
+                              <div className="flex flex-wrap items-center gap-1.5 border-t border-slate-100 pt-2">
+                                <span className="inline-flex items-center gap-1 text-[10px] font-semibold text-slate-400">
+                                  <Database className="h-3 w-3 text-sky-600" />
+                                  Đã tra cứu:
+                                </span>
                                 {msg.toolCalls.map((tc, i) => (
                                   <span
                                     key={`${tc.name}-${i}`}
-                                    className="rounded-md bg-slate-100 px-2 py-0.5 text-[10px] font-medium text-slate-600"
+                                    className="rounded-md bg-sky-50/80 px-2 py-0.5 text-[10px] font-medium text-sky-900 ring-1 ring-sky-200/60"
                                   >
-                                    {tc.name}
+                                    {TOOL_LABELS[tc.name] || tc.name}
                                   </span>
                                 ))}
                               </div>
                             )}
 
-                          {msg.role === 'ASSISTANT' &&
-                            msg.citations &&
-                            msg.citations.length > 0 && (
-                              <div className="space-y-1 border-t border-slate-100 pt-2">
+                            {msg.citations && msg.citations.length > 0 && (
+                              <div className="space-y-1.5 border-t border-slate-100 pt-2">
                                 <p className="text-[10px] font-bold uppercase tracking-wide text-sky-800">
                                   Nguồn trích dẫn tài liệu ({msg.citations.length})
                                 </p>
@@ -751,7 +784,7 @@ export const AiChatPage: React.FC = () => {
                                   {msg.citations.slice(0, 3).map((cit, idx) => (
                                     <div
                                       key={`${cit.materialId}-${cit.chunkIndex}-${idx}`}
-                                      className="rounded-lg border border-sky-100 bg-sky-50/50 p-2 text-[11px] text-slate-600"
+                                      className="rounded-lg border border-sky-100 bg-sky-50/50 p-2 text-[11px] leading-relaxed text-slate-600"
                                     >
                                       <span className="font-semibold text-sky-900">
                                         [{cit.title} · Đoạn #{cit.chunkIndex + 1}]
@@ -762,21 +795,62 @@ export const AiChatPage: React.FC = () => {
                                 </div>
                               </div>
                             )}
-                        </div>
-                      </div>
-                    ))}
 
-                      {isStreaming && (
-                      <div className="flex justify-start">
-                        <div className="max-w-[82%] space-y-2 rounded-2xl rounded-bl-sm border border-[#E2EDF7] bg-white px-4 py-3 text-xs leading-5 text-slate-800 shadow-2xs">
+                            <div className="flex items-center justify-between gap-3 border-t border-slate-100/80 pt-1.5 text-[10px] text-slate-400">
+                              <span className="tabular-nums">
+                                {dayjs(msg.createdAt).format('HH:mm')}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => void handleCopyMessage(msg.id, msg.content)}
+                                className="inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 font-medium text-slate-500 transition hover:bg-slate-100 hover:text-slate-800 cursor-pointer"
+                              >
+                                {isCopied ? (
+                                  <>
+                                    <Check className="h-3 w-3 text-emerald-600" />
+                                    <span className="text-emerald-700">Đã chép</span>
+                                  </>
+                                ) : (
+                                  <>
+                                    <Copy className="h-3 w-3" />
+                                    <span>Sao chép</span>
+                                  </>
+                                )}
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      );
+                    })}
+
+                    {isStreaming && (
+                      <div className="flex items-start justify-start gap-2.5">
+                        <div className="mt-0.5 hidden h-7 w-7 shrink-0 items-center justify-center rounded-xl bg-sky-100 text-sky-800 sm:flex">
+                          <Bot className="h-4 w-4" />
+                        </div>
+
+                        <div className="min-w-0 max-w-[88%] space-y-2.5 rounded-2xl rounded-bl-sm border border-[#E2EDF7] bg-white px-4 py-3.5 text-slate-800 shadow-2xs">
                           {streamStatus && (
                             <p className="flex items-center gap-1.5 text-[11px] font-medium text-sky-700">
                               <Loader2 className="h-3 w-3 animate-spin" />
                               {streamStatus}
                             </p>
                           )}
-                          {streamingContent && (
-                            <div className="whitespace-pre-wrap">{streamingContent}</div>
+                          {streamingContent ? (
+                            <div className="space-y-1.5">
+                              <MarkdownMessage content={streamingContent} />
+                              <span className="inline-flex items-center gap-1 text-[10px] text-sky-600">
+                                <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-sky-600" />
+                                Đang phản hồi...
+                              </span>
+                            </div>
+                          ) : (
+                            !streamStatus && (
+                              <p className="flex items-center gap-1.5 text-xs text-slate-400">
+                                <Loader2 className="h-3.5 w-3.5 animate-spin text-sky-700" />
+                                Đang suy nghĩ...
+                              </p>
+                            )
                           )}
                           {streamingCitations.length > 0 && (
                             <div className="border-t border-slate-100 pt-2 text-[11px] text-sky-800">
