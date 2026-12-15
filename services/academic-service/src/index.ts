@@ -22,7 +22,18 @@ app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-app.get('/health', async (_req: Request, res: Response) => {
+app.get('/health', async (req: Request, res: Response) => {
+  const checkDb = req.query.db === '1' || req.query.db === 'true';
+  if (!checkDb) {
+    res.status(200).json({
+      status: 'ok',
+      service: 'academic-service',
+      database: 'skipped',
+      timestamp: new Date().toISOString(),
+    });
+    return;
+  }
+
   try {
     await prisma.$queryRaw`SELECT 1`;
     res.status(200).json({

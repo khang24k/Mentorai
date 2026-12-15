@@ -25,14 +25,14 @@ app.use(express.json({ limit: '5mb' }));
 app.use(express.urlencoded({ extended: true }));
 app.use(morgan(env.NODE_ENV === 'production' ? 'combined' : 'dev'));
 
-app.get('/health', async (_req: Request, res: Response) => {
-  try {
-    await prisma.$queryRaw`SELECT 1`;
+app.get('/health', async (req: Request, res: Response) => {
+  const checkDb = req.query.db === '1' || req.query.db === 'true';
+  const buildOkPayload = (database: 'skipped' | 'connected') => {
     const keySnapshot = aiKeyPoolService.getStatusSnapshot();
-    res.status(200).json({
+    return {
       status: 'ok',
       service: 'ai-assistant-service',
-      database: 'connected',
+      database,
       openrouterConfigured: openRouterService.isConfigured(),
       keyPool: {
         total: keySnapshot.summary.total,
@@ -47,7 +47,17 @@ app.get('/health', async (_req: Request, res: Response) => {
         embedding: env.AI_MODEL_EMBEDDING,
       },
       timestamp: new Date().toISOString(),
-    });
+    };
+  };
+
+  if (!checkDb) {
+    res.status(200).json(buildOkPayload('skipped'));
+    return;
+  }
+
+  try {
+    await prisma.$queryRaw`SELECT 1`;
+    res.status(200).json(buildOkPayload('connected'));
   } catch (error) {
     logger.error('Health check failed - Database unreachable:', error);
     res.status(503).json({

@@ -24,7 +24,18 @@ app.use(cors());
 app.use(express.json());
 app.use(morgan('dev'));
 
-app.get('/health', async (_req: Request, res: Response) => {
+app.get('/health', async (req: Request, res: Response) => {
+  const checkDb = req.query.db === '1' || req.query.db === 'true';
+  if (!checkDb) {
+    res.status(200).json({
+      status: 'ok',
+      service: 'auth-user-service',
+      database: 'skipped',
+      timestamp: new Date().toISOString(),
+    });
+    return;
+  }
+
   try {
     await prisma.$queryRaw`SELECT 1`;
     res.status(200).json({
