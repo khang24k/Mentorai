@@ -12,6 +12,7 @@ import {
   resolveDateRange,
   startOfVietnamDayUtc,
 } from '../utils/date.util';
+import { notifyTaskReminderEmailScheduleChanged } from './task-reminder-email.worker';
 
 export interface ReminderInput {
   remindAt?: string | Date;
@@ -351,6 +352,14 @@ export class TaskService {
       },
     });
 
+    if (
+      created.reminders.some(
+        (r) => r.channel === ReminderChannel.EMAIL && r.is_enabled
+      )
+    ) {
+      notifyTaskReminderEmailScheduleChanged();
+    }
+
     return this.formatTask(created);
   }
 
@@ -447,6 +456,13 @@ export class TaskService {
       },
     });
 
+    if (
+      existing.reminders.some((r) => r.channel === ReminderChannel.EMAIL) ||
+      updated.reminders.some((r) => r.channel === ReminderChannel.EMAIL)
+    ) {
+      notifyTaskReminderEmailScheduleChanged();
+    }
+
     return this.formatTask(updated);
   }
 
@@ -489,12 +505,25 @@ export class TaskService {
       },
     });
 
+    if (
+      status !== existing.status &&
+      updated.reminders.some((r) => r.channel === ReminderChannel.EMAIL)
+    ) {
+      notifyTaskReminderEmailScheduleChanged();
+    }
+
     return this.formatTask(updated);
   }
 
   async deleteTask(userId: bigint, taskId: bigint) {
     const existing = await prisma.task.findUnique({
       where: { id: taskId },
+      include: {
+        reminders: {
+          where: { channel: ReminderChannel.EMAIL },
+          select: { id: true },
+        },
+      },
     });
 
     if (!existing || existing.user_id !== userId) {
@@ -504,6 +533,10 @@ export class TaskService {
     await prisma.task.delete({
       where: { id: taskId },
     });
+
+    if (existing.reminders.length > 0) {
+      notifyTaskReminderEmailScheduleChanged();
+    }
   }
 
   /**
@@ -619,6 +652,10 @@ export class TaskService {
       },
     });
 
+    if (created.channel === ReminderChannel.EMAIL && created.is_enabled) {
+      notifyTaskReminderEmailScheduleChanged();
+    }
+
     return this.formatReminder(created);
   }
 
@@ -648,16 +685,19 @@ export class TaskService {
 
     let nextRemindAt = existing.remind_at;
     let nextIsSent = existing.is_sent;
+    let resetSentState = false;
 
     if (input.remindAt !== undefined) {
       nextRemindAt = new Date(input.remindAt);
       nextIsSent = false;
+      resetSentState = true;
     } else if (input.offsetMinutes !== undefined && input.offsetMinutes !== null) {
       nextRemindAt = resolveReminderAt(
         { offsetMinutes: input.offsetMinutes },
         existing.task.due_date
       );
       nextIsSent = false;
+      resetSentState = true;
     }
 
     const updated = await prisma.taskReminder.update({
@@ -670,8 +710,16 @@ export class TaskService {
         message: input.message !== undefined ? input.message?.trim() || null : undefined,
         is_enabled: input.isEnabled !== undefined ? input.isEnabled : undefined,
         is_sent: nextIsSent,
+        sent_at: resetSentState ? null : undefined,
       },
     });
+
+    if (
+      existing.channel === ReminderChannel.EMAIL ||
+      updated.channel === ReminderChannel.EMAIL
+    ) {
+      notifyTaskReminderEmailScheduleChanged();
+    }
 
     return this.formatReminder(updated);
   }
@@ -688,6 +736,10 @@ export class TaskService {
     await prisma.taskReminder.delete({
       where: { id: reminderId },
     });
+
+    if (existing.channel === ReminderChannel.EMAIL) {
+      notifyTaskReminderEmailScheduleChanged();
+    }
   }
 
   /**

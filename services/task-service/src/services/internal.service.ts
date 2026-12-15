@@ -7,6 +7,7 @@ import {
 } from '../generated/client';
 import { AppError } from '../middlewares/error.middleware';
 import { CreateTaskInput, parseOptionalBigInt, taskService } from './task.service';
+import { notifyTaskReminderEmailScheduleChanged } from './task-reminder-email.worker';
 
 export class InternalTaskService {
   /**
@@ -137,6 +138,17 @@ export class InternalTaskService {
       return results;
     });
 
+    if (
+      createdTasks.some((t) =>
+        t.reminders.some(
+          (r: { channel?: ReminderChannel; isEnabled?: boolean }) =>
+            r.channel === ReminderChannel.EMAIL && r.isEnabled
+        )
+      )
+    ) {
+      notifyTaskReminderEmailScheduleChanged();
+    }
+
     return {
       userId: userId.toString(),
       createdCount: createdTasks.length,
@@ -153,6 +165,10 @@ export class InternalTaskService {
       prisma.taskReminder.deleteMany({ where: { user_id: userId } }),
       prisma.task.deleteMany({ where: { user_id: userId } }),
     ]);
+
+    if (remindersResult.count > 0) {
+      notifyTaskReminderEmailScheduleChanged();
+    }
 
     return {
       userId: userId.toString(),
