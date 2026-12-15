@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentRef } from 'react';
 import { Feather } from '@expo/vector-icons';
 import DateTimePicker, { DateTimePickerEvent } from '@react-native-community/datetimepicker';
 import { useFocusEffect, useLocalSearchParams } from 'expo-router';
@@ -16,6 +16,7 @@ import {
 import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import api, { aiClient, errorCode, errorMessage } from '../../src/api/client';
 import { AiErrorBanner } from '../../src/components/ai/AiErrorBanner';
+import { MarkdownMessage } from '../../src/components/ai/MarkdownMessage';
 import type {
   AcademicCourse,
   AiAcademicAdvisorResponse,
@@ -38,7 +39,7 @@ import {
   colors,
   styles,
 } from '../../src/ui';
-import { addDays, formatDisplayDate, formatIsoDate } from '../../src/utils/dates';
+import { addDays, formatDisplayDate, formatIsoDate, formatTimeHHmm } from '../../src/utils/dates';
 
 type AssistantTab = 'chat' | 'breakdown' | 'advisor';
 
@@ -62,6 +63,14 @@ const URGENCY_META: Record<'HIGH' | 'MEDIUM' | 'LOW', { label: string; tone: 're
   HIGH: { label: 'Cao', tone: 'red' },
   MEDIUM: { label: 'Trung bình', tone: 'amber' },
   LOW: { label: 'Thấp', tone: 'slate' },
+};
+
+const TOOL_LABELS: Record<string, string> = {
+  get_student_schedule: 'Thời khóa biểu',
+  get_academic_performance: 'Điểm số & Tiến độ',
+  get_pending_workload: 'Nhiệm vụ & Deadline',
+  search_course_materials: 'Tài liệu môn học',
+  search_academic_knowledge: 'Niên giám & Điểm chi tiết',
 };
 
 export default function AssistantScreen() {
@@ -112,6 +121,8 @@ export default function AssistantScreen() {
   const [advLoading, setAdvLoading] = useState(false);
   const [advError, setAdvError] = useState<{ message: string; code?: string } | null>(null);
   const [advResult, setAdvResult] = useState<AiAcademicAdvisorResponse | null>(null);
+
+  const chatScrollRef = useRef<ComponentRef<typeof ScrollView> | null>(null);
 
   const activeConversation = useMemo(
     () => conversations.find((c) => c.id === selectedConvId) || null,
@@ -178,6 +189,14 @@ export default function AssistantScreen() {
       .then((res) => setCourseMaterials(Array.isArray(res?.data) ? res.data : []))
       .catch(() => setCourseMaterials([]));
   }, [activeCourseIdForDocs]);
+
+  useEffect(() => {
+    if (activeTab !== 'chat') return;
+    const timer = setTimeout(() => {
+      chatScrollRef.current?.scrollToEnd({ animated: true });
+    }, 60);
+    return () => clearTimeout(timer);
+  }, [activeTab, messages.length, sending]);
 
   const selectConversation = async (item: AiConversation) => {
     setSelectedConvId(item.id);
@@ -534,6 +553,7 @@ export default function AssistantScreen() {
             ) : null}
 
             <ScrollView
+              ref={chatScrollRef}
               style={{ flex: 1 }}
               contentContainerStyle={{ gap: 10, paddingBottom: 14 }}
               keyboardShouldPersistTaps="handled"
@@ -580,47 +600,158 @@ export default function AssistantScreen() {
               ) : (
                 messages.map((m) => {
                   const isUser = m.role === 'USER';
+
+                  if (isUser) {
+                    return (
+                      <View
+                        key={m.id}
+                        style={{
+                          alignSelf: 'flex-end',
+                          maxWidth: '86%',
+                          backgroundColor: colors.primary,
+                          borderColor: colors.primary,
+                          borderWidth: 1,
+                          borderRadius: 16,
+                          borderBottomRightRadius: 6,
+                          paddingHorizontal: 14,
+                          paddingVertical: 10,
+                        }}
+                      >
+                        <Text
+                          selectable
+                          style={{
+                            color: '#FFFFFF',
+                            fontSize: 14,
+                            lineHeight: 20,
+                          }}
+                        >
+                          {m.content}
+                        </Text>
+                      </View>
+                    );
+                  }
+
                   return (
                     <View
                       key={m.id}
                       style={{
-                        alignSelf: isUser ? 'flex-end' : 'stretch',
-                        maxWidth: isUser ? '86%' : '100%',
-                        backgroundColor: isUser ? colors.primary : colors.card,
-                        borderColor: isUser ? colors.primary : colors.line,
+                        alignSelf: 'stretch',
+                        backgroundColor: colors.card,
+                        borderColor: colors.line,
                         borderWidth: 1,
                         borderRadius: 16,
-                        padding: 13,
-                        gap: 8,
+                        borderBottomLeftRadius: 6,
+                        padding: 14,
+                        gap: 10,
                       }}
                     >
-                      <Text
+                      <View
                         style={{
-                          color: isUser ? '#FFFFFF' : colors.inkBody,
-                          fontSize: 14,
-                          lineHeight: 21,
+                          flexDirection: 'row',
+                          alignItems: 'center',
+                          justifyContent: 'space-between',
+                          gap: 8,
                         }}
                       >
-                        {m.content}
-                      </Text>
-                      {!isUser && m.citations && m.citations.length > 0 ? (
+                        <View style={{ flexDirection: 'row', alignItems: 'center', gap: 7 }}>
+                          <View
+                            style={{
+                              width: 24,
+                              height: 24,
+                              borderRadius: 8,
+                              backgroundColor: colors.skySoft,
+                              borderWidth: 1,
+                              borderColor: colors.skyBorder,
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                            }}
+                          >
+                            <Feather name="cpu" size={13} color={colors.primary} />
+                          </View>
+                          <Text
+                            style={{
+                              fontSize: 12,
+                              fontWeight: '700',
+                              color: colors.primaryDeep,
+                            }}
+                          >
+                            Trợ lý AI
+                          </Text>
+                        </View>
+                        {m.createdAt ? (
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              color: colors.muted,
+                              fontVariant: ['tabular-nums'],
+                            }}
+                          >
+                            {formatTimeHHmm(m.createdAt)}
+                          </Text>
+                        ) : null}
+                      </View>
+
+                      <MarkdownMessage content={m.content} />
+
+                      {m.toolCalls && m.toolCalls.length > 0 ? (
                         <View
                           style={{
                             flexDirection: 'row',
                             flexWrap: 'wrap',
+                            alignItems: 'center',
                             gap: 5,
-                            paddingTop: 6,
+                            paddingTop: 8,
                             borderTopWidth: 1,
                             borderTopColor: colors.lineSubtle,
                           }}
                         >
-                          {m.citations.map((c, idx) => (
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '600',
+                              color: colors.muted,
+                              marginRight: 2,
+                            }}
+                          >
+                            Đã tra cứu:
+                          </Text>
+                          {m.toolCalls.map((tc, idx) => (
                             <Badge
-                              key={`${c.materialId}-${idx}`}
-                              label={`Nguồn: ${c.title}`}
-                              tone="sky"
+                              key={`${tc.name}-${idx}`}
+                              label={TOOL_LABELS[tc.name] || tc.name}
+                              tone="slate"
                             />
                           ))}
+                        </View>
+                      ) : null}
+
+                      {m.citations && m.citations.length > 0 ? (
+                        <View
+                          style={{
+                            gap: 6,
+                            paddingTop: 8,
+                            borderTopWidth: 1,
+                            borderTopColor: colors.lineSubtle,
+                          }}
+                        >
+                          <Text
+                            style={{
+                              fontSize: 11,
+                              fontWeight: '700',
+                              color: colors.primaryDeep,
+                            }}
+                          >
+                            Nguồn trích dẫn
+                          </Text>
+                          <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 5 }}>
+                            {m.citations.map((c, idx) => (
+                              <Badge
+                                key={`${c.materialId}-${idx}`}
+                                label={c.title}
+                                tone="sky"
+                              />
+                            ))}
+                          </View>
                         </View>
                       ) : null}
                     </View>

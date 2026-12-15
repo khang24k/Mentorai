@@ -347,6 +347,7 @@ export interface AiMessage {
   role: 'USER' | 'ASSISTANT' | 'SYSTEM' | 'TOOL' | string;
   content: string;
   citations?: AiCitationSource[];
+  toolCalls?: Array<{ name: string; arguments?: Record<string, unknown> }>;
   createdAt?: string;
 }
 
